@@ -13507,6 +13507,11 @@ that `data:` lines appear. About a minute's gap; about 31,000 frames a day, a fe
 the same way after the window. The live conf is secret-bearing: edit it in place, never copy it off
 the box.
 
+**Mechanism (S216):** setup step 4 and prod's two edits (and their revert) are made by
+`ops/dec0236_logging.py` (`nas`, `prod-on`, `prod-off`), a line-level editor that leaves every
+other line byte-for-byte and prints only the keys it touches. On the NAS it runs under the
+image's Python in a throwaway confined container, fetched from a pinned commit.
+
 ### What voids or ends the run
 
 - **Void, restart the clock:** any AcuRite or other listen on the V4L, any antenna move, any human
