@@ -121,18 +121,12 @@ S210c; their full text, with every PR and issue number, is `docs/ROADMAP-ARCHIVE
       host: container half S162 (arm64), host steps 10-23 in marvin's disposable guest (ops#427), the
       three systemd-unit checks S187 (2026-11-02, ops#439, `marvin-vm --usb-host`).
 - [~] **Phase 2 — the image, one release at a time.** v2.0.21 released S169; since then v2.1.0 (S176,
-      DEC-0222's first minor: the burst gate and `windGust10`), v2.2.0, v2.3.0 and v2.4.0 (S190,
-      DEC-0229's time gate). **Prod ran v2.4.0 from 2026-11-04 18:36:38 ET to the 11-23 soak swap (below); `:latest` = `:v2.4.0`**
-      (multi-arch). Left: the first arm64 run against a live radio (README says smoke-tested until
-      then). **Owed: the next minor image**, baked on `dev` and not in prod: DEC-0235 (device pinning:
-      `RTLSDR_DEVICE`, `doctor`'s listing), DEC-0232 (the `windGust10` column for new installs; prod migrated S210
-      2026-11-21), DEC-0237 (#579: the driver exits the container after three consecutive decoder
-      exits), DEC-0240 (the starter conf ships every uploader off) and DEC-0244 (the starter runs the
-      loop writer and DewpointCacher, Influx idles on `replace_me`, the mount's `bin/user` imports),
-      DEC-0247 (a failed thermistor is no reading; message 9's gust only from the wind channel), plus
-      DEC-0238's librtlsdr v2.0.3 pin, **not built**: its prod soak of the library alone PASSED, closed
-      early on 4.4 clean days (11-23 to 11-27, owner's call, S213; prod runs v2.4.0's tree on that
-      library, `v2.4.0-v4l-test`). The pin joins this image (`s212-librtlsdr-pin`). **Then, in its own minor:**
+      DEC-0222's first minor: the burst gate and `windGust10`), v2.2.0, v2.3.0, v2.4.0 (S190,
+      DEC-0229's time gate) and **v2.5.0 (S215, in prod since 2026-12-02 23:03 ET)**: DEC-0235 (device
+      pinning), DEC-0232's starter schema, DEC-0237 (#579), DEC-0240/0244 (starter conf), DEC-0247,
+      DEC-0251 (#620) and DEC-0238's librtlsdr v2.0.3 pin; DEC-0242's `influx.py` rode the same
+      restart. `:latest` = `:v2.4.0` until the owner moves it. Left: the first arm64 run against a
+      live radio (README says smoke-tested until then). **Next, in its own minor:**
       confirm-on-reject (DEC-0248), on the owner's yes and cap choice. Each release carries a one-line
       reason for its number; a major needs the owner's explicit yes (DEC-0246). DEC-0242 (`influx.py` `0.20+ws.3`) rides
       the mounted checkout, not the image. **V4L (ops#440):** the NAS stick is a Blog V4L, which the
@@ -160,7 +154,7 @@ S210c; their full text, with every PR and issue number, is `docs/ROADMAP-ARCHIVE
       the acceptance test (a stock 64-bit Pi OS plus the quick start, timed, by someone who has not
       read the repo). Research: `docs/INSTALL-RESEARCH.md`.
       **S210c:** DEC-0240 and DEC-0244 later corrected the starter conf the entrypoint seeds (every
-      uploader off; the writer and DewpointCacher on); they ride the next minor image (phase 2).
+      uploader off; the writer and DewpointCacher on); they shipped in v2.5.0 (phase 2).
 Errors in the Go decoder itself are their own track, P1.9 below; its image changes ride phase 2's
 release or the one after.
 
@@ -210,7 +204,7 @@ rain-rejection revisit trigger) lives in **`BACKLOG.md` §Standing watches** —
 here, and not evidence this P1 item is still "in progress." **Designed and accepted S211, not built:**
 DEC-0245 (the driver nulls an ISS 10-minute gust that received wind cannot support, #584; re-measure
 after a 25 mph event first) and DEC-0248's confirm-on-reject (`docs/RAIN-CAP-DESIGN.md`; owner's yes and
-cap choice). **On `dev`, next minor image:** DEC-0247. **`#74` calm-windDir left this list at
+cap choice). **In prod with v2.5.0:** DEC-0247 and DEC-0251. **`#74` calm-windDir left this list at
 S59**, closed on five consecutive clean days with a positive control.
 
 **Blocker discipline (DEC-0011):** no drop-in dev receiver — RF-dependent verification is calendar-
@@ -347,9 +341,7 @@ every figure and S-number, is `docs/ROADMAP-ARCHIVE.md` Block 5 (verbatim).
       shape (11-20 02:23 ET, P1.9 #536). **Not explained:** the 10-22
       62 min outage (two RF-class stalls, no decoder exit, S204) and DEC-0083's long tail. **Inferred,
       not measured (S201):** #579's shape (a vanished dongle never exits the container; **decided S204,
-      DEC-0237: the driver exits after three consecutive decoder exits, baked on `dev`, next minor
-      image**) or the osmocom librtlsdr USB hang fixed in v2.0.3 (`65f0658`; DEC-0238's pin, soak
-      running). Campaign B's metric gate is closed (DEC-0069). Full trail, S-numbers and tool notes:
+      DEC-0237: the driver exits after three consecutive decoder exits, in prod with v2.5.0**) or the osmocom librtlsdr USB hang fixed in v2.0.3 (`65f0658`; DEC-0238's pin, in prod with v2.5.0). Campaign B's metric gate is closed (DEC-0069). Full trail, S-numbers and tool notes:
       archive Block 5.
 - [ ] **P0 — the `database is locked` defect** — **BOUNDED at S66 (DEC-0070); no further work planned.**
       Open because the defect is capped, not eliminated. Cause: `journal_mode=delete` (a reader's SHARED
