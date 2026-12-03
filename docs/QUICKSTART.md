@@ -13,7 +13,7 @@ minutes on a Raspberry Pi; the console, if you have one, keeps working.
 - An RTL-SDR Blog V3 or V4 dongle and a 915 MHz antenna, vertical, on a 1 to 3 m USB extension away
   from the computer. EU stations use 868 MHz, New Zealand 921 MHz; the antenna has to match. The V3
   is what this project runs. The image's librtlsdr also supports the V4; its first live run here is
-  planned for December 2026. Images newer than v2.4.0 also support the V4L. Test a V4 with `doctor` below, not with the host's own `rtl_test`:
+  planned for December 2026. Images from v2.5.0 also support the V4L. Test a V4 with `doctor` below, not with the host's own `rtl_test`:
   Debian 12 and Raspberry Pi OS 12 ship a librtlsdr too old for the V4.
 - A Linux computer that stays on, with a free USB port: a Raspberry Pi 4 or 5 running the 64-bit
   OS, a mini PC, a home server, or a NAS that runs Docker. amd64 and arm64 both work. Windows and
@@ -24,7 +24,7 @@ minutes on a Raspberry Pi; the console, if you have one, keeps working.
 Download the setup script from the release page, read it, then run it:
 
 ```bash
-curl -fsSLO https://github.com/WeatheredScientist/weewx-rtldavis/releases/download/v2.4.0/host-setup.sh
+curl -fsSLO https://github.com/WeatheredScientist/weewx-rtldavis/releases/download/v2.5.0/host-setup.sh
 ```
 
 ```bash
@@ -72,7 +72,7 @@ start after that uses the file as it is.
 tail -n 30 logs/weewx.log
 ```
 
-You should see the driver line, `driver version is 0.20+ws.10 (fork of 0.20, patched by
+You should see the driver line, `driver version is 0.20+ws.11 (fork of 0.20, patched by
 WeatheredScientist -- not stock upstream)`, then `rtldavis: US band, ISS channel 1 …`, and within
 about ten minutes the first `Added record` line: WeeWX saved its first archive record from real
 readings. WeeWX does not log each reading. `docker compose logs` carries only the startup lines,
@@ -98,7 +98,7 @@ start again.
 | `Permission denied` opening the dongle | The udev rule did not apply. Re-run the setup script, unplug and re-plug; check `PUID`/`PGID` in `.env` match `id -u` and `id -g` |
 | Driver line appears, no `LOOP` after ten minutes (that is, no `Added record` line in `weewx.log`) | Radio, not software. Check the USB cable and re-plug; antenna vertical and away from the computer; band and channel match the ISS; try `-gain 0` (auto) in `[Rtldavis]` |
 | `weewx.conf` not found | Rare now: the first start writes it, and `doctor` says `not seeded yet` until then |
-| The container restarts every few minutes, and the log says the decoder exited several times in a row | The dongle is missing or cannot be opened; check the cable and `doctor`. After three decoder exits in a row with no packet, the container exits so it can come back with fresh USB device nodes. Needs an image newer than v2.4.0. `RTLDAVIS_EXIT_AFTER` in `.env` changes the count; `0` turns it off |
+| The container restarts every few minutes, and the log says the decoder exited several times in a row | The dongle is missing or cannot be opened; check the cable and `doctor`. After three decoder exits in a row with no packet, the container exits so it can come back with fresh USB device nodes. Needs v2.5.0 or newer. `RTLDAVIS_EXIT_AFTER` in `.env` changes the count; `0` turns it off |
 | `more than one dongle`, or `dongle: ... matches the serial of 2 dongles` | Two RTL-SDRs are plugged in and the station cannot tell which is its own. See "More than one dongle" below |
 | A V4 found as `R828D` with poor or no reception on the host's `rtl_test` | The host's librtlsdr predates the V4 (Debian 12, Pi OS 12). The container's does not: check with `doctor` |
 
@@ -114,7 +114,7 @@ band, channel and gain from `weewx.conf`, and on a failure names the row above t
 
 ### More than one dongle
 
-Needs an image newer than v2.4.0. Say you plug in a second RTL-SDR, such as an ADS-B stick or a V4
+Needs v2.5.0 or newer. Say you plug in a second RTL-SDR, such as an ADS-B stick or a V4
 next to a V3. Tell the station which one is its own. Otherwise it opens whichever dongle the USB
 library lists first, and that can change at a reboot. Run `doctor`, copy the serial of the
 station's dongle from its list, and put it in `.env`:
@@ -159,7 +159,7 @@ by its maker and product strings.
   [weewx.conf.example](../weewx.conf.example).
 - A dashboard: the live JSON feed is written to `weewx-data/feed/` from the first start, and with
   the InfluxDB uploader it is the data contract, described in [docs/INTERFACES.md](INTERFACES.md).
-  This needs an image newer than v2.4.0: v2.4.0's starter has no feed (#597), so a v2.4.0 install
+  This needs v2.5.0 or newer: v2.4.0's starter has no feed (#597), so a v2.4.0 install
   writes no `weewx-data/feed/` until you update. The feed also runs on any WeeWX without this
   image: see [extensions/loopjson](../extensions/loopjson/README.md).
   To stop the feed, remove `user.loop_json_writer.LoopJsonWriter` from `process_services`.
