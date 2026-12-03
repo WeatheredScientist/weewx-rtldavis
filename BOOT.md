@@ -65,8 +65,8 @@ narrowed to its port: **tell marvin before moving its jack.**
    `:v2.5.0` (DEC-0078, the owner's move). (d) After a NAS reboot, re-read `weewx-v4ltest`'s USB node.
    (e) **#584:** DEC-0245 (B, accepted, not built); re-run its readout after a 25 mph event first,
    on post-v2.5.0 data (DEC-0251 removed a 1 mph bias between its inputs).
-0. **Release tail, if S215 left any:** `:v2.5.0` multi-arch joined, the GitHub release, `CONSTANTS.md`'s
-   Hub row filled (check Hub's tag list and `gh release view v2.5.0` first).
+0. **Release done (S215):** `:v2.5.0` multi-arch (`5b884cfa…`), tags `v2.5.0` + `prod-baseline-20261202`
+   on `main` (`0282509`), GitHub release with its three assets. Only `:latest` (00c) is left.
 1. **#620's backfill** (ERR-0013): the archive and InfluxDB `windGust10` from 10-28 to 12-02 23:03 ET;
    exact below raw 20 mph, approximate above (no raw angle archived). A DEC if done. #620 closes
    with a comment now that the fix is in prod.
@@ -98,8 +98,8 @@ narrowed to its port: **tell marvin before moving its jack.**
 | Prod | marvin, `v2.5.0` since 2026-12-02 11:03 PM ET, weewx 5.5.2, gain 372. Writer 1.2.0 since 2026-11-12 22:42 ET; `influx.py` ws.3 since the same restart |
 | InfluxDB / monitor | `weewx-influxdb.service`; monitor sha `2f8a1eda…` (S193's message-only edit live at next restart), `REMEDY_MODE=none` |
 | Reception | 99.9% mean at USB `5-1`; the v2.5.0 restart cost one record (12-02 23:03) |
-| `main`/`dev` | `main` = v2.5.0 (`prod-baseline-20261202`, tag `v2.5.0`) once S215's promotion merges; `dev` = `main` plus docs |
-| Docker Hub | `:v2.5.0-amd64` = prod (`099c1dbe…`); `:v2.5.0` multi-arch per `CONSTANTS.md`; `:latest` = `:v2.4.0` until the owner moves it; plus the two V4L test tags |
+| `main`/`dev` | `main` = v2.5.0 (`0282509`, `prod-baseline-20261202`, tag `v2.5.0`); `dev` = `main` plus docs |
+| Docker Hub | `:v2.5.0-amd64` = prod (`099c1dbe…`); `:v2.5.0` = multi-arch `5b884cfa…`; `:latest` = `:v2.4.0` until the owner moves it; plus the two V4L test tags |
 | Trackers | repo: #620 (backfill), #579 (DEC-0237, now in prod), #625, #536, #475 parked, #380, #514, #586, #584 · ops: #498, #465, #440, #449, #488, #110 |
 
 ## Blockers
