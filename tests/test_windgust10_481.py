@@ -40,8 +40,9 @@ def _bare_driver():
 
 
 def test_message_9_decodes_to_metric_gust():
+    # 13 raw is 14 corrected at angle 0 (DEC-0251, #620)
     data = _parse(_msg9(13, index=2))
-    assert data['wind_gust_10'] == pytest.approx(13 * MPH_TO_MPS)
+    assert data['wind_gust_10'] == pytest.approx(14 * MPH_TO_MPS)
 
 
 def test_message_9_no_sensor_frame_stays_silent():

@@ -14275,3 +14275,50 @@ until a `marvinctl pull`, and none is allowed before the soak ends (DEC-0238, 12
 ### Consequences
 
 The test count drops by 68 (66 + 2); the 17 permanent skips are gone. Rollback is `git mv` back.
+
+## DEC-0251 — Message 9's 10-minute gust goes through the Envoy speed correction (S214)
+
+**Status:** Accepted (owner's menu choice, S214: fold into v2.5.0); built S214 · **Date:** 2026-11-30
+(S214, Opus 5.5) · **Answers:** #620 (dashboard S470) · **Ships in:** v2.5.0 (baked driver layer,
+DEC-0031) · **Applies:** DEC-0224 (`windGust10`), DEC-0247 (the wind-channel gate) · **Records:**
+ERR-0013 · **Touches prod:** nothing until v2.5.0 is released.
+
+### Context
+
+Every wind speed the driver publishes goes through `calc_wind_speed_ec(raw_mph, raw_angle)`, the
+Envoy's correction table. Message 9's gust did not: `data['wind_gust_10'] = gust_raw * MPH_TO_MPS`.
+The table adds +1 mph at almost every angle from raw 6 to 19 mph and 2 to 5 mph at some angles above
+that, so the archive's per-minute `windGust` sat about 1 mph above the ISS's own 10-minute maximum,
+which a true 10-minute maximum cannot do. The dashboard measured it over 1,440 rows (24 h to
+2026-11-26 11:38 ET): exact agreement 14 % as stored, 79 % with +1 above raw 7, and a mean excess of
+about +1.0 mph in every bin from raw 6 to 20. An offset at the table's boundary, not a ratio.
+
+### Decision
+
+1. The gust is stored as `round(calc_wind_speed_ec(gust_raw, pkt[2])) * MPH_TO_MPS`, the same form
+   as message 1's `wind_speed_ec`.
+2. The angle is `pkt[2]`, the packet's current raw direction (every Davis packet carries it). The
+   gust has no angle of its own; between raw 7 and 19 the table is +1 at almost every angle, so the
+   input matters only above that.
+3. The DEC-0247 channel gate and the (0, 0) no-sensor frame are unchanged.
+4. Archived and InfluxDB values from 2026-10-28 (DEC-0224) to v2.5.0's prod start stay raw for now
+   (ERR-0013). Whether to backfill is a separate decision after the release: the archive has only a
+   1-minute vector-mean `windDir`, not the packet's raw angle, so a backfill would be exact below raw
+   20 mph and approximate above it, and InfluxDB would need the same pass.
+
+### Consequences
+
+- One raw value, one corrected value: the gust and the speed agree for the same raw bytes (tested
+  across a speed × angle grid).
+- `windGust10` reads about 1 mph higher from v2.5.0 on, a step in the series that ERR-0013 dates.
+- #584's design (DEC-0245, check B: `windGust10` against received wind) loses a 1 mph systematic bias
+  between its two inputs; its readout should use post-release data or add the table to older rows.
+
+### Alternatives considered
+
+- **A flat +1 mph above raw 6:** matches the dashboard's bins but drops the angle dependence above
+  raw 19, where the table is +2 to +5 at some angles.
+- **Fix it in the dashboard:** the dashboard is Davis-agnostic (dash DEC-0435), and the archive,
+  InfluxDB and every other reader would still carry the raw value.
+- **Correct with the last message-1 angle:** state across packets for no gain; `pkt[2]` is the same
+  quantity from the same packet.

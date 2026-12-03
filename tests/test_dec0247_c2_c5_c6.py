@@ -85,14 +85,18 @@ def _msg9(chan, gust_mph=40):
     return bytearray([0x90 | ((chan - 1) & 0x7), 0, 0, gust_mph, 0, 0, 0, 0])
 
 
+# DEC-0251 (#620): the stored gust is Envoy-corrected (pkt[2] = 0 here).
+_GUST40_EC = round(R.calc_wind_speed_ec(40, 0)) * R.MPH_TO_MPS
+
+
 def test_gust10_published_from_iss_when_iss_carries_the_wind():
     data = RtldavisDriver.parse_raw(_IssOnly(), _msg9(1))
-    assert abs(data['wind_gust_10'] - 40 * R.MPH_TO_MPS) < 1e-9
+    assert abs(data['wind_gust_10'] - _GUST40_EC) < 1e-9
 
 
 def test_gust10_published_from_a_separate_anemometer_channel():
     data = RtldavisDriver.parse_raw(_SeparateAnemometer(), _msg9(2))
-    assert abs(data['wind_gust_10'] - 40 * R.MPH_TO_MPS) < 1e-9
+    assert abs(data['wind_gust_10'] - _GUST40_EC) < 1e-9
 
 
 def test_gust10_not_published_from_the_iss_when_an_anemometer_owns_the_wind():
