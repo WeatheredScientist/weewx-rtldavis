@@ -18,9 +18,6 @@ import re
 import shutil
 import sys
 
-ENV_VARS = ('WEEWX_DRIVER', 'WEEWX_LOCATION', 'WEEWX_LATITUDE', 'WEEWX_LONGITUDE', 'WEEWX_ALTITUDE',
-            'RTLDAVIS_BAND', 'RTLDAVIS_ISS_CHANNEL', 'RTLDAVIS_RAIN_BUCKET')
-
 _ALTITUDE = re.compile(r'^\s*(-?\d+(?:\.\d+)?)\s*,\s*(foot|meter)\s*$')
 
 
@@ -149,6 +146,8 @@ def seed(data_dir, dist_dir, env, out=print):
     copy_missing(dist_dir, data_dir)
     os.chmod(conf_path, 0o600)
     out('seed: %s was empty; wrote a starter weewx.conf and its folders' % data_dir)
+    out('seed: no uploader posts until configured in [StdRESTful]; '
+        'the live feed is written to feed/ (DEC-0244)')
     if values:
         try:
             applied = apply_values(conf_path, values)

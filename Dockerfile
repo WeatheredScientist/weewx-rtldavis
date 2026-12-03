@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 #--------------------------------------------
-# weewx-rtldavis v2.4.0
+# weewx-rtldavis v2.5.0
 # Ubuntu 26.04 LTS / Python 3.14 / weewx 5.x
 # Multistage build for minimal runtime image
 #
@@ -50,24 +50,38 @@ RUN mkdir -p /etc/modprobe.d && \
 #--------------------------------------------
 ARG RTLDAVIS_SRC_COMMIT=bfa9e3d9e1a9fc198fcf81124b709d63d8c30a1f
 ARG RTLDAVIS_SRC_SHA256=7c1a7de1923d2c96844adfba51ec0497f5e8f0a629cc3a6ba64a86d62f26e368
+#   librtlsdr: osmocom v2.0.3 (2026-08-12), which adds the RTL-SDR Blog V4L; it replaces the v2.0.2+2
+#     copy bundled in src.tgz (DEC-0238). GitHub's archive of one commit, so its content is fixed; if
+#     GitHub ever repacks the archive, the sha256 stops the build.
+ARG LIBRTLSDR_COMMIT=797f8143266d983c56d8f35d2d442527529dd8a5
+ARG LIBRTLSDR_SHA256=79ec37cf720277f1f69e167b776ad40d7c5ed6b6f643e265bbd74b5aca5578f8
 
 #--------------------------------------------
-# Build librtlsdr and rtldavis Go binary from src.tgz
-# librtlsdr is bundled in src.tgz — no git clone needed
+# Build librtlsdr (the pin above, unpacked over src.tgz's bundled copy) and the rtldavis Go binary
+# from src.tgz
 #--------------------------------------------
 COPY patch/rtldavis-dupgate.patch /tmp/rtldavis-dupgate.patch
 COPY patch/rtldavis-crcstats.patch /tmp/rtldavis-crcstats.patch
 COPY patch/rtldavis-burstgate.patch /tmp/rtldavis-burstgate.patch
 COPY patch/rtldavis-timegate.patch /tmp/rtldavis-timegate.patch
+COPY patch/rtldavis-devsel.patch /tmp/rtldavis-devsel.patch
 
 RUN curl -fsSL -o /tmp/src.tgz \
     "https://github.com/weewx-contrib/weewx-rtldavis/raw/${RTLDAVIS_SRC_COMMIT}/src.tgz" && \
     echo "${RTLDAVIS_SRC_SHA256}  /tmp/src.tgz" | sha256sum -c - && \
     cd /tmp && tar zxf src.tgz && \
+    curl -fsSL -o /tmp/librtlsdr.tgz \
+    "https://github.com/steve-m/librtlsdr/archive/${LIBRTLSDR_COMMIT}.tar.gz" && \
+    echo "${LIBRTLSDR_SHA256}  /tmp/librtlsdr.tgz" | sha256sum -c - && \
+    rm -rf /tmp/src/librtlsdr && mkdir /tmp/src/librtlsdr && \
+    tar zxf /tmp/librtlsdr.tgz -C /tmp/src/librtlsdr --strip-components=1 && \
     cd /tmp/src/librtlsdr && \
     mkdir build && cd build && \
     cmake ../ -DINSTALL_UDEV_RULES=OFF -DDETACH_KERNEL_DRIVER=ON -DENABLE_ZEROCOPY=OFF && \
     make -j2 && make install && ldconfig && \
+    echo "librtlsdr (DEC-0238): the installed library must be v2.0.3 and know the Blog V4L:" && \
+    test -f /usr/local/lib/librtlsdr.so.2.0.3 && \
+    grep -q "Blog V4L" /usr/local/lib/librtlsdr.so.2.0.3 && \
     cd /tmp/src/rtldavis/src/lheijst/rtldavis && \
     echo "receiveWindow (upstream default, unpatched — rw350 is an unproven experiment; 24h sweep backlogged, see ROADMAP/ARCHITECTURE §6):" && grep -R "receiveWindow" . && \
     patch -p1 --batch --forward < /tmp/rtldavis-dupgate.patch && \
@@ -82,6 +96,10 @@ RUN curl -fsSL -o /tmp/src.tgz \
     patch -p1 --batch --forward < /tmp/rtldavis-timegate.patch && \
     echo "timegate (#536, DEC-0229): a frame off its transmitter's schedule is dropped; timegate.Offset and timegate.Off must appear in main.go:" && \
     test "$(grep -c 'timegate\.O' main.go)" = "2" && test -f timegate/timegate.go && \
+    patch -p1 --batch --forward < /tmp/rtldavis-devsel.patch && \
+    echo "devsel (ops#440, DEC-0235): -d picks the dongle (upstream opened 0 regardless); main.go must open sdrIndex, never 0, and call devsel 3 times:" && \
+    test "$(grep -c 'rtlsdr\.Open(sdrIndex)' main.go)" = "1" && test "$(grep -c 'rtlsdr\.Open(0)' main.go)" = "0" && \
+    test "$(grep -c 'devsel\.' main.go)" = "3" && test -f devsel/devsel.go && \
     GOBIN=/usr/local/bin go install -buildvcs=false -v .
 
 #--------------------------------------------
@@ -92,12 +110,17 @@ COPY requirements.txt /tmp/requirements.txt
 # only copy, laid out here the way the release zip lays it out. No upstream download.
 COPY extensions/influx/install.py /tmp/weewx-influx/install.py
 COPY influx.py /tmp/weewx-influx/bin/user/influx.py
+# The live JSON feed installs the same way, from this repo's loopjson extension (DEC-0244): the
+# installer adds [LoopJsonWriter] and puts the writer last in process_services.
+COPY extensions/loopjson/install.py /tmp/weewx-loopjson/install.py
+COPY loop_json_writer.py /tmp/weewx-loopjson/bin/user/loop_json_writer.py
 RUN python3 -m venv --copies /opt/weewx-venv && \
     /opt/weewx-venv/bin/pip install -q -r /tmp/requirements.txt && \
     /opt/weewx-venv/bin/weectl station create /opt/weewx-data --no-prompt && \
     /opt/weewx-venv/bin/weectl extension install /tmp/src/weewx-rtldavis \
         --yes --config=/opt/weewx-data/weewx.conf && \
     /opt/weewx-venv/bin/weectl extension install /tmp/weewx-influx --yes --config=/opt/weewx-data/weewx.conf && \
+    /opt/weewx-venv/bin/weectl extension install /tmp/weewx-loopjson --yes --config=/opt/weewx-data/weewx.conf && \
     /opt/weewx-venv/bin/weectl station reconfigure \
         --driver=user.rtldavis --no-prompt --config=/opt/weewx-data/weewx.conf && \
     sed -i 's/frequency = EU/frequency = US/' /opt/weewx-data/weewx.conf && \
@@ -146,6 +169,29 @@ RUN sed -i 's|^\([[:space:]]*\)report_services = weewx.engine.StdPrint, weewx.en
     (echo "FATAL: StdPrint removal did not apply — the baked config would ship the freeze hazard" && exit 1)
 
 #--------------------------------------------
+# Archive schema: wview_extended plus windGust10 (DEC-0232)
+#--------------------------------------------
+# A new install's archive gets a column for the ISS's own 10-minute gust, which a corrupted wind
+# frame cannot move (ERR-0012; a corrupted message-9 frame can, DEC-0245). WeeWX reads `schema` only when it creates the
+# database, so an existing archive is untouched; it takes the column with
+# `weectl database add-column windGust10`. The schema lives in the driver module.
+RUN sed -i 's|^\([[:space:]]*\)schema = weewx\.schemas\.wview_extended\.schema$|\1schema = user.rtldavis.schema|' /opt/weewx-data/weewx.conf && \
+    grep -q '^[[:space:]]*schema = user\.rtldavis\.schema$' /opt/weewx-data/weewx.conf || \
+    (echo "FATAL: the archive schema line did not change — new installs would have no windGust10 column" && exit 1)
+
+#--------------------------------------------
+# The starter runs this repo's services (DEC-0244)
+#--------------------------------------------
+# DewpointCacher carries the wind filters and the dewpoint/heat-index cache; it needs no config
+# and goes after StdWXCalculate. The loopjson install above already put the writer last, where it
+# sees the final values. DavisPressureFetcher stays out: without WeatherLink credentials it only
+# logs an error, and docs/QUICKSTART.md says how to add it.
+RUN sed -i 's|^\([[:space:]]*process_services = .*weewx\.wxservices\.StdWXCalculate\), user\.loop_json_writer\.LoopJsonWriter$|\1, user.dewpoint_service.DewpointCacher, user.loop_json_writer.LoopJsonWriter|' /opt/weewx-data/weewx.conf && \
+    grep -q '^[[:space:]]*process_services = weewx\.engine\.StdConvert, weewx\.engine\.StdCalibrate, weewx\.engine\.StdQC, weewx\.wxservices\.StdWXCalculate, user\.dewpoint_service\.DewpointCacher, user\.loop_json_writer\.LoopJsonWriter$' /opt/weewx-data/weewx.conf && \
+    grep -q '^\[LoopJsonWriter\]$' /opt/weewx-data/weewx.conf || \
+    (echo "FATAL: the starter's process_services is not the stock four plus DewpointCacher and LoopJsonWriter" && exit 1)
+
+#--------------------------------------------
 # Copy custom service files
 #--------------------------------------------
 COPY dewpoint_service.py /opt/weewx-venv/lib/python3.14/site-packages/user/dewpoint_service.py
@@ -158,12 +204,12 @@ COPY wcloud.py /opt/weewx-venv/lib/python3.14/site-packages/user/wcloud.py
 # `user` package shadows (weewx appends that directory to sys.path last), so `user.influx` must
 # also live here or weewxd cannot import it. Same root file, no second copy in the repo.
 COPY influx.py /opt/weewx-venv/lib/python3.14/site-packages/user/influx.py
+COPY loop_json_writer.py /opt/weewx-venv/lib/python3.14/site-packages/user/loop_json_writer.py
 
 #--------------------------------------------
 # Copy the patched rtldavis.py — the driver weewx actually imports (user.* resolves
-# to venv site-packages/user). Carries: windDir fix (v2.0.2), rain spike filter,
-# the S24 H1/H2/M3 fixes (H2 revives rxCheckPercent), and the SensorQC
-# decode-layer plausibility filter (DEC-0029). v2.0.4.
+# to venv site-packages/user). The change ledger is in the file's own header and its
+# live version is DRIVER_VERSION; this comment deliberately carries neither.
 #--------------------------------------------
 COPY rtldavis.py /opt/weewx-venv/lib/python3.14/site-packages/user/rtldavis.py
 
@@ -172,8 +218,10 @@ COPY rtldavis.py /opt/weewx-venv/lib/python3.14/site-packages/user/rtldavis.py
 # src.tgz) and would clobber the patched rtldavis.py COPY'd above — which is the
 # file weewx actually imports (user.* resolves to the venv site-packages/user).
 # The old `cp` silently shipped the stock driver (no rain filter, no H1/H2/M3).
-RUN touch /opt/weewx-venv/lib/python3.14/site-packages/user/__init__.py && \
-    touch /opt/weewx-venv/lib/python3.14/site-packages/user/extensions.py
+# The package's __init__ also searches the data mount's bin/user after the baked modules, so a
+# module installed there with `weectl extension install` imports (DEC-0244).
+COPY user_init.py /opt/weewx-venv/lib/python3.14/site-packages/user/__init__.py
+RUN touch /opt/weewx-venv/lib/python3.14/site-packages/user/extensions.py
 
 COPY entrypoint.sh /entrypoint.sh
 RUN chmod +x /entrypoint.sh
@@ -222,7 +270,8 @@ ENTRYPOINT ["/entrypoint.sh"]
 CMD ["weewxd"]
 
 # Healthy means weewx.log changed in the last 600 s, two archive intervals: weewxd logs every
-# archive record. The log, not loop-data.txt, because the baked config installs no loop writer.
+# archive record. The log, not loop-data.txt: the starter runs the loop writer (DEC-0244), but a
+# user may turn it off, and every install keeps a log.
 # A missing log is unhealthy. Runs as the container's own user and needs no capability.
 # Informational only (DEC-0225, DEC-0228): `docker ps` shows healthy or unhealthy. Docker itself
 # never acts on the status, and nothing in this repository restarts on it; restarting a stale

@@ -7,6 +7,327 @@ Nothing here is rewritten — text moves, history stays greppable.
 
 ---
 
+## [S212] — 2026-11-25 — ROADMAP full reconciliation (on time); partial read of the first soak day
+
+- `docs/ROADMAP.md` read line by line against DEC-0230 to DEC-0248: seven lines moved, the S202 and S210c entries moved verbatim to `docs/ROADMAP-ARCHIVE.md` Block 7, next check S222. No code, no prod change.
+- DEC-0238's soak: 11-25 to 7:57 AM ET meets every bar (478 records, 0 gaps, exits, PLL or stalls; mean `rxCheckPercent` 99.96%), as does 11-24 (unscored, 1,440 records). Reported, not scored: 7 time-gate drops in the 48 h after the swap against 8 in the 18.6 days before it, with CRC failures per minute unchanged (about 254); none followed by a gap, cause unknown.
+- Next-image prep on held branch `s212-librtlsdr-pin` (`1cba5bc`, pushed, no PR until DEC-0238's PASS): librtlsdr v2.0.3 pinned and asserted, `docs/RELEASE-NOTES-NEXT.md` (v2.5.0 draft and release-day checklist), `doctor`'s V4L caveat dropped, DEC-0237's missing QUICKSTART row. The base stage builds on arm64 and a wrong sha256 stops it; amd64 and the full image wait for CI. S209 rolled to the archive.
+
+## [S211] — 2026-11-21 — #584 gust plausibility design drafted and measured (no DEC, no code)
+
+- No prod change; ships with the next minor image (driver version unchanged until that release). DEC-0247, from an outside review: a failed thermistor decode is no reading (not 24 C), message 9's `wind_gust_10` only from the wind channel, the process sweep guarded per PID. Digital-sensor, ISS-only stations (prod) see no change.
+- Outside review of the public repo triaged: docs fixes (#609: first-run check, v2.4.0 feed note, folder path, the `windGust10` claim) and DEC-0247 (#610); C1 held, C3 needs a design, C4 accepted (DEC-0229). BOOT: DEC-0238's `dongle:` check dropped, since the prod image predates that line.
+
+- `docs/WINDGUST-PLAUSIBILITY-DESIGN.md`: Class A (a bad received sample, ERR-0012) vs Class B (a bad ISS 10-minute gust, #584); recommends B, a driver cross-check of `windGust10` against received wind; C is optional and reverses S187. Measured on a read-only copy of the live archive, 24 days: B's largest real diff +2 mph, C's next case +8 after ERR-0012's +26; no wind above 14 mph in the window, so the margin is `max(10 mph, 50%)` and fails open. Owner chose B by menu (DEC-0245, accepted, not built; re-measure after a 25 mph event first).
+- Post-move partial read (14:04 to 15:01 ET): 58 of 58 archive records, no exits, PLL lines or stalls; a path note: the live log is `<tenant root>/logs/weewx.log`.
+- 11-22 (to 9:54 AM ET): 595 records for 595 minutes, no gap over 90 s, mean `rxCheckPercent` 99.92%, no exits, PLL or stalls (a partial day, not the soak verdict). The 433 MHz AcuRite listens with the LNA inline on the V4L (bias tee on) decoded nothing (heartofgold, ops#440); the LNA is out and the dipole is back at 915 MHz (owner), so DEC-0236's hard stop is cleared. `weewx-v4ltest`'s Influx errors every archive interval are the seed's placeholder uploader with no network, harmless (ops#440). The 12-05 second-dongle reminder is dropped.
+- **Prod change (11-23 7:58:14 AM ET, owner's go): DEC-0238's swap.** `:marvin-live` now points at `v2.4.0-v4l-test` (`b599bf27…`, librtlsdr v2.0.3 under the v3), `weewx.service` restarted, healthy, no PLL or exit lines in the first minute. (Corrected 11-24: this entry also claimed an R820T tuner line; none is in `weewx.log`, so the v3 is named by its USB port grant.) 11-22 was clean (1,440/1,440 records, rxCheck 99.94%). Settle to 11-24 7:58 AM; scored days 11-25 to 12-02. Posted on ops#440.
+- 2026-11-24: DEC-0232 step 7 run on prod (11-21 daily summaries rebuilt, step 5's check read back); outside review S3: `CONSTANTS.md`'s hygiene sentence narrowed to match its rows.
+- DEC-0248 (outside review C3): the rain cap stays 16 and DEC-0056's safety claim is withdrawn on 188 days of data; confirm-on-reject designed and modeled (`docs/RAIN-CAP-DESIGN.md`), no code.
+
+## [S210] — 2026-11-21 — DEC-0232's `windGust10` column migrated on prod; #584 answered; coordinator plus S210a-d
+
+- Prod change (data, no image or config): the archive gained `windGust10` (11:22 AM ET, restart 11:23), backfilled 22,395 cells from InfluxDB back to 10-28 through the proxy's JSON series call (raw Flux is closed, DEC-0440), day summaries 10-28 to 11-20 rebuilt; backup `weewx.sdb.pre-dec0232`. `docs/WINDGUST10-MIGRATION.md` corrected: `--dry-run` needs `-y` under `docker exec`, and step 6's CSV route. Left: the 11-21 day rebuild, the copy's deletion after 11-28.
+- S210a: #584 answered (a bad ISS reading echoed by its Type 9 gust, not RF; reporter's nearby station saw nothing). S210b: one 4-min gap on 11-20 02:23 ET after a CRC-valid 83.6 mph frame the time gate passed (#536); four time-gate drops 11-18 to 11-21, none with a gap. S210c: ROADMAP diet, shipped text moved verbatim to `docs/ROADMAP-ARCHIVE.md` (#602). S210d: upstream threads re-read (#601). Owner calls: dashboard leaves derived `windGust10_mph` empty (ops#442); repo About and topics set; `CHECK_SECRETS_REQUIRE_IDENTIFIERS=1` in the owner's shell. ops#465/ops#440 answered. S207a-d rolled to the archive.
+
+## [S209] — 2026-11-20 — DEC-0244: the image's starter runs the loop writer and DewpointCacher; `[[Influx]]` idles on `replace_me`; the mount's `bin/user` imports (#596, #597)
+
+- No prod change; ships with the next minor image. `user_init.py` becomes the venv's `user/__init__.py` and appends `/opt/weewx-data/bin/user` to its search path (baked modules still win). The build installs the `loopjson` extension, copies the writer into the venv and inserts `DewpointCacher` after `StdWXCalculate`, asserting the final `process_services` line; `DavisPressureFetcher` stays out. `extensions/influx/install.py` writes `replace_me` for `org`/`bucket`/`token` (rides the untagged `0.20+ws.3`). `scripts/smoke_image.sh` checks the seeded file with WeeWX's `get_site_dict`, the mount import and a Simulator-written `feed/loop-data.txt`; `tests/test_starter_services.py` (9, positive-controlled). The secret gate allows whole-word `replace_me` (holes 62, 63 planted; 194 passed). Local arm64 build and full smoke passed; real WeeWX 5.5.2 control: `replace_me` skipped, `YOUR_` posts. Docs: QUICKSTART "What next", the influx README, the seed message, GOTCHAS. Gate: ruff clean, pytest 1048 passed / 28 skipped, mypy clean (116 files). Opus 5.5, no `/model` switch. S206 rolled.
+
+## [S208] — 2026-11-20 — The install-package investigation with the dashboard (ops#465); DEC-0243, three defects filed
+
+- No prod change, no image change. Answered the dashboard's install-package investigation on ops#465 from this repo: the non-Davis path, the loop contract's rules, the host assumptions. Reading the released `v2.4.0` image (read-only exec) for it found that an empty mount is seeded from `weectl`'s output, not `weewx.conf.example`: DEC-0240's change and test act on a file no image user receives, the seeded `[[Influx]]` has no `enable` line (#596), and the seeded `process_services` is stock, so a new install runs none of this repo's services and has no loop feed (#597). Neither is fixed.
+- DEC-0243: `extensions/loopjson/README.md` states WeeWX 5.0 or later; a second CI job, `weewx-range`, runs the install-and-run proof on 5.0.0, 5.1.0, 5.2.0, 5.3.0 and 5.4.0 beside the existing 5.5.2 job. All pass locally on Python 3.12 and 3.14. `docs/ARCHITECTURE.md` §4 gives the `BIAS_TEE` default as 0 (#598). Fable 5.2, the desktop app's selected model; no `/model` switch. S205 rolled to the archive.
+
+## [S207d] — 2026-11-18 — DEC-0242: the dead NAS-LEASE yield leaves `influx.py` (#558)
+
+- No prod change. `influx.py` `0.20+ws.3`: the courtesy yield (DEC-0111) is removed; `lease_dir` is popped and ignored with one INFO line, because the thread takes `**site_dict` and the key would otherwise stop weewxd (prod's conf and rx-baseline still set it). `ops/nas_build.py` and its 26 tests deleted; `tests/test_influx_lease_dir_ignored.py` (5, positive-controlled). Rollout after DEC-0238's soak: pull + restart, then the owner deletes the key from both conf files; tag `influx-v0.20+ws.3` after merge.
+
+## [S207b] — 2026-11-18 — #561 closed: the two unreachable frequency-band `else:` branches in `rtldavis.py` removed
+
+- No prod change; baked on `dev`, ships with the next image. `__init__` already raises unless the band is EU, US or NZ, so the `if self.frequency in [...]` guards in the v13 and v12 channel-packet parsers were always true. Behavior identical. The rest of #561 landed in #567 (S193).
+
+## [S207c] — 2026-11-18 — #553: RX campaign apparatus kept and labeled (DEC-0241)
+
+- No prod change. `ops/rx_experiment.sh`, `weewx-rx-experiment.service` and `.timer` headers now say stand-down (DEC-0096), the NAS default versus marvin's `RX_BASE`, and reference copy (heartofgold owns the deployed unit). Retirement deferred to the gain-campaign decision.
+
+## [S207a] — 2026-11-18 — DEC-0240: the starter config ships every uploader off (#587)
+
+- No prod change; ships with the next minor image. Eleven uploaders ran on a new install's first start, not eight: OWM, Windy and WeatherCloud had no `enable` line, which weewx 5.5.2 reads as on (`get_site_dict` skips only `replace_me`). All eleven now carry `enable = false`; a comment in `[StdRESTful]`, one seed line and QUICKSTART say how to turn one on. `tests/test_starter_uploaders_off.py` pins them off in the starter and after seeding, positive-controlled; real weewx 5.5.2 confirms 11 → 0. Opus 5.5, no `/model` switch. A side session of S206; nothing rolled.
+
+## [S206] — 2026-11-17 — DEC-0237 built: a lost dongle exits the container after three decoder exits (#579)
+
+- No prod change; baked on `dev`, ships with the next minor image. `rtldavis.py`: `RtldavisDecoderFatal` (a plain `Exception`, so weewxd exits instead of retrying), `RTLDAVIS_EXIT_AFTER` (default 3, `0` off, junk falls back to 3 with a log line), a module-level consecutive count that any received packet resets and a stall never touches. 18 unit tests with positive controls (`tests/test_decoder_exit_after.py`; `conftest.py` resets the count per test). `scripts/exit_after_image.sh` runs a stub decoder in two containers: the default exited 1 after 121 s, `=0` ran five minutes through 6 decoder exits; `image.yml` runs it on both architectures. `.env.example` documents the setting. Gate: ruff clean, pytest 1060 passed / 27 skipped, mypy clean (115 files). Sonnet 5.5, no `/model` switch. Checks since 11-16 09:24 ET: no archive gap through 11-18 01:57 ET (the logs are in `/srv/docker/weewx/logs`, not under `weewx-data`); heartofgold has not posted the move's gap times on ops#440. Rolled S204.
+- S206 then coordinated S207a–d as parallel sessions (#587, #561, #553, #558) and merged #590–#594 into `dev` in order, merging `dev` into each branch between merges (CHANGELOG and DEC rows: both sides kept). Upstream: the lheijst#15 follow-up was posted (the S38 comment had been posted 2026-07-13; memory had it as unposted).
+
+## [S205] — 2026-11-16 — ops#457 closed for good: tier caps gated in CI (DEC-0239); MANIFEST 879 tok
+
+- No prod change. The ops tier sweep already read `dev` green (MANIFEST 984 tok, S204's trim) with 16 tok of headroom. `MANIFEST.md` 3938 → 3518 chars: doc instance rows folded into class globs (`docs/*RUNBOOK*`, `docs/*-MIGRATION.md`, `*RESEARCH*`); coverage sweep green in fixture mode, empty-MANIFEST positive control reports 58 holes. DEC-0239: `tests/test_tier_caps.py` fails any PR whose BOOT or MANIFEST crosses the sweep's exact character cap (boundary positive-controlled, 4,000 passes, 4,001 fails). Green gate: ruff clean, pytest 1037 passed / 27 skipped, mypy clean (114 files). Opus 5.5 throughout, no `/model` switch. Rolled S202.
+
+## [S204z] — 2026-11-16 — A dev/test receiver on Zaphod is planned (#586); the starter conf's enabled uploaders filed (#587)
+
+- No prod change; nothing built, nothing changed on any box. `docs/ZAPHOD-DEV-RECEIVER-DESIGN.md` (PR #585, merged to `dev` as `90e58bc`) plans the receiver: WSL2 with Debian's Docker Engine in a dedicated distro, usbipd-win reachable from WSL only (it has no listen-address setting, so a single firewall rule on WSL's adapter and a Manual service), no secrets, uploaders disabled before the first start. The owner chose the purpose (a dev/test receiver, closing the "no drop-in dev receiver" gap) and the radio (the V4L, after DEC-0236). Hyper-V, VirtualBox/Vagrant and Docker Desktop are rejected with reasons. WSL's weak isolation is stated as an accepted residual. The DEC is assigned when the plan is accepted. An independent review was folded in, and the starter-uploader line was corrected (Wunderground, not OWM; DavisPressure inert per #451).
+- #587: `weewx.conf.example` ships AWEKAS, CWOP, PWSweather, WOW, WOW-BE, Wunderground, Influx and OgoXe with `enable = true` and `YOUR_*` placeholders, and the entrypoint seeds then starts `weewxd`, so a first start runs them all. Found by reading, not run. Secret gate clean on both commits, positive-controlled with a planted token. Opus 5.5, no `/model` switch. Nothing rolled (a side session).
+
+## [S204] — 2026-11-16 — #579 decided (DEC-0237); librtlsdr v2.0.3 decided with a prod soak first (DEC-0238); MANIFEST under cap
+
+- No prod change. DEC-0237 (#579, posted there): the driver counts consecutive decoder exits (stall raises not counted, any packet resets, module-level) and at `RTLDAVIS_EXIT_AFTER` (default 3, `0` off) raises `RtldavisDecoderFatal`, a plain `Exception` weewxd 5.5.2 does not retry, so the container exits and its supervisor restarts it. Read from upstream weewxd 5.5.2. Prod logged no stall or `WeeWxIOError` 11-04 to 11-15; the 10-22 62 min outage was two RF-class stalls, not #579's shape. The Opus re-check dropped the Sonnet draft's "count stalls" rule, which would have restarted the container in exactly that outage.
+- DEC-0238: osmocom's diff from our pin (`ae0dd6d...797f814`) touches the v3's path only through `65f0658`; the V4L code is gated on product strings the v3 never matches. `v2.4.0-v4l-test` verified on marvin (`librtlsdr.so.2.0.3`, driver sha = prod's) and will soak as `:marvin-live` for seven days, after marvin's physical move and before DEC-0236 (agreed with heartofgold on ops#440, their A5/A9). Branch `s202-v4l-test` pushed as the record.
+- `MANIFEST.md` 4026 → 3938 chars (ops#457): the reviews row is a class row; coverage sweep green in fixture mode, positive control included. Gate read to 11-16 09:24 ET: a third time-gate drop (11-14 06:36:24 ET, +640 ms), no archive gap. Green gate: ruff, mypy (113 files), pytest 1034 passed / 27 skipped. Sonnet start; a bare `/model` to Opus for the two DECs, restored at close. Rolled S201.
+
+## [S203] — 2026-11-15 — The NAS second-receiver run is pre-registered (DEC-0236, ops#440); readout `ops/ab_frames.py`
+
+- No prod change. Opus 5.5 throughout, no `/model` switch. DEC-0236 (accepted by the owner in chat, both questions): the run answers whether the NAS + V4L stream can be a reference receiver, never V4L against v3. Both sides log every frame (`debug_rtld` 2 plus a scoped `user.rtldavis` DEBUG logger, DEC-0060; one prod live-config edit and restart in the burn-in, reverted after). A pass needs coverage of prod's frames ≥ 0.90, ≤ 1 byte disagreement per 10,000 paired slots, zero NAS stalls and restarts, peak memory < 200 MB; one arm at gain 372; 24 h burn-in, seven days. heartofgold's 5-point bar is kept as a secondary figure.
+- `ops/ab_frames.py` + 17 tests (positive controls: the driver's own `data:` format, the offset step); six mutants killed, one of which exposed a real bug (a slot was classified from the wrong candidate). Found while writing the setup: the seeded config logs to `/var/log/weewx`, outside the data mount, so the NAS run needs a log bind mount. Posted on ops#440; PR #582. ROADMAP's V4L line notes DEC-0236. Green gate: ruff and mypy clean, 1034 passed, 27 skipped; secret gate positive-controlled (credential and identifier plants both exit 1). Rolled S200 to the archive.
+
+## [S202] — 2026-11-14 — ROADMAP full reconciliation; the NAS's second stick is a V4L (ops#440): librtlsdr 2.0.3 test tags on Hub
+
+- No prod change. Sonnet 5.5 throughout, no bare `/model`. ROADMAP reconciliation (due S202, on time): six lines fixed (#536's clear window and DEC-0230, phase 2's owed image and the V4L, phase 4's `BOOT.md` job number, the freeze row's #579 and USB-hang shapes, the banner, the guardrail); next check S212. No DEC logged.
+- ops#440: the owner's second stick is an RTL-SDR Blog V4L (R828S), not a V4. The image's librtlsdr (osmocom v2.0.2+2) does not support it (generic R820T, "PLL not locked", a stall-and-retry loop); osmocom v2.0.3 does (`0204c9c`: the R828 VCO reference and the UHF input). Branch `s202-v4l-test` (local, unpushed) swaps the bundled librtlsdr for v2.0.3 and adds rtl_433 25.12, each pinned by commit and sha256. Built on marvin in `builds-v4l-test/` beside the live checkout, pushed with `marvinctl push`: `v2.4.0-v4l-test` (`b599bf27…`) and `v2.4.0-v4l-rtl433-test` (`ac19bbe2…`), amd64, not for prod. The V4L decodes on the NAS with the first. DEC-0235's "no image change" holds for a V4, not a V4L.
+- `v2.4.0` starts as uid 0 with `--cap-drop ALL`, `--network none`, 256m (Mac, Simulator; heartofgold proved one device node on DSM). Ten ops#440 comments posted; two corrections owned there (the seed carries an Influx stanza at localhost; a V4L is not "a v3 on the bundled library").
+- Gate read 11-12 19:43 to 11-13 23:10 ET: no `gate` line, no archive gap (3,296 stamps, largest step 60 s); the 11-07 drop was the positive control. The first AcuRite listens (11-14) decoded nothing. Green gate on the closeout tree: ruff clean, 1017 passed and 27 skipped, mypy clean (111 files), secret scan 0 with a planted positive control. The NAS A/B pre-registration is owed before the measured run. Rolled S199.
+
+## [S201] — 2026-11-13 — loopjson 1.2.0 in prod (DEC-0234); V4 support and device pinning on `dev` (DEC-0235); ops#440 answered
+
+- **Prod change:** `loopjson` 1.2.0. Tag `loopjson-v1.2.0` on `5da8171` published the zip, `check_contract.py` and the schema; `marvinctl pull` moved the tenant checkout `694938f`→`e2124d3` and `restart weewx.service` ran at 2026-11-12 22:42:25 ET. Verified: writer sha `8c2365d6…` = `dev`, log `LoopJsonWriter 1.2.0 (contract 1.2)`, both feed files pass the checker (17 keys incl. `windGust10_mph`), archive records continue, no traceback. Rides along inert: baked files (next image) and the monitor's message-only edit (next monitor restart).
+- Opus 5.5 children on the owner's ask: S201b built DEC-0234 (PR #577, squash `5da8171`); S201a found the image's librtlsdr already drives a Blog V4 and that the Go decoder ignored `-d`, and built DEC-0235's devsel patch, `RTLSDR_DEVICE` and `doctor` listing (PR #578, squash `e2124d3`; baked, next image). Both ops#440 answers posted on the owner's go; #579 filed (dongle loss never exits the container). Both PRs merged on the owner's go after all checks passed.
+- Gate read 11-11 22:35 to 11-12 19:43 ET: no `gate` line, no archive gap (1,269 records). Green gate on `dev`: 1017 passed, 27 skipped. Session start on Sonnet 5.5; a bare `/model` to Opus, restored at close. Rolled S198 and S198b to the archive.
+
+## [S200] — 2026-11-12 — PR #575 (DEC-0233) landed; gate read to 11-11 22:35 ET; branches cleaned
+
+- No prod change. Sonnet 5.5 throughout, no bare `/model`. PR #575's image and tests jobs had failed on a runner DNS error (`ports.ubuntu.com` unresolvable); `gh run rerun --failed` turned all seven checks green, and the owner's go merged it (squash `960107d`, 2026-11-12 08:51 ET). `s199-interfaces-spec` (remote, local, worktree) deleted after a clean-tree check: only `dev` and `main` remain. Rolled S197 to the archive; `BOOT.md` rewritten to 9,488 chars (ops#452 measured it at 2,649 tokens over the 2,500 cap).
+- Gate read 11-10 19:45 to 11-11 22:35 ET: no `gate` line, no `rejecting implausible` or `unknown message type`, no archive gap (1,611 records, none over 90 s); the `Added` grep returned records, so the empty `gate` grep is a real zero.
+
+## [S199] — 2026-11-11 — INTERFACES.md becomes a specification (DEC-0233, PR #575); #551 closed; branch cleanup
+
+- No prod change. Sonnet 5.5 for the start and chores, then Opus 5.5 (owner's switch) for the decision. On the owner's go, DEC-0233 adopts the S197 audit's eight parts; parts 1 to 4 and 8 are written: `docs/INTERFACES.md` now specifies three surfaces (loop JSON, InfluxDB, and the SQLite archive as §3), a §0 table of rules and meanings, a row per field (only `dateTime` required; InfluxDB's 36 live fields as 17 contract, 12 written-optional, 7 diagnostics outside the contract), contract version 1.1 and one owner. The station history moved verbatim to Appendix A (checked by script); the old §1/§2 headings stay for the README anchors. Two audit claims corrected: `ET` is a per-record increment, and the loop file serves a cached `windDir` through calm until its TTL. ROADMAP P3 updated, with a `loopjson` 1.2.0 line for parts 5 to 7. PR #575 carries the change and this closeout; not merged.
+- #551 closed with a comment on the owner's word (local `main` already equals `origin/main`). Deleted, all with merged PRs: nine `origin/` branches, four local branches and the S198b worktree; only `dev` and `main` remain.
+- Gate read 11-10 19:45 to 11-11 08:55 ET: no time-gate drop and no archive gap (1440 of 1440 records on 11-10); the `Added` grep was the positive control. Rolled S196 to the archive. `BOOT.md` was over its 10,000-char cap (10,597); trimmed to 9,966, with job 6's carry-forward list moved verbatim to `BACKLOG.md`.
+
+## [S198] — 2026-11-11 — Replied on weewx-packages#15 (CRC-valid gusts); DEC-0232 built by child S198b and merged (PR #573)
+
+- No prod change. Opus 5.5. Issue #15 had nothing new since S197; posted a 109-word reply on the owner's go: ERR-0012 as a CRC-valid phantom gust, and the message-9 `windGust10` cross-check as a flag that discards nothing. `docs/UPSTREAM-THREADS.md` records it and cdavis289's diagnostics fork. On the owner's ask, started child S198b (Opus 5.5, medium, own worktree) for a `windGust10` SQLite column; design approved by the owner in its chat; PR #573 squash-merged 2026-11-11 08:28 ET after all CI checks passed. The prod migration and the dashboard ops note wait on the owner (`BOOT.md` job 00). Gate results since 11-10 19:45 ET not read. Rolled S195 to the archive.
+
+## [S198b] — 2026-11-10 — windGust10 gets a SQLite archive column (DEC-0232); prod migration plan written, not run
+
+- No prod change. Opus 5.5, a child session of S198. Design agreed in chat, then built: new installs create the column from `user.rtldavis.schema` (wview_extended plus `windGust10` `REAL` and its daily summary), which the Dockerfile writes into the starter config; ships with the next image. Prod needs no image or config, only `weectl database add-column windGust10` and a restart: owner-run plan in `docs/WINDGUST10-MIGRATION.md`, with `ops/windgust10_check.sql` to verify and `ops/backfill_windgust10.py` to copy InfluxDB's `windGust10_mph` (12,100 points since 2026-10-28 12:30 ET, read live through the proxy) into NULL cells only. The SQLite to InfluxDB backfills now carry the column. `tests/test_windgust10_archive.py`, with a real-WeeWX 5.5.2 CI step proving the image's schema and `add-column` give the same archive. Dashboard DEC-0442's adapter reads the column by `PRAGMA table_info` (helps); its planned `MAX(windGust)` fallback would re-admit ERR-0012, to raise via ops.
+
+## [S197] — 2026-11-10 — INTERFACES generalization audit (P3); #563 finished; cdavis289's Go vs Python results read
+
+- No prod change. Sonnet 5.5 for the start and chores, then Fable 5.2 (owner-named) for the audit. PR #572: `docs/INTERFACES-AUDIT-S197.md` answers ROADMAP P3's question, whether `docs/INTERFACES.md` is enough for a non-Davis WeeWX or CumulusMX producer. 16 findings, among them: the InfluxDB section has no field table (36 live fields, 19 documented nowhere, seven of those driver internals under borrowed column names); the loop table has no required or optional column and lists two keys prod never emits; the SQLite archive is a third surface that HLF reads and the document disowns; one NaN takes the feed "offline"; `writer` names an implementation, not a contract version. An eight-part decision is proposed, not logged: it needs the owner's go. Nothing was posted to another repo. S196's "no ROADMAP line is session-actionable until December" was wrong about this line. `MANIFEST.md` 3,483 chars, coverage sweep green.
+- #563 finished and closed on the owner's word: 29 merged `origin/` branches, the `backfill-v2.0.20` tag and three merged local branches deleted. PR #571 (S196) merged 2026-11-10 19:44 ET; #572 merged `dev` and carries this closeout.
+- Gate read 11-09 19:08 to 11-10 19:45 ET: no time-gate or burst-gate drop, no gap (1186 of 1186 records on 11-10), no watch line fired; uploader errors only (AWEKAS retries, two Windy 429s). cdavis289 posted the 72-hour results on 11-10 18:48 ET as weewx-packages/weewx-rtldavis#15: mean reception Python 99.851%, Go 99.558% over 1,186 five-minute intervals, on different dongles, with two Python sync losses; a dongle crossover is next. Summary in `docs/UPSTREAM-THREADS.md`. Rolled S194 and S194b to the archive.
+
+## [S196] — 2026-11-09 — Status and roadmap evaluation; MANIFEST names the nine root modules again (ops#449)
+
+- No prod change. Fable 5.2 (owner-named). Evaluation: prod healthy on v2.4.0, up 5 days; no `docs/ROADMAP.md` line is session-actionable until early December (its five open lines wait on hardware, a person, the 12-04 re-run, or have no done criterion). Found: ROADMAP is 97 KB with 349 lines of reconciliation log, open items sit under DONE and CLOSED headings, and the forward decisions (the December decoder A/B, Session C, the announcement, #558, #553) are in no roadmap line. A diet is proposed in `BOOT.md` job 0(e), not done.
+- ops#449: S195's diet replaced nine root module names with a `*.py at the root` class row, which ops' coverage sweep does not accept (it wants a filename or an ancestor directory). The row names them again; `MANIFEST.md` 3,258 → 3,402 chars (~850 tok). Checked with the sweep's fixture hook: green, and the `dev` copy reproduces the 9-file hole.
+- Gate read 11-08 21:14 to 11-09 19:08 ET: no time-gate drop, no gap (1440 of 1440 records on 11-08, 1149 of 1149 on 11-09 to 19:08), no watch line fired; uploader errors only (Windy and WOW 429s, one WU and one AWEKAS retry failure). PR #570 merged 11-09 00:13 ET; #550, #552, #554 and #559 were already closed with comments. Upstream threads unmoved since 10-29; cdavis289's #514 results not posted by 19:10 ET. Rolled S193 to the archive.
+
+## [S195] — 2026-11-08 — Audit chores: #554 (MANIFEST under the cap) and #559 (wxcheck headers); stale S193 worktrees removed
+
+- No prod change. Opus 5.5. PR #570: `MANIFEST.md` 4,506 → 3,258 chars (~815 tok), under the 1,000-token member cap, so OPS-DEC-0102's carry is no longer needed (#554). The two `ops/wxcheck.*` files get headers; the archive half pipes the repo copy through `marvinctl exec` over stdin and opens the database read-only (#559). The auto-mode classifier declined a live run of that route, so it is unexercised.
+- The three S193 child worktrees held uncommitted edits byte-identical to `origin/dev` (PR #567 had landed them): removed with their branches, nothing lost.
+- Gate read through 11-08 21:14 ET: no time-gate drop since 11-07, 1275 of 1275 records on 11-08. One `Go burst gate dropped a frame` pair at 19:50:07 ET (`240165B703014272` / `A48167B783014272`, +6 smp), kept per the watch. Every uploader failed together for about 30 s at 11:55 ET (an outbound blip, no gap). Rolled S192 to the archive.
+
+## [S194b] — 2026-11-08 — CONSTANTS.md before its diet: the rewritten sections, moved verbatim (#550, DEC-0231)
+
+- Everything below is the text `CONSTANTS.md` carried at `dev`@`8f01437` for the sections S194b rewrote (the header, Infra,
+  Deploy layers with its live-config deviations, Release / rollback, Hardware / site). Secret hygiene and Git were unchanged
+  and stay only in `CONSTANTS.md`. Headings are demoted two levels to fit this file; every other byte is as it was.
+  The rewritten file keeps each row's current value plus one "before it" (DEC-0231).
+
+**Always-load, tier 1.** Durable facts that almost never change. If something here changes more than
+about once a quarter, it belongs in `BOOT.md` instead.
+
+> **This file is self-sufficient by design (DEC-0063).** This repo is **public**; the shared
+> `eaglehunt-ops/CONSTANTS.md` is in a **private** repo. A tier file that told its reader to go load
+> a private repo would be a dead end for every external contributor — the population this repo has
+> and the sibling repos do not. So the constants below are stated here outright. The ops file is an
+> **owner-only supplement, never a prerequisite**, and its values are never quoted into this file.
+#### Infra
+
+**The container moved hosts 2026-08-28/29 (DEC-0118) — it now runs on `marvin`, not the NAS.** The
+**InfluxDB followed on 2026-09-04 22:35 ET (DEC-0141, ops#270)** — the NAS now hosts **no weather
+workload at all**. **ops#260 step 4 (2026-09-05) then retired what was left there:** marvin's NFS
+export of `weewx-data` (MARVIN-DEC-0134, `nfs-server` disabled), the NAS-side compat path, the
+stopped `influxdb` rollback container, and Container Manager itself. The old trees went into an
+owner-only archive first (all re-verified S142). `nasctl` against the NAS reaches nothing weewx
+runs or stores. This section got its
+first pass at S105. **S144 re-verified the marvin rows** against live state: the tenant root, both
+containers' user, image and mounts, the rollback images, and the unit's image tag. **Verify rows
+against live infra before trusting them for anything operational** rather than assuming a
+one-session update caught everything.
+
+| Thing | Value |
+|-------|-------|
+| **marvin (prod host, since DEC-0118)** | Debian hypervisor · `<MARVIN_HOST>` · `<MARVIN_IP>` — self-service is `marvinctl --tenant weewx` (`marvin-weewx` alias, key live since 2026-08-29); the guarded `marvin-admin` alias remains for anything outside that scope |
+| Tenant root (marvin) | `/srv/docker/weewx/` (owned `t-weewx`, mode `0750`) |
+| Container | `weewx-rtldavis-v2` (now on marvin) — runs as `t-weewx` (996:986) via `--user` on the unit since DEC-0147 (S126); the published image itself stays root-by-default |
+| NAS | Synology DS918+ · `<NAS_HOST>` · `<NAS_IP>` · SSH port `<SSH_PORT>` · user `<NAS_USER>` — hosts **nothing weewx runs** since 2026-09-04 (InfluxDB moved, DEC-0141), and **nothing weewx-related at all** since ops#260 step 4 (2026-09-05): no overlay mount, no `influxdb` rollback container, no Container Manager. `/volume1/docker/` holds only DSM system folders, and its `#recycle` is empty (verified S142) |
+| **InfluxDB (marvin, since 2026-09-04 22:35:02 ET)** | `weewx-influxdb.service` in `/weather.slice` → container `weewx-influxdb`, image `influxdb:2.7.12` pinned `--pull=never`, `--user 996:986` (`t-weewx`), `-p 8086:8086` (LAN, like Foundation's was), trees `/srv/docker/weewx/influxdb/{data,config}`. Self-service lifecycle (`marvinctl --tenant weewx start/stop/restart/logs/inspect weewx-influxdb…`). Consumers reach it at `http://<MARVIN_IP>:8086`: weewx `[[Influx]] server_url`, dashboard `secrets/proxy.env` + `secrets/event-detect.env`. Runbook + as-run record: `docs/INFLUXDB-MIGRATION.md` |
+| SSH / SCP (NAS) | `ssh -p <SSH_PORT> <NAS_USER>@<NAS_IP>` · `scp -P <SSH_PORT> -O` (capital `-P`; `-O` for the legacy protocol) |
+| Real values | gitignored local-infra doc — never committed. **Needs a marvin entry added; not done as of S105** |
+| Read-only NAS access | `nasctl` (`ps`, `logs <c> [N]`, `inspect`, `cat/ls/head/tail/sha/grep/conf`). Rides a read-only key; mutations refused by the box. **Marvin-side equivalent is `marvinctl --tenant weewx`** (same verb set plus `exec-ro`, DEC-0125) — live since 2026-08-29, not a gap |
+| Docker binary (NAS) | **Gone.** Container Manager was removed at ops#260 step 4 (2026-09-05); `nasctl ps` answers `docker: command not found` (verified S142). Was `/usr/local/bin/docker`, not on the default PATH |
+| Project root, real (marvin) | `/srv/docker/weewx/` |
+| Project root, NAS-side compat path | `/volume1/docker/weewx-rtldavis/` — **retired 2026-09-05** (MARVIN-DEC-0134). marvin no longer exports `weewx-data` and the path no longer exists on the NAS (verified S142). The dashboard's `eh-proxy` and HLF's `hyperlocal-forecast-api` now read marvin's tree through same-box bind mounts: `eh-proxy` mounts only `weewx-data/feed` since 2026-09-27 23:20:56 ET (`eaglehunt-ops#348`, DEC-0202, MARVIN-DEC-0183), HLF only `weewx-data/archive` |
+| Live config | `<project root>/weewx-data/weewx.conf` (bind-mounted; gain/ppm edits need only a restart) — path convention unchanged, host behind it did not |
+| Container venv user files | `/opt/weewx-venv/lib/python3.14/site-packages/user/` |
+| Loop-JSON output | `/opt/weewx-data/feed/loop-data.txt` plus `feed/current.json` (in container) since 2026-09-27, a live-config deviation (DEC-0202, table below). The code default is still the `weewx-data` top level. No copy or link of either file remains there: the transition's temporary symlinks were removed at 23:26:57 ET, closing `eaglehunt-ops#348` |
+| Missing tools | NAS: no `bc`, `tmux`, `screen` — use bash integer arithmetic and `nohup`. **Marvin: moot for this tenant.** The tenant key has no host shell, and host paths like `/usr/bin` are outside its read scope (S144), so work runs through `marvinctl` verbs or inside the container (`marvinctl exec`, venv `python3`) |
+
+#### Deploy layers — the single most expensive thing to get wrong
+
+**The driver is BAKED into the image; the config is MOUNTED. They are exact inverses (DEC-0031 /
+DEC-0046).**
+
+| Layer | Wins in prod | The silent no-op |
+|---|---|---|
+| Driver (`rtldavis.py`), `pressure_service.py`, **`dewpoint_service.py`** (verified S94), `owm.py`, `windy.py` and their shared base **`rest_site.py`** (added S180, #507: Dockerfile COPY + `.dockerignore` + a smoke step; on `dev`, in no image until v2.1.1) | the **image** | an `scp` to `weewx-data/bin/user/` does nothing — needs a rebuild |
+| `weewx.conf` and other mounted config | the **mount** | an image rebuild does nothing — needs a live edit **on marvin** (since DEC-0118; was the NAS through S104). The old NAS-side path is gone (export retired 2026-09-05, MARVIN-DEC-0134), so marvin's tree is the only copy |
+| `influx.py` | mounted → `scp` **is** correct | — |
+| **`loop_json_writer.py`** (verified S85) | the **mount** — `<project root>/loop_json_writer.py`, bind-mounted `ro` over the venv copy | **an image rebuild does nothing** — the Dockerfile never `COPY`s this file. Deploy = `scp` to the **project root** + restart. **The copy in `weewx-data/bin/user/` is a DECOY**: it is not the mount source and editing it changes nothing |
+| **`ogoxeUploader.py`** (verified S104) | the **mount** — but its source is **`weewx-data/bin/user/ogoxeUploader.py`**, the very directory that is a decoy for `loop_json_writer.py`. Two adjacent rows, opposite truths: check the source path per file, never carry one file's answer to another | an image rebuild does nothing — the Dockerfile never `COPY`s this file either. Deploy = `scp` to **`weewx-data/bin/user/`** + recreate |
+| `sortedcontainers` (verified S104) | the **mount** — a whole-**directory** `ro` bind, not a per-file one | **no repo copy exists**: this is a vendored third-party package pinned by the mount, so there is no `dev` version to diff it against. "In sync with `dev`" is undefined here — don't report it as either |
+| **`weewx_monitor.py` — host-side daemon, NOT in the container** (verified S119; deploy path changed S129) | the **file at `/srv/docker/weewx/weewx_monitor.py`**, run by `weewx-monitor.service` in `/weather.slice` | **A merge no longer "does nothing" — the tenant root became a real `dev` checkout at S129 (DEC-0150, ops#257), so a routine `marvinctl pull` now DOES update this file's on-disk bytes for any commit that touches it.** What still doesn't happen automatically is the **process** picking it up: the daemon reads the file at its own startup only, so a `pull` alone leaves old code running until `marvinctl --tenant weewx restart weewx-monitor.service` (self-service, no owner gesture needed anymore — the old owner-run curl+`sudo install` transport is retired). This makes the deploy a **two-step, both self-service**: `pull`, then a deliberate `restart` once the on-disk change is actually meant to go live — don't restart reflexively just because `pull` touched the file. Unit-file edits (`/etc/systemd/system/weewx-monitor.service`, root:root) are still owner-run + `daemon-reload` — that boundary is unchanged, it's file-content deploy that moved. Verify by comparing on-disk sha to `dev`'s tip, start time after file mtime, and the `Remedy armed:` startup line |
+
+**Verify, don't recall** — an `inspect` of the live `weewx-rtldavis-v2` container lists the per-file
+bind mounts explicitly and is the authoritative answer for any file. **`nasctl inspect
+weewx-rtldavis-v2` no longer reaches it** (DEC-0118 — the container isn't on the NAS anymore); the
+self-service equivalent is **`marvinctl --tenant weewx inspect weewx-rtldavis-v2`**, live and
+working (verified 2026-09-02). S85 found `loop_json_writer.py` missing from this table entirely
+while being mounted, which would have made a change "ship" with an image cut and silently do
+nothing — DEC-0046's exact failure; keep using the self-service path above to re-verify this table
+rather than assuming a past session's pass still holds.
+
+**Ask "which layer actually wins in prod?" for every file, every time.** A previous session's answer
+about a *different* file proves nothing about this one.
+
+##### Live-config deviations from stock — host-only, no repo artifact (DEC-0070)
+
+`weewx.conf` is mounted and **never committed** (DEC-0012), so anything set in it exists only on the
+live host (marvin, since DEC-0118 — was the NAS through S104), with no CI and no diff to notice. **A
+container recreate from a stock config silently reverts these.** Re-apply and re-verify after any
+recreate. **All six rode the direct file copy at cutover** (unverified this session whether a
+`weewx.conf.rx-baseline`-equivalent snapshot exists on marvin — the NAS's `restore_baseline`
+mechanism is `ops/rx_experiment.sh` tooling that has not itself moved yet, `BOOT.md` job 2).
+
+| Setting | Value | Why |
+|---|---|---|
+| `[DatabaseTypes][[SQLite]]` → `timeout` | **30** | weedb defaults to **5 s** (`weedb/sqlite.py:136`). At 5 s a reader holding the lock six seconds cost a CRITICAL + weewx's hardcoded 120 s wait + restart ≈ **5–10 min outage**. 30 s stays under the 60 s archive interval so records can't pile up. **Permanent** — WAL was tried and abandoned (DEC-0071), so this is the fix, not an interim |
+| `[DatabaseTypes][[SQLite]]` → `[[[pragmas]]] journal_mode = DELETE` | **subsection, not a scalar** | Re-pins `delete` on every connection so an accidental WAL flip can never again silently strand a reader on a stale snapshot (DEC-0071). **weedb iterates `pragmas` as a MAPPING** — the scalar spelling `pragmas = journal_mode = DELETE` parses as a string, and iterating it raises `TypeError: string indices must be integers`, which crash-loops weewxd. It cost ~6 min of prod on 2026-08-06 |
+| `[StdCalibrate][[Corrections]]` → `radiation` exact-code zero | DEC-0080 line, verbatim from `weewx.conf.example` | Zeros the VP2+ diode floor (`sr_raw=1` ≈ 1.758 W/m²) every dark minute. Applied 2026-08-11 (S73), **also written into `weewx.conf.rx-baseline`** — `restore_baseline` copies that snapshot over the live conf at every campaign abort/end, so a live-conf-only apply would be silently wiped (hazard found at apply; BOOT's original steps missed it). Verify after any recreate from stock **and** confirm dark hours read 0 (if 3.516 shows, extend per-code) |
+| `[StdCalibrate][[Corrections]]` → `UV` two-code zero | DEC-0200 line, verbatim from `weewx.conf.example` | Zeros UV's dark floor, which lands on **two** codes: `uv_raw=2` (0.04, ~97% of dark minutes) and `uv_raw=1` (0.02, ~3%, in runs). The window `0.01 < UV < 0.05` holds exactly those two codes. Applied 2026-09-27 17:39:57 ET (S141) to the live conf **and** the tenant-root `weewx.conf.rx-baseline`, same both-files form as the radiation row. Verify after any recreate from stock that dark hours read UV 0. If any other code shows up in the dark, extend per-code; never turn the window into a threshold |
+| `[DavisPressure]` → `fetch_interval` | **300** (applied S101/DEC-0113 at the v2.0.14 build event, verified live) | WeatherLink v2's documented ceiling is 1,000 calls/hour + 10/s; 300s uses ~1.2% of quota. Cuts the archived barometer from a 60-min sample-and-hold staircase to a 5-min one (#144 item 3) |
+| `[Rtldavis]` → `cmd` gain | **372**, re-tested and holding as of DEC-0125 (S111). DEC-0118's cutover incident originally left it at 372 by accident (an unrelated USB controller, not gain); Campaign C then re-tested 372 vs DEC-0115's Foundation-adopted 496 at marvin's own RF position under a properly-powered design, and **496 did not clear the 2.0-pt adoption bar** (+1.16 pts, DEC-0059/DEC-0069). DEC-0115 stands for Foundation's own siting — this is a separate finding that the answer doesn't transfer to marvin, not a correction of it. 372 is no longer "provisional-by-accident"; it is measured-and-unbeaten at this site pending a longer multi-day campaign (`BACKLOG.md`) |
+| `[[Influx]]` → `server_url` | **`http://<MARVIN_IP>:8086`** since 2026-09-04 22:40:42 ET (DEC-0141; was Foundation's IP from DEC-0118, `http://influxdb:8086` before that). **Also set in `weewx.conf.rx-baseline` at the tenant ROOT** (`/srv/docker/weewx/`, not `weewx-data/`) — a campaign `restore_baseline` would otherwise point the writer back at the dead Foundation port | The InfluxDB host move. The `.rx-baseline` edit is the DEC-0080 hazard shape: two copies of one setting, one of which silently overwrites the other |
+| `[[Influx]]` → `lease_dir` | **`/nas-lease`** (in-container path, added S101/DEC-0111 — unchanged by the host move; **moot since DEC-0141**: weewx has no NAS I/O left to yield) | Points `influx.py`'s NAS-LEASE courtesy-yield at a mount. **On marvin this is a deliberately empty local directory (`MARVIN-DEC-0063`), not a live share of the NAS's real lease file** — the courtesy-yield is a permanent no-op until cross-host lease sharing is built (`BOOT.md` job 7). On the NAS through S104 it was `-v /volume1/docker/nas-lease:/nas-lease:ro`, a live bind. Either way, absent/broken silently disables the yield — the mechanism fails open by design, never errors |
+| file modes the non-root container needs | `archive/weewx.sdb` owner-writable (was `r-x------`), `logs/weewx.log` owned 996:986 | DEC-0147: a root-written file in the tree is unwritable for the container once it runs as 996; these two are the known ones (the rest are tmp+rename or read-only). A recreate that leaves a root-owned hot `weewx.sdb-journal` blocks the DB open — see DEC-0147 |
+| config backups + the live conf's mode | live `weewx.conf` **0600**. Every backup goes in **`weewx-data/conf-archive/`** (dir **0700**, files 0600), never loose beside the live conf (DEC-0201, S142) | `weewx-data` was bind-mounted whole into another tenant's container (the dashboard's `eh-proxy`, uid 994), which read it as *other*. Since 2026-09-27 it mounts only `feed/` (DEC-0202), and this rule stays as defense in depth. **Any `weectl` run that rewrites the conf breaks this twice** (`weecfg.save()`): it renames the old conf to `weewx.conf.<timestamp>` beside the live one, and writes the new live conf at the process umask (0644). After one, `chmod 0600` the live conf and move the timestamped copy into `conf-archive/` |
+| `[LoopJsonWriter]` → `path`, `current_path` | **`/opt/weewx-data/feed/loop-data.txt`** and **`/opt/weewx-data/feed/current.json`** since 2026-09-27 22:56 ET (DEC-0202, S143). **Also in the tenant-root `weewx.conf.rx-baseline`** | `feed/` is the only part of `weewx-data` that `eh-proxy` (994:984) mounts, since 2026-09-27 23:20:56 ET (MARVIN-DEC-0183). **Rules for `feed/`:** keep the dir 0755 and the two files `o+r`. Never delete or recreate the directory while `eh-proxy` runs, because a directory bind pins its inode; only rename files into it. It must exist before any `eh-proxy` start, or dockerd creates it root:root and the 996 writer can't write there. A recreate from a stock conf drops the section and silently moves the feed back to the top level, where the narrowed proxy can't see it |
+| `[LoopJsonWriter]` → `extra_fields` | **`windGust10`** (S177: edited 2026-10-28 12:20 ET, live since the 15:40:40 restart). **Also in the tenant-root `weewx.conf.rx-baseline`** (added S177) | #481 / DEC-0224: puts the 10-minute gust in `loop-data.txt` and `current.json` as `windGust10_mph`. A recreate from a stock conf drops it and the feed silently loses the field, while the driver keeps computing it |
+
+#### Release / rollback
+
+| Thing | Value |
+|-------|-------|
+| Prod image | **`:v2.4.0`** since 2026-11-04 18:36:38 EST (S190, DEC-0229): the Go arrival-time gate (`patch/rtldavis-timegate.patch`, `-tolerance` default 100 ms) and the driver's counter for it, banner `0.20+ws.10`; image index `82220200…`, built on marvin from `dev`@`694938f`, baked driver sha `7b6fb60a…` = `dev`'s; 2 records lost to the hop re-acquire, first record after the restart 18:39:00 EST. Before it, **`:v2.3.0`** since 2026-11-01 11:31:49 EST (S185, DEC-0228): `ENTRYPOINT` dispatch (`doctor`, `weectl`, passthrough; the default path unchanged), `doctor.py`, the informational `HEALTHCHECK` on `weewx.log` (600 s; the unit has no restart-on-unhealthy), and `WEEWX_DRIVER=simulator` at seed time; image index `71c201b6…`, built on marvin from `dev`@`6f6002a`, baked driver sha `1c21f144…` = v2.2.0's (banner stays `0.20+ws.9`); first record after the restart 11:34:00 EST. Before it, **`:v2.2.0`** since 2026-10-31 10:51:42 EDT (S184, DEC-0227): phase 6's first-run seeding, the startup summary line, `HOME=/tmp` and `BIAS_TEE=0` as image defaults, plus S180's baked changes (#506, #507, #509); image index `0a790696…`, built on marvin from `dev`@`9e678fd`, baked driver sha `1c21f144…` = `dev`'s; first record after the restart 10:54:00 EDT. Before it, **`:v2.1.0`** (`6e10c71b…`) from 2026-10-28 15:40:40 EDT (S176). Before it, **`:v2.0.21`** since 2026-10-26 18:16:14 EDT (S169): #451, #458 (CRC counter, log-only), #456's init grace, DEC-0218's rain recovery, #468, audit 15 and #474's Dockerfile change; image `5ca44ede…`, built on marvin from `dev`@`c9c5934` (the first build, at `339f764`, was discarded: it had no importable `user.influx`, DEC-0219's correction). Baked config sha `f67762d9…` (v2.0.20: `ee62b7a2…`; only the Influx placeholders differ). Before it, **`:v2.0.20`** since 2026-10-06 22:15:14 EDT (DEC-0209): `pressure_service.py` injects WeatherLink's `bar_absolute` as `pressure`, and nothing else changed (of the seven baked modules only that file differs from v2.0.19, sha `90f8d5b4…` = `dev`'s; image `f617c9ca…`), built on marvin from `dev`@`9a86c97`; the first fetch after the restart logged `station pressure 29.534` at 22:17:19. Before it, **`:v2.0.19`** ran from 2026-10-02 00:18:38 EDT (DEC-0208): weewx 5.5.0 → 5.5.2 and nothing else (the Go binary and the five baked modules are sha-identical to v2.0.18; image `e1828402…`), built on marvin from `dev`@`fee78e3`; the rapidfire thread now posts to `rtupdate.wunderground.com`, confirmed live. Before it, **`:v2.0.18`** ran from 2026-09-29 16:37:37 EDT (DEC-0206): DEC-0205's driver and uploader fixes (#402's slot-count seed, #405's rain in millimeters), driver banner `0.20+ws.6`. Built on marvin from `dev`@`4fd9039` in 13 s, because BuildKit reused v2.0.17's cached layers: the Go binary and the baked `weewx.conf` are byte-identical, and exactly four baked files differ (`rtldavis.py`, `owm.py`, `windy.py`, and a comment in `influx.py`). The image is `7feeda50…`. The first real archive record came 3.4 min after the restart, after a two-minute gap while the hop re-acquired. Before it, **`:v2.0.17`** ran from 2026-09-28 13:32:39 EDT (DEC-0204): DEC-0203's driver half plus S126's GPLv3 notice (#327), the first build from the tenant-root checkout itself (`marvinctl build /srv/docker/weewx` at `dev`@`f255efb`), behind the `.dockerignore` allowlist (a 217 kB context). Its image is `621710f7…`, and its baked `rtldavis.py` is the only Python file that differs from `:v2.0.16`. Before that, **`:v2.0.16`** ran from 2026-09-03 20:29:06 EDT (DEC-0138) — built **on marvin** (`marvinctl build`, self-service) from `origin/dev`@`73acc3d` (no longer an ancestor of `dev`; its rewritten equivalent is `3bc49e3`, with identical driver-layer files, S144), carrying #317's slot-count denominator (DEC-0137). Tree transport was the same one-off owner-authorized `git archive` → `scp` → `sudo tar` extraction DEC-0136 used — historical fact for this build; **ops#257 closed S129** (DEC-0150), so the next build no longer needs this mechanism, see "Release mechanics" below. Cutover outage **31s** (same-host container recreate, not a rebuild wait). Before it, `:v2.0.15` ran from 2026-09-03 07:17:53 EDT (DEC-0136), carrying the dupgate patch (DEC-0135). Driver banner `0.20+ws.5` unchanged across both · **Runs as `t-weewx` (996:986) since 2026-09-06 13:12:05 EDT** (DEC-0147, a unit `--user` flag — image bytes unchanged, MARVIN-DEC-0140) |
+| Docker Hub | **`:v2.4.0` (S190, 2026-11-06): the multi-arch index `sha256:2b146586…` (amd64 `82220200…` = prod's index, arm64 `e986aae1…` from CI run 42176160813), joined with `join_multiarch.sh --apply`.** The amd64 half was again pushed by the owner at a terminal: the classifier refused the session's `marvinctl push`, while the session's `--apply` passed on the owner's go. **`:latest` = `:v2.4.0` since 2026-11-06 01:52 ET**, moved by the owner at a terminal with `docker buildx imagetools create` (the same index digest, verified). Before it: **`:v2.3.0` (S185, 2026-11-01): the multi-arch index `sha256:03f3c891…` (amd64 `71c201b6…` = prod's index, arm64 `c0d54664…` from CI run 41328042463), joined with `join_multiarch.sh --apply`.** The amd64 half was pushed by the owner at a terminal (`marvinctl --tenant weewx push …:v2.3.0-amd64`): the desktop app's auto-mode classifier refused that push twice, the session's own permission-mode switch, and the `:latest` move, all as `Create Public Surface` (not the Class C guard; a session can still build, tag, join and release). **`:latest` = `:v2.3.0` since 2026-11-01 12:25 ET**, moved by the owner at a terminal with `docker buildx imagetools create -t …:latest …:v2.3.0` (the same index digest, verified). Before it: **`:v2.2.0` and `:latest` (S184, 2026-10-31): the multi-arch index `sha256:3f580af7…` (amd64 `0a790696…` = prod's index, arm64 `6fd89b33…`), joined with `join_multiarch.sh --apply`; `:latest` moved to it at the owner's word.** Before it: **`:v2.1.0` (S176, 2026-10-28): the multi-arch index `sha256:881e6c43…` (amd64 `6e10c71b…` = prod's index `6e10c71b…`, arm64 `f74f17b3…`), joined with `join_multiarch.sh --apply`; `:latest` stays `:v2.0.20`.** Before it: **`:v2.0.21` (S169, 2026-10-26): the multi-arch index `sha256:e2177ffc…` (amd64 `2488d235…` = the amd64 manifest inside prod's index `5ca44ede…`, arm64 `3f929d6f…`), joined with `join_multiarch.sh --apply` after `:v2.0.21-amd64` (= prod) and CI's GHCR arm64; `:latest` stays `:v2.0.20` until the owner moves it.** Before it: **From DEC-0215 (S156) a release tag is multi-arch:** marvin pushes `:vX.Y.Z-amd64` (index digest = prod's image ID, checked index-to-index as below), CI pushes `ghcr.io/…:vX.Y.Z-arm64`, and `scripts/join_multiarch.sh` joins them into `:vX.Y.Z`, whose linux/amd64 entry must equal the amd64 manifest inside prod's index (manifest-level, never index-level, on a multi-arch tag). **The v2.0.20 backfill ran 2026-10-17 18:41 ET:** `:v2.0.20` and `:latest` are the multi-arch index `sha256:4e9d840b…` (amd64 + arm64), and `:v2.0.20-amd64` is `sha256:f617c9ca…`, prod's index digest; the `backfill-v2.0.20` trigger tag is gone (Hub tag list, checked S156). Every tag older than v2.0.20 is amd64-only. **`:v2.0.20` since 2026-10-06 22:19 ET** (`marvinctl push`, S150; Hub's digest `sha256:f617c9ca…` equals prod's index digest). Before it, **`:v2.0.19` since 2026-10-02 00:31 ET, pushed with `marvinctl --tenant weewx push` (S149): the first real use of the verb, exit 0, no owner gesture beyond the in-chat go** (weewx's manifest carries `publish = weatheredscientist/weewx-rtldavis` since 2026-09-04, MARVIN-DEC-0115). Hub's digest `sha256:e18284026b8f…` equals prod's index digest. A tag that exists remotely is refused server-side and `:latest` is owner-route only, so the old save/scp/load/push path below is retired. **Before it, `:v2.0.16` since 2026-09-04 11:30 ET**, pushed by **S122 as ops#265's one-off stopgap, DEC-0078's own pattern:** owner-run `docker save` as root on marvin (`ssh marvin-sudo`, Touch-ID-gated — a raw `sudo -v` over ssh hung first, ops#266) → tarball fetched to the laptop → `docker load` → `docker push` **from the laptop**, which holds the Hub login. Not via `marvinctl` (its `push` verb is not installed yet). S122 verified the digest but recorded none of this in BOOT/CHANGELOG (S123 backfilled). **Verified byte-identical to prod:** Hub index digest `sha256:1a9daeb6…` = marvin's container `Image` id; amd64 manifest `sha256:badd5056…` = its `ImageManifestDescriptor`. Marvin runs the **containerd image store**, so its image IDs are index digests — compare index-to-index, never config-digest-to-`Image`, or an identical image looks like a mismatch (S123). **`:latest` = `:v2.0.20` since 2026-10-06 22:52 ET** (S150; it had sat at `:v2.0.13`, `4cfc7fb9…`, since 2026-08-21). The owner route for `:latest` is now measured: `docker buildx imagetools create -t …:latest …:vX.Y.Z` from the laptop retags registry-side, no pull, same index digest — after a fresh `docker login` (the stored credential had gone read-only: `insufficient_scope`). Moving it stays the owner's gesture after prod proof (DEC-0078). `:v2.0.14`/`:v2.0.15`/`:v2.0.17`/`:v2.0.18` never pushed (superseded by `:v2.0.19`). Check Hub, not this row: `curl -s https://hub.docker.com/v2/repositories/weatheredscientist/weewx-rtldavis/tags` |
+| Rollback (image) | **`:v2.3.0-prod-pre-v2.4.0`** (`71c201b6…`, the prior prod image; drops the time gate and banner `ws.10`), then `marvinctl tag` it to `:marvin-live` and `restart weewx.service`. `-tolerance 0` in the live `cmd` plus a restart turns the gate off with no image change. Older: **`:v2.2.0-prod-pre-v2.3.0`** (`0a790696…`; drops `doctor`, the health check and the dispatch, nothing prod's start path uses), then `marvinctl tag` it to `:marvin-live` and `restart weewx.service`. Older: **`:v2.1.0-prod-pre-v2.2.0`** (`6e10c71b…`; drops the seeding and the startup line). Older: **`:v2.0.21`** (`5ca44ede…`) or `:v2.1.0-predeploy` (`a1e6e94c…`) are local on marvin; `marvinctl tag …:v2.0.21 …:marvin-live` then `restart weewx.service` (drops the burst gate and `windGust10`). Older: **`:v2.0.20`** (`f617c9ca…`, the prior prod image) is local on marvin; `marvinctl tag weatheredscientist/weewx-rtldavis:v2.0.20 weatheredscientist/weewx-rtldavis:marvin-live`, then `restart weewx.service` (it drops the CRC counter and the init grace). Older: `:v2.0.19` (`e1828402…`, the prior prod image) is local on marvin, as are `:v2.0.18` (`7feeda50…`), `:v2.0.17` (`621710f7…`) and `:v2.0.16` (`1a9daeb6…`, re-verified S146 with `marvinctl check-image`); `:v2.0.15` and `:v2.0.14` were present at S144. `:marvin-live` resolves to `:v2.0.20`'s ID. A rollback is `marvinctl tag weatheredscientist/weewx-rtldavis:v2.0.19 weatheredscientist/weewx-rtldavis:marvin-live`, then `restart weewx.service` — and it puts `pressure`/`altimeter` back on the derived path (DISC-0002 gets a second boundary if so). `:v2.0.13` on Docker Hub, `:v2.0.12` one step further back · the DEC-0147 user change is a unit-flag revert (marvin gesture), not a retag — the image bytes did not change |
+| Rollback (host) | **Decommissioned 2026-09-02** (owner call — Foundation can't run without a dongle regardless): the exited `weewx-rtldavis-v2` container was removed (`docker rm`) on Foundation. **Not** a rollback net anymore: at ops#260 step 4 (2026-09-05) the project dir was archived owner-only and deleted, and Container Manager was removed. A Foundation revert would now mean reinstalling Docker, restoring the tree from that archive and moving the dongle back (verified S142) |
+| Prod baseline tag | **`prod-baseline-20261104`** — the v2.4.0 promotion (S190). Before it: **`prod-baseline-20261101`**, the v2.3.0 promotion (S185, PR #530, `main` = `fe3761a`). Before it: **`prod-baseline-20261031`**, the v2.2.0 promotion (S184, PR #523). Before it: **`prod-baseline-20261028`**, the v2.1.0 promotion (S175, PR #498). Before it: **`prod-baseline-20261026`**, the v2.0.21 promotion (S169). Before that: **`prod-baseline-20261006`** — the v2.0.20 promotion (S150): `main`'s tree equals `dev`'s at that merge. Before it `prod-baseline-20260904` (`main` = `4adb07c`, the v2.0.16 promotion via PR #324, S122) and `prod-baseline-20260811` (`1cc9605`, v2.0.13 via #161). This row read "20260811, still current" from S101 to S150 — stale by one promotion; `git tag -l 'prod-baseline-*'` is the check, not this row |
+| Driver banner | **prod runs `0.20+ws.10` since `:v2.4.0`** (S190). Before it: `0.20+ws.9` from `:v2.2.0` (S184). `0.20+ws.8` from `:v2.1.0` (S176), `0.20+ws.7` from `:v2.0.21` (S163). **prod runs `0.20+ws.6` since `:v2.0.18`** (S145's #406 bump). `:v2.0.13` through `:v2.0.17` all reported `ws.5` although the driver changed in most of them. The banner doesn't identify a build: the running image ID and the baked driver's sha do (`marvinctl exec weewx-rtldavis-v2 -- sha256sum <venv user dir>/rtldavis.py`) |
+| Build host | **marvin, natively** (Ryzen 9700X, amd64): `:v2.0.15` to `:v2.0.20` were built there with `marvinctl build` (DEC-0136, DEC-0138, DEC-0204, DEC-0206, DEC-0208, DEC-0209). Since `:v2.0.17` the context is the tenant root itself, behind `.dockerignore`. **BuildKit's cache persists between builds there:** `:v2.0.18` took 13 s, reusing every layer above the first changed `COPY` (the Go binary and the venv are reused, not rebuilt), while the minimal stage's `apt-get` layer re-runs each time, so system packages float with the build date. A build log from a cached run says nothing about the dupgate patch or the upstream tarball. The NAS was the build host before DEC-0118 (DEC-0078), because the arm64 laptop's linux/amd64 cross-build fails (tar ENOSYS under emulation). A NAS build was verified by the explicit `BUILD-EXIT` marker in `build.log`, never a pipeline exit |
+| Release mechanics | **Self-service since 2026-09-07 (S129, DEC-0150, ops#257 limb 1).** `/srv/docker/weewx` is now a real `dev` checkout (`origin` = the SSH deploy-key URL, `MARVIN-DEC-0144`) — `marvinctl --tenant weewx pull` fast-forwards it, verified live end-to-end (not just CoffeeRadar's unproven precedent). Build/deploy is `marvinctl pull` → `marvinctl build /srv/docker/weewx -t …:vX.Y.Z` → verify the image with `exec-ro` → `marvinctl tag …:vX.Y.Z …:marvin-live` → `marvinctl restart weewx.service` (DEC-0204). The context is the tenant root, and `.dockerignore` admits only the Dockerfile's COPY inputs. **Not `set-image`:** the unit runs the floating own-tag `:marvin-live` under `--pull=never` (MARVIN-DEC-0109/0116, per the unit file's own comment), and `/etc/marvin/deploy.d/weewx/` is empty (verified S144). `kill` → `rm` → `run` semantics unchanged (never `compose up`; `docker-compose.yml` remains decorative). The one thing `pull` does **not** safely cover yet: `weewx_monitor.py` is git-tracked at the tenant root but runs as a host daemon read directly off disk (`weewx-monitor.service`, not rebuilt) — a routine `pull` **will** update this file's on-disk bytes for any future merge that touches it, but the running process won't see the change until `weewx-monitor.service` is explicitly restarted. **Reconciled same session (S129):** diffed the pre-swap deployed copy against `dev`'s tip — comment/docstring text plus one email-summary string correcting stale #317 wording, zero functional change — adopted `dev`'s tip and restarted `weewx-monitor.service`; sha now matches `dev` exactly. Old deployed copy kept as `weewx_monitor.py.pre-reconcile-20260907`, not deleted |
+
+#### Hardware / site
+
+Davis 6263 VP2+ ISS · RTL-SDR Blog v3 · 915 MHz vertical · ~150 ft through walls. **LNA (bias-tee)
+currently OUT** — see timeline below, do not assume it's inline. Reception is **noise-floor
+limited on Foundation's own siting** (~150 ft through walls, above) — **this changed 2026-08-28/29
+when the receiver moved to marvin**, a measurably closer position with fewer walls (DEC-0118); the
+figures below are Foundation's own measured history and should not be assumed to transfer.
+
+**Gain running now: 372, re-tested and holding at marvin's position (DEC-0125, S111).** DEC-0115
+adopted **496** on Foundation's siting: measured **74.83%, sd 8.47** at gain 496 on the clean
+32/32-block Campaign B square (superseding the older "73.3%, sd 4.67" figure, which was gain 372's
+on the same siting — DEC-0059). 372 ended up running post-migration by accident — a same-night
+incident (the actual cause was unrelated — a USB controller, not gain) — but Campaign C then ran the
+proper same-position re-sweep `BACKLOG.md` had queued, and **496 did not beat 372 by DEC-0059's
+2.0-pt bar** (+1.16 pts, per-minute freeze-aware metric). DEC-0115 is still the right call for
+Foundation's own data; it simply doesn't transfer to marvin's closer, fewer-walls position.
+Foundation's reproducible ~2-pt dip at **hours 07 and 19** was a property of that site — marvin's own
+morning notch instead runs **hours 07–09, 2–3.5 pts** (found pre-registering Campaign C), so treat
+either site's dip shape as local, not universal. Both notches were measured on the pre-v2.0.16
+metric. Under #317's slot-count denominator, hours 07–09 read 99.9% (S144), so the notch no longer
+shows.
+
+##### Hardware timeline
+
+| Date | Change |
+|---|---|
+| 2026-05-01 | Station operational |
+| 2026-05-16 | Dedicated 915 MHz antenna installed |
+| 2026-05-27 | LNA ordered |
+| ~2026-06-01 | LNA activated (bias-tee voltage) |
+| 2026-06-16/17 | 6410 hall anemometer replaced |
+| 2026-08-02 | LNA removed (mid-ERR-0005; DEC-0081/DEC-0083) |
+| 2026-08-23 | RF gain 372 → 496 adopted, Campaign B's result (DEC-0115) |
+| 2026-08-28/29 | **Receiver relocated: NAS ("Foundation") → marvin (DEC-0118).** Closer, fewer walls — a new siting, not a tuning change. Gain reverted to 372 mid-incident |
+| 2026-08-30/31 | Campaign C: same-position re-sweep of 372 vs 496 — 496 does not clear the adoption bar at marvin (DEC-0125). Gain holds at 372 |
+| 2026-09-07 | RTL-SDR moved from USB port `7-1.2` to `5-1` (owner, 22:31; the stale container device view is DEC-0154). Reception unchanged: 99.9% mean at both ports, hour for hour within ±0.4 pts (S144, 3.9 days before vs 20.5 after, same v2.0.16 metric) |
+
+Station coordinates: gitignored local-infra doc. Attribution: **WeatheredScientist**.
+
+## [S194] — 2026-11-08 — #552: CI fails the Go gate tests instead of skipping them; #550 in a child session
+
+- No prod change. Opus 5.5. #552 (DEC-0230): the audit's premise was wrong, since CI already ran the Go gate tests (24 skips = 4 weewx + 17 campaign + 3 librtlsdr builds), but only because the runner ships go. Now `skip_or_fail` in `tests/test_crcstats_patch.py` fails instead of skipping under `REQUIRE_GO_TESTS=1`; `ci.yml` installs `librtlsdr-dev`, sets the flag and runs `pytest -rs`. Positive control: go hidden plus the flag gives 10 failed. #550 (CONSTANTS diet) runs in child session S194b.
+- Gate read 11-08 12:01 to 18:13 ET: no drop line, 1093 of 1093 records for the day, no job-5 watch line fired. One WOW HTTP 429 at 13:04 ET (its own rate limit).
+- PR #569 (S194b) merged 2026-11-08 20:10 ET; #568 rebased over it and carries this closeout. Rolled S191 to the archive.
+
+## [S194b] — 2026-11-08 — #550: CONSTANTS.md diet, 36,010 → 9,830 chars (DEC-0231)
+
+- No prod change (Opus 5.5, a child of S194). Each `CONSTANTS.md` row now holds its current value plus one "before it"; the rewritten sections moved verbatim to `CHANGELOG-ARCHIVE.md` [S194b]. Deploy layers, live-config deviations and the rollback chain stay always-load; DEC-0231 accepts a ~2,500-token carry against the 1,000 member cap. #554 (MANIFEST) left open.
+
+## [S193] — 2026-11-08 — Audit chores, job 0(a): the doc and comment cruft from #554 to #564
+
+- No prod change. Coordinator on Sonnet 5.5, then Opus 5.5 as the review gate (owner's switch); three Sonnet children in their own worktrees, combined on one branch. S193a: #554 (MANIFEST rows collapsed to classes, 4,972 to 4,506 chars, the private-script sentence dropped; the handoffs row made true: S36, S37, S38 and S71 are cited by path from DECISIONS-FULL and CHANGELOG-ARCHIVE, so the audit's "three orphans" was wrong and they stay), #555 (GOTCHAS §3's NAS-only entries moved verbatim to a "NAS era" subsection; the S126 ACL trap is marvin-era and stays), #556 (BACKLOG 935 to 382 lines; resolved and demoted bodies moved verbatim to the end of CHANGELOG-ARCHIVE, one-line conclusions left). S193b: #557 (README writer 1.1.0 and base-system line, CONTRIBUTING's drifted gate copy replaced by a CONVENTIONS pointer, a "Host preparation" section in DEPLOY matching `scripts/host-setup.sh`, two DATA_ERRATA anchors, INTERFACES tense), #560 (status lines on INSTALL-RESEARCH, ASSESSMENT; CHANGES-FROM-UPSTREAM recount, 1422 to 2703 lines; UPSTREAM-THREADS and ARCHITECTURE stamps; MANIFEST rows by the coordinator). S193c: #561 (driver header notice and the missing ws.8 ledger row, comments only in a baked file; `ENV_VARS` removed; Dockerfile comment; `weewx.conf.example` optional `[Rtldavis]` keys and the Ogoxe comment; monitor NAS wording), #562 (ops literals and banners), #564 (alias and `sys.path` boilerplate onto conftest).
+- Left on purpose: the dead `else` branches in `rtldavis.py` (behavior in a baked file, needs design), `test_reception_layer_b.py`'s own `_make_driver` (not a mechanical swap), the `--test-alert` argv hack (load-bearing: it skips the monitor's pidfile flock at import; removable only by moving it into conftest once).
+- Found and fixed: `ops/soak_check.sh`'s driver canary defaulted to `0.20+ws.7` and would have flagged a healthy `ws.10` station red; bumped. Gate: ruff clean, 833 passed / 24 skipped, mypy clean on 104 files, secret gate clean with both positive controls. Rolled S190 to the archive.
+
+## [S192] — 2026-11-08 — Coordinator session: ROADMAP reconciled on time, cruft audit filed, gate clean
+
+- No prod change. Fable 5.1 as coordinator by the owner's choice, two children in their own worktrees. PR #549 (S192b, Sonnet): ROADMAP full reconciliation, on time, six lines fixed (P0.8 phases 2 and 4, P1.9 step 4, #536, the P0 freeze row, P3's INTERFACES line), next check S202. PR #565 (S192a, Fable): `docs/CODE_REVIEW_S192.md`, a cruft audit over runtime code and tests, `ops/` and `scripts/`, docs and the tier files, and git; 18 items, 15 filed as #550 to #564 (3 high: CONSTANTS at nine times its cap, local `main` on pre-rewrite history, Go tests run nowhere in CI; 8 medium; 4 low), six enumerator claims dropped after verification, a deliberately-kept list; MANIFEST row added.
+- Gate read 11-07 12:01 to 11-08 10:52 ET: no drop line, 1372 of 1372 records, no job-5 watch line fired. Latest minute 0 off-schedule frames, 242 CRC failures.
+- Local hygiene in the main checkout (#551, #563's local half): `main` reset from the pre-rewrite `8d4fd05` (ahead 328) onto `origin/main` `c376037`; 16 merged local branches deleted; the `s189-timegate` worktree removed; garbage 0. Origin's 30 merged branches and the `backfill-v2.0.20` tag remain, owner-authorized pushes. Rolled S189 to the archive.
+
+## [S191] — 2026-11-07 — Watch session: the gate's second drop, no gaps
+
+- No prod change (Opus 5.5, the picker left raised from S190). Second live drop 11-07 09:04:56 ET, frame `DC5774E5D9795EF5`, +1036.2 ms, no archive gap, recorded on #536. `ops/garbage_gap_corr.py` over 11-05 00:00 to 11-07 12:01 ET: 3,602 records, 0 driver rejections, 0 gaps. All other watches clear; the 9 ERROR lines are uploader failures.
+- Upstream threads unmoved. #514: cdavis289 started a 72-hour Go vs Python run on real hardware, results expected about 11-09; BOOT's job 7 carries it.
+- After S191's close: weewx-monitor restarted 2026-11-07 13:43:18 ET onto the on-disk file (`2f8a1eda…`, S179's refactor; the process had run since 10-22). `Remedy armed: no automatic remedy`, startup email sent, polling resumed. Its windows of about 80% are unchanged by v2.4.0 (79.3% on 11-04, 79.5% on 11-06), so the gate shows no cost in real frames.
+
+## [S190] — 2026-11-04 — v2.4.0: the arrival-time gate in prod (DEC-0229)
+
+- PR #542 merged 11-03; PR #543: image tag v2.4.0 everywhere, banner `0.20+ws.10` (Opus 5.5). Built on marvin from `dev`@`694938f` (image `82220200…`, baked driver `7b6fb60a…` = `dev`'s), restarted 2026-11-04 18:36:38 ET, first record 18:39:00, 2 records lost. Rollback `:v2.3.0-prod-pre-v2.4.0`; `-tolerance 0` is the off switch.
+- `tolerance=` and `crc_stats` are not in the log at `debug_rtld = 1`, so S189's two verification strings could not pass; DEC-0229's deployment notes say what proves the gate instead.
+- The watch fired before the deploy: 11-04 12:53:00 ET, message type 0xF, 3 records lost, station back 12:57. That makes 13 of 16 garbage frames with a gap. Upstream threads and #514 unmoved since 10-30.
+- Released: `v2.4.0` and `prod-baseline-20261104` on `c376037` (PR #545), the GitHub release, and Hub's multi-arch `:v2.4.0` (`2b146586…`). `:latest` moved to it by the owner, 2026-11-06 01:52 ET. A dropped session between the go and the closeout commit delayed this by a day; nothing had landed, and prod was unaffected.
+- First live drop 11-05 05:06:39 ET, +725.6 ms, no archive gap; through 11-05 22:01 ET the only gap is the deploy's own.
+
+## [S189] — 2026-11-03 — DEC-0229 accepted and built: the arrival-time gate, unreleased
+
+- PR #542: `patch/rtldavis-timegate.patch`, the fourth Go patch, after the burst gate (Opus 5.5). Once synced, a CRC-valid frame more than `-tolerance` ms (default 100, 0 is off) from the nearest slot of its transmitter's schedule is dropped before anything is booked; `offschedule packet:` logged, `offsched=N` in `crc_stats`, the slot label reset on re-init. The driver sums the count, adds `off-schedule frames this period:`, and logs each drop as `Go time gate dropped a frame:`. Dockerfile guard, static audit, Go unit tests, a replay through the real `Demodulate` and `Parse` with a gate-off positive control. CI's amd64 and arm64 image builds pass. Not run on a live radio, not released.
+- DEC-0229 Build notes: the offset folds to the nearest slot rather than `chNextVisits` (two transmitters would otherwise lose real frames), the off switch, `offsched` under one a day rather than a few, and the failure modes the gate adds. ROADMAP P1.9 step 4 updated. Rolled S186 to the archive.
+
+## [S188] — 2026-11-03 — #536 measured: a noise decode re-anchors the hop clock; DEC-0229 proposed
+
+- #536 measured from 30 days of prod logs, no prod change (Fable 5.1, the picker left raised; BOOT asked Opus 5.5). Upstream `main.go` accepts any CRC-valid frame from an active ID, sets its last-visit time to the arrival time, resets the missed counter and hops at once; no arrival-time check. A noise decode at a random moment therefore costs 51 blind hops (143 s) and a re-init park of up to 149 s. 12 of the 15 garbage frames the driver rejected (10-04 to 11-02) were followed within seconds by that 2 to 5 min loss (40 archive records); 4 more gaps of the same shape had no driver line; the 3 rejected frames that lost nothing, and ERR-0012, were on-schedule bit-error frames. weewxd was never frozen. Posted on #536 (counts corrected once in place: 23 gap events over 29 rows, 6 restarts). Side finding: the crcstats slot label is stale during the re-init park. New instance recorded: 10-31 02:32:03 ET, message type 0xB then 4 min 14 s of silence.
+- PR #541: DEC-0229 proposed (an arrival-time gate in Go, 100 ms, drop not accept-without-anchor, a fourth patch after the burst gate), index row, ROADMAP P1.9 reopened with step 4 and the P0 freeze line updated; `ops/garbage_gap_corr.py` (the correlation, re-runnable from `marvinctl grep` extracts). Nothing built.
+- PR #540 (merged): `docs/UPSTREAM-THREADS.md` records weewx-contrib#2 closed by vinceskahan as not interested and weewx-packages#6 closed by hilman2 as fixed in 0.22.0 (crediting DEC-0203's message-type proof and the EU offsets), plus hilman2's 10-21 comments on lheijst/rtldavis#7 and lheijst/weewx-rtldavis#22.
+- Watches clear through 11-03 04:27 ET; prod healthy. The crcstats line is lowercase, so `grep CRC` on the prod log is a false zero (`grep crc`).
+
 ## [S187] — 2026-11-02 — ops#439 passed, ops#442 already done, ERR-0012, #536 filed
 
 - ops#439: HoG ran `weewx-439.sh` in a guest with a real USB stick (`154b:1006`) passed through; all three `docs/DEPLOY.md` checks pass (the unit starts unprivileged, the container sees and opens the bus node, `usb_reset.sh` refuses non-RTL ids and resets by id). Verdict posted; the owner closed it. S186's `NRestarts` prediction for check 1b was wrong (a manual restart resets the counter), not the unit.
@@ -5794,3 +6115,609 @@ actually running as the truth on `main`. Commit `7e79d15`, tagged `prod-baseline
 - **v1.0-ubuntu22** (~2026-05): original working image, Ubuntu 22 base.
 - Extensive RF tuning (gain/fc/ppm/receiveWindow sweeps), the custom `loop_json_writer.py`, and the
   11-service upload chain were built across these sessions. See BACKLOG.md for the durable RF findings.
+
+
+## BACKLOG.md resolved and demoted blocks, rehomed S193 (#556) — 2026-11-08
+
+Moved verbatim from `BACKLOG.md` (base commit `ec454e7`, line numbers below are that file's) by S193 under #556; STANDARD rule 1 left a one-line conclusion and a pointer in BACKLOG.md for each block. Citations inside this text to `ops/usb_watchdog.sh`, `ops/reception_service.py` and `docs/STATUS.md` name files that no longer exist, and the NAS-era paths describe the retired NAS (retired 2026-09-05); read all of it as history.
+
+### Freeze and stall readings, S78 to S84d (the S79 plateau, S80 artifact and S84d hour-of-day blocks) (was BACKLOG.md:126-171)
+
+**S78: first observed case of a freeze severe enough to gate the campaign.** Two back-to-back
+freezes (240s + 420s, 2026-08-12 19:46–20:02) tripped `rx_experiment.sh`'s 30-min reception floor
+and aborted the H-hold; STOP cleared same session, well ahead of the next scheduled swap. The
+freeze *rate* itself stayed unremarkable through the event — see `BOOT.md` S78 for the full
+reconstruction.
+
+✅ **S79: stall burst plateau CONFIRMED** — fourth flat reading. 48h/72h still exactly record-max
+6/6, 24h back to 1 episode (68th pct), no new episode since 2026-08-12 01:36. This is the
+confirmation the S76→S78 sequence was watching for; treat the burst as settled unless a fresh
+climb reopens it.
+
+**S79: freeze rate's first elevated rolling-window reading** — 48h at 92.5th pct (current 7,
+record-max 12), the other three windows (24h/36h/72h) stayed unremarkable. Driven by a same-day
+cluster: 4 freezes on 2026-08-12 alone (00:45, 19:46, 19:55, 21:04) landing in the same 48h window
+as 2 from 08-11. One window out of four — not a confirmed trend by this doc's own standard, but
+the same night as the S78 event above. The 21:04 freeze traced separately: it landed while STOP
+was still present from the 19:55:35 abort, so it folds into the S78 event above, not a new
+incident. Re-run `ops/freeze_baseline.py` next check for a corroborating second window.
+
+✅ **S80: the "elevated window" was a measurement artifact, not a trend (DEC-0088)** — the flagged
+48h window itself had cooled to unremarkable on re-run, but 24h/36h had newly gone elevated
+instead. Before crediting that, the freshest event was checked against the tick log and turned out
+to be this same session's own abort-recovery restart, not a freeze — `freeze_baseline.py`'s swap
+check only knew the fixed 0/6/12/18 schedule, with no way to see an ad hoc restart landing off it.
+Fixed and verified directly against the log: the "19:55 freeze" noted just above **is** the
+19:55:35 abort's own `RESTORING baseline snapshot` restart, not a second independent event — one
+of 7 (of 47) miscounted the same way across the full window. Corrected reading: rate 1.54/day →
+1.31/day, all four rolling windows unremarkable (49th–67th pct). Closed — not a trend, and the
+tool is more accurate going forward (DEC-0087's pause/resume will keep producing this exact class
+of ad hoc restart).
+
+✅ **S84d: freezes split by hour-of-day — the nightly-window lead is refuted, the evening one is
+real (DEC-0094).** Run over the 40 DEC-0088-corrected events (07-14 → 08-13) at **zero prod cost**:
+`freeze_baseline.py` prints every individual event by design, and those listings survive in session
+transcripts, so no fresh sweep was needed — the deferral in `BOOT.md` had priced a *fresh run*, not
+the split. **Nightly maintenance window (00:10–04:30, 18.1% of the day): 9 vs 7.2 expected,
+P=0.29 — explains nothing**, and median duration inside (240 s) equals outside. **Evening
+18:00–21:00: 12 vs 5.0, P=0.0027**; coffee-radar's own ~18:30–20:00 window 7 vs 2.5, P=0.011;
+across **10 distinct dates**. That converts DEC-0068's "n=1, not a base rate" into one: **30% of
+freezes in 12.5% of the day.** **Two limits, stated:** the evening cluster was found post hoc and
+the omnibus X²=30.8 (df=23, crit 35.2) does **not** reject uniformity, so it corroborates DEC-0068's
+mechanistic hypothesis rather than proving it independently; and the window pre-dates the campaign,
+so a fresh run post-square should confirm. **If this is recomputed, use the DEC-0088-corrected run
+only** — three pre-fix runs (1.48/1.54/1.57) also sit in the transcripts, and the positive control
+is whether 2026-08-12 19:55 is *absent* (corrected) or *present* (pre-fix). **Mechanism remains the
+open half**: `weewxd` stays `S`, never `D`, so "correlates with" is still not "is blocked by".
+
+### Why USB resets fire but never work: evidence and the decisive test (S67, S68) (was BACKLOG.md:176-223)
+
+## Why USB resets fire but never work — evidence and the decisive test (S67)
+
+Open. `BOOT.md` blocker 4 carries the summary; this is the working material.
+
+> ✅ **RESOLVED 2026-08-07 (S67) — deployed and verified.** Finding 1's fix is live: the NAS runs
+> `97fe334` at the time, matching the then-current `dev` tip, and the monitor restarted as pid 3870 at 19:28 — **two
+> hours after** the file landed at 17:10, which is what proves the running process loaded the new
+> code rather than merely that the file on disk is right. (A sha match alone proves neither, and
+> believing otherwise is what cost this repo 2.5 months — DEC-0074.)
+>
+> **So reset lines logged from 2026-08-07 19:28 onward are trustworthy.** Anything earlier says
+> `RESET: triggering syno_vbus_reset`, an operation that never ran — **when reading historical logs
+> for this investigation, treat every pre-19:28 reset line as naming the wrong mechanism.** That
+> misdirection is what sent S67 down the wrong path.
+>
+> The corrected line will not actually appear until the next stall, which may be days out. Nothing
+> is pending; the code is right and the process is running it.
+
+**Finding 1 — the log line names an operation that does not happen.** `reset_dongle()`
+(`weewx_monitor.py:347`) logs `RESET: triggering syno_vbus_reset`, but it never touches that node.
+It shells out to `usb_reset.sh`, which is a **driver unbind/rebind, not a power cycle**:
+
+```sh
+echo '1-3' > /sys/bus/usb/drivers/usb/unbind ; sleep 3 ; echo '1-3' > /sys/bus/usb/drivers/usb/bind
+```
+
+The retired `usb_watchdog.sh` genuinely did `echo 1 > syno_vbus_reset`. When the logic moved into the
+monitor the *action* changed and the *message* did not, so every reset line in every log for months
+has named the wrong operation. Fix the message before anyone reasons from it again.
+
+**Hypothesis (NOT established) — the reset treats the device while the fault is the consumer's grip
+on it.** Unbind/rebind re-probes the driver without power-cycling the port, so the dongle stays
+enumerated (still `devnum 5`, `/dev/bus/usb/001/005`). The stalled consumer is `rtldavis` inside a
+privileged container holding an open libusb handle, and nothing in the reset path makes it drop that
+handle or restarts it. Consistent with: 3/3 failures 08-06, 9/9 on 08-02, ERR-0005 (host could see
+the dongle while `rtldavis` could not claim it), and DEC-0065's note that a container **recreate**
+fixed ERR-0005 where `kill`+`start` had not.
+
+> ✅ **The decisive test is BUILT, S68 — see DEC-0075, and do not re-derive its design here.**
+> `ops/usb_forensics.sh` brackets every reset with the host USB tree, the container's view via
+> `/proc/<pid>/root`, and `rtldavis`'s open fds. **LIVE since 2026-08-09**, deployed and verified
+> from merged tip `ad7e5a4`, smoke-tested on the NAS. Blocked on the event alone now (~1/day), so
+> the reading of it is genuinely the next session's work, not this material's.
+
+**Also worth deciding:** the escalation ladder tops out at "email a human that the ineffective thing
+was ineffective." It never tries the intervention that has actually worked (container recreate).
+DEC-0065 declined to automate that while ERR-0005's cause was unknown — coherent, but it means three
+failed resets currently produce no further action.
+
+### USB watchdog: not running since 2026-05-22, the evidence (S67) (was BACKLOG.md:225-253)
+
+## USB watchdog: not running since 2026-05-22 — the evidence (S67)
+
+> ⚠️ **Read DEC-0074 first. The conclusion drawn from this evidence was wrong.** Everything below
+> about `ops/usb_watchdog.sh` being dead is accurate and still stands — but it did **not** mean the
+> watchdog *function* was missing. `weewx_monitor.py` carries it and handled every stall. The script
+> was a superseded predecessor and is now retired; kept here because the *method* is reusable and
+> the failure of reasoning is worth not repeating: nobody checked whether something else did the job.
+
+- **How it was established.** `ops/usb_watchdog.sh` logs `Watchdog started` unconditionally at
+  line 32, *before* its `tail -F | while read` loop — so every start writes that line. The complete
+  log is **845 bytes** and contains exactly **one**, dated `2026-05-22 16:00:00`. The deployed
+  script's mtime is `May 22 16:00`, the same minute: hand-started once, from a shell.
+- **Nothing supervises it.** No `/etc/crontab` entry matching watchdog/weewx/rtldavis, and no
+  pidfile beside `weewx_monitor.pid` (the monitor has one; this doesn't).
+- **NAS uptime 29.6 days** at the check (booted ~2026-07-08), so a loop started in May could not
+  have survived regardless. Dead since 07-08 at the very latest.
+- **It went unnoticed because its failure is silent by construction** — a watchdog that isn't
+  running produces exactly the same log (nothing) as one running with nothing to do.
+- **The script is not the problem.** On 2026-05-22 it performed correctly: 3 stalls detected, 2
+  resets fired, the middle one properly skipped for the 300 s cooldown. NAS copy is byte-identical
+  to the repo — sha256 `fc65a0d7f3fd30a0efd94371bf107a02e63198043b62ff19157f988d03141818`, 1238
+  bytes both. **Only supervision is missing.**
+- **The claim that hid it:** BOOT read *"deployed and live — NAS copy matches repo tip
+  byte-for-byte, zero resets since."* Both literal sub-claims were true and re-verified. The
+  conclusion was still wrong: zero resets because nothing was listening, not because nothing needed
+  resetting. **A sha match answers "is the file right", never "is the process alive."**
+- **Open design call before it can be fixed:** how to supervise it. `weewx_monitor.py` uses
+  esynoscheduler with a pidfile and is respawned within ~5 min — the obvious precedent. Restarting
+  it is a NAS mutation (Class C, owner-run).
+
+### Campaign B's DSM scheduled tasks: RESOLVED S126 (ops#278) (was BACKLOG.md:275-290)
+
+- **✅ RESOLVED (S126, ops#278) — Campaign B's DSM scheduled tasks, still firing since S104, never
+  touched anything.** They kept firing every ~10 min for 13 more days past this entry's own S104
+  finding — through the Foundation→marvin migration (08-28/29) and right up to 2026-09-05 11:20 ET,
+  when the owner finally unchecked both DSM tasks (found independently by ops during the
+  Foundation-dark drill's pre-window inventory, ops#278). Confirmed harmless the whole time, the
+  same way this entry already suspected: `rx_experiment.state` never left `BASELINE` (Foundation's
+  frozen copy of the script predates DEC-0096's schedule stand-down, and its own hardcoded schedule
+  ends at campaign B's 08-23 self-termination, so `due_arm()` had nothing later to return), so no
+  code path that writes `weewx.conf` or restarts a container was ever reachable — confirmed both by
+  tracing `rx_experiment.sh`'s own gating logic and, as a positive control, marvin's live gain
+  still reading 372 with no drift. Foundation's entire project directory is now deleted (ops#260
+  step 4), so the DSM tasks physically cannot fire again regardless. **This REMOVES the next
+  entry's leading hypothesis rather than confirming it**: if the scheduler could never reach
+  `restart_container()`, it cannot explain the 2026-08-25 21:40 restart either — that mystery is
+  now more open, not less; see that entry, which still has no cause in any artifact this repo
+  keeps.
+
+### Where is the ~25% ceiling? RESOLVED S115 (DEC-0134), fix built S116 (DEC-0135), with the S113 as-opened list (was BACKLOG.md:385-473)
+
+- ✅ **▶ Where is the ~25% ceiling? — RESOLVED S115 (DEC-0134): there is no RF ceiling.** The Go
+  demodulator's byte-only duplicate filter discards the ISS's genuine repeat packets (byte-identical,
+  re-sent one hop later, ~27% of transmissions on a wall-clock cadence of its own) and the skipped
+  hop lets the pending timer book each one as a `packet missed`. Standalone 15-min run of the
+  deployed binary: 295 hops, 81 misses, 80 preceded by a `duplicate packet` line 0.363 s earlier —
+  **real loss 1/295 = 0.3%.** `rtl_test` at the Go geometry: zero lost samples. Explains every flat
+  axis (gain, window, siting, offset, frequency, host: 72.83 vs 72.82 is the ISS's repeat fraction
+  measured twice), the console's single-digit loss, the flat 51-channel histogram, and DEC-0133's
+  wall-clock period that moved between nights. **`rxCheckPercent` has under-reported a ~99% link as
+  ~73% since the receiver was built.** Path here: DEC-0128 (three axes flat) → 0129 (denominator
+  honest, offset dead) → 0130 (ID 4; histogram clustered) → 0131 (46–48 frequency-tied) → 0132
+  (spectrum capture) → 0133 (RFI explains 46–48 = ~2 pts; loss periodic in wall-clock time) → 0134.
+  Real loss mechanisms that remain, both small: the ~400 kHz-comb FHSS neighbour on channels 46–48
+  (~2 pts, DEC-0133) and the RF-dead runs ≥10 (blocker 2, ~4 pts on Sep 1). Raw captures in local
+  `ARCHIVE/s115-capture/`.
+
+  **The fix is BUILT — S116, DEC-0135** (`patch/rtldavis-dupgate.patch` + `rtldavis.py`; deploy
+  pending). Three corrections to how it was scoped above:
+  - **"make `rtldavis.py` tolerate byte-identical consecutive packets" was a no-op as written** —
+    the driver already tolerated them. Its `self._last_pkt` guard has been **dead code since it was
+    written**: `data` carries `curr_cnt0..3`, cumulative counters that advance on every packet, so
+    the comparison was unconditionally true. Rain and `log_humidity_raw` were never at risk. The
+    real question underneath was **emit or suppress**, and the call is **suppress** — the payload is
+    byte-identical, so forwarding it would add ~37% loop packets, InfluxDB points and loop-JSON
+    writes for zero information. `rxCheckPercent` is fixed by the Go change alone; it never depended
+    on that guard.
+  - **One threshold, not two.** Measured separation is 2.1 ms vs 2.8117 s with **nothing between
+    0.05 s and 2.5 s**, so the "< 500 ms / ≥ 1 s" pair collapses to a single 500 ms gate
+    (`-dupwindow`), which must stay under the shortest loop period (2.5625 s, id 0).
+  - **The build-host question is ANSWERED:** `marvinctl build <path> -t <tag>` is a tier-2
+    own-resource verb — self-service, no NAS, no `docker save`/`load`. `/srv/docker/weewx/` already
+    carries the whole `build-v2.0.4 … build-v2.0.14` tree.
+
+  Also verified this session, closing the one alternative DEC-0134 had not ruled out: the long-gap
+  duplicates are **fresh receptions, not buffer replays** — 80 of 80 carry their own correlation
+  magnitude and symbol vector, on a different channel after a retune. Every ~73% baseline here, in
+  `docs/ROADMAP.md`, and in the dashboard's thresholds is stale (dashboard via eaglehunt-ops#256,
+  DEC-0010) — **and so is the reception-quality-correlated wind guard proposed under
+  `ERR-0004`/`ERR-0006`**, whose "9.2% / 13.2% against a 60–90% baseline" discriminator is stated in
+  the pre-fix scale (see `docs/DATA_ERRATA.md` DISC-0001). Upstream issue/PR to `lheijst/rtldavis`
+  drafted in `docs/upstream/`, posted only on a go (`docs/UPSTREAM-THREADS.md`); the patch header is
+  already most of it. Items 2/4/5/6 below are moot; kept as opened, S113, for the record.
+
+  *(as opened, S113)* Three independent axes are now measured flat at ~73–75%: tuner gain
+  (328–496, campaign D, spread 1.70 pts), receive window (`-ex` 0 vs 50, +0.45 and −0.06 pts,
+  campaigns A/B — and larger windows are *worse*, rw400 ≈ 63%), and **physical siting** (DEC-0118
+  moved the receiver measurably closer with fewer walls; 372 went 72.83 → 72.82 and 496 went
+  74.83 → 73.98). A link that ignores a 168-count gain range *and* a materially better path is not
+  SNR-limited. **Stop looking for a setting; find the ceiling.** Cheapest first:
+
+  1. **Is the denominator honest? (free, local, read-only — do this first.)**
+     `max_count = period // loop_times[x]` (`rtldavis.py:1622`) counts *every* ISS transmission with
+     no discount for the 51-channel frequency hop or for re-acquisition after one. If the receiver
+     structurally cannot be on-channel for some fraction of transmissions, part of the "missing 25%"
+     is **definitional, not lost data**, and every other item here is moot. The driver already emits
+     the per-transmitter breakdown — `ARCHIVE_STATS: station N: max_count=… count=… missed=…` at
+     debug level — so this needs one debug window and arithmetic, not a campaign. Also confirm
+     `loop_times[x]` is indexed by the right transmitter id for our single-ISS setup.
+  2. **Rule out the known decoder defects as the cause — they point the wrong way.** DEC-0035's
+     double-decode (~722/day) *inflates* `count`, so it makes `rxCheckPercent` read high, not low;
+     it cannot explain a deficit. Recorded here so it is not re-proposed as the mechanism.
+  3. **`ppm` / `fc` by MEASUREMENT, not by sweeping (free, read-only — closes blocker 4 without a
+     campaign).** The `FreqError` telemetry exists and is confirmed live (S57 Phase 0, DEC-0024),
+     and the archive carries the remapped freqError columns the S58 notch work already used. Pull
+     the distribution and look for a systematic non-zero centre: if it is centred, the axis is
+     **dead** and blocker 4 closes on evidence; if it is offset, set `ppm` once by arithmetic. The
+     prior is that it is centred — **AFC is on by default** (`-noafc` defaults false) and hour 06
+     has excellent reception (~75%) at the *highest* measured freqError, so the AFC is visibly
+     absorbing the offset. That prior is exactly why this must be measured rather than swept: a
+     sweep would cost a campaign to learn what one query can tell us.
+  4. **`-noafc` — the last untested binary flag, and a low prior.** If the AFC is absorbing offset
+     (item 3's evidence), disabling it should *hurt*. Worth an arm only if item 3 finds an offset
+     the AFC is failing to track. Not worth a campaign of its own.
+  5. **Narrower receive window (< 300 ms) — the one untested direction on a wash axis.** Needs
+     negative `-ex` (unvalidated; may produce a negative loop period) or a rebuild. Both tested
+     directions were flat-to-worse, so the prior is poor and the cost is real. Low.
+  6. **LNA back in — low prior, and the flat curve is the reason.** More front-end gain is what
+     campaign D just showed does nothing. An LNA improves *noise figure* rather than gain alone, so
+     it is not strictly the same axis, but a link that is demonstrably not noise-limited is the
+     wrong place to spend a hardware change with a bias-tee risk attached.
+  7. ~~**Spectrum capture, 924.5–927.5 MHz (added S114, DEC-0131).**~~ **DONE — S114 ran it
+     (DEC-0132), S115 cross-referenced it (DEC-0133): an FHSS neighbour on a ~400 kHz comb explains
+     channels 46–48 exactly once the ±134 kHz passband is applied, and the whole cluster is ~2 pts.
+     Closed by DEC-0134.**
+
+  **What this item is not.** It is not a licence to re-sweep gain (closed, DEC-0128) or to re-run
+  the receive-window axis (a wash, twice). Items 1 and 3 are both free and read-only; neither
+  touches prod; between them they either explain the ceiling or retire the last CLI knob. Do those
+  before proposing anything that costs a night of production.
+
+### Campaign D (marvin gain pilot, CLOSED DEC-0128), Campaign C (gain re-sweep, CLOSED DEC-0125), the stopped S105 mini-campaign and the S107 pre-registration (was BACKLOG.md:475-656)
+
+- ✅ **Campaign D — marvin gain pilot — CLOSED (DEC-0128, S113): the curve is flat, the pilot
+  shortlists nothing, and the gain axis is exhausted at marvin.** Ran exactly as pre-registered
+  below — six 45-min blocks HIGH→LOW, 2026-08-31 21:01 → 09-01 01:30 ET, no aborts, self-terminated
+  and restored prod at 01:30:39. **P496 74.65 · P449 73.79 · P402 74.98 · P372 74.97 (incumbent) ·
+  P328 73.29 · P207 68.17.** Gain 328–496 is one plateau: 1.70 pts of spread against a ~1.61-pt
+  per-arm SE, best delta **+0.01**, nothing near DEC-0059's 2.0-pt bar. Per the pre-committed
+  reading below, a pilot that selects no arm selects no arm — **the multi-day confirmatory campaign
+  this list held open is withdrawn, not deferred.** 207 is the one separable result (−6.80,
+  t=−3.75) and is consistent with the LNA being out since 08-02 (campaign A's near-parity for 207
+  was LNA-in; DEC-0017's "207 optimal" is a with-preamp finding). Gain holds at 372, no config
+  change, `SCHEDULE=` stood down. Caveats on the record in DEC-0128: D's absolute level runs ~2 pts
+  high because it deliberately sat in the site's best hours, so **D's arms compare to each other,
+  not to campaign B/C absolutes**; n≈33/arm resolves ~4 pts, so a 2-pt effect is not excluded, only
+  a large one; one night. *Original framing, kept:* triggered directly by Campaign C (DEC-0125) —
+  496 lost to 372 at marvin after winning at Foundation, which means Foundation's pilot-derived
+  shortlist {372, 496} was never actually validated as the right *candidates* for marvin. This
+  re-ran the shortlisting step, at marvin, and found the shortlist empty.
+
+  ### ▶ PRE-REGISTERED, S111 (2026-08-31) — written before any data exists
+
+  - **Six gain-only blocks, HIGH → LOW: 496, 449, 402, 372, 328, 207.** `-ex 0` fixed throughout
+    (found inert, Campaign B). The first five reuse Foundation's own original pilot points — real
+    R820T2 hardware steps, directly comparable to that curve. **207 is added**: Campaign C dropped
+    it from the square on a Foundation-only judgment ("known-worst there, barely separable") — the
+    same shape of assumption that just failed for 496, and 207 has zero data at marvin.
+  - **HIGH → LOW, not randomized or notch-balanced.** Matches Foundation precedent, and is a
+    deliberate safety choice for a pilot specifically: if a weak low-gain arm hits the abort floor
+    and kills the run, the higher/more-likely-useful arms are already harvested. A pilot is
+    arm-selection input only (PRINCIPLES §3) — it does not need campaign C's Latin-square-grade
+    drift/notch balancing; strict monotonic order is the right trade here, not a shortcut.
+  - **45-min blocks, 4h30m total (21:00 → 01:30 ET).** Matches Foundation's original pilot cadence
+    exactly — pilot-grade duration, not adoption-grade. Starts well clear of the site's known notch
+    hours (07-09 and 19 — 19 is Foundation's own finding, kept as a conservative inclusion since
+    marvin hasn't been separately characterized at that hour) and finishes well before them too,
+    even crossing midnight.
+  - **Metric: per-minute `rxCheckPercent` via `ops/campaign_analyze.py --campaign D`** — the
+    sanctioned DEC-0069 readout, now pullable immediately after the pilot closes: `marvinctl exec-ro`
+    works end-to-end (ops#235, fixed and verified same day as this pre-registration), no
+    owner-mediated wait this time.
+  - **Live in `ops/rx_experiment.sh`'s `SCHEDULE=` block**, machine-checked by
+    `tests/test_rx_experiment.py`'s campaign-D structural tests (arm order/gains, cadence, notch
+    clearance, self-termination, no stray hold/square arm).
+  - **Pre-reqs before launch:** a fresh hands-off-guest declaration (MARVIN-DEC-0088's window
+    lapsed with Campaign C's close), `logs/campaign.inhibit` for the duration so the monitor doesn't
+    fight per-arm restarts, monitor confirmed still healthy.
+  - **No USB-reset safety net, and none needed.** Foundation's `usb_reset.sh` was retired, not
+    ported, to marvin (MARVIN-DEC-0100) — the fault it existed for doesn't recur on marvin's
+    CPU-attached xHCI placement (DEC-0064, 0 lost samples/million measured). Each arm swap already
+    restarts the container, giving every gain a fresh driver acquisition regardless.
+
+  **Pre-committed reading of the result.** This is arm-selection input only — it does not itself
+  decide anything (same doctrine as Foundation's own pilots). Output feeds which two (or more)
+  values go into a real confirmatory campaign, if the question is judged worth pursuing further.
+
+- ✅ **Gain re-sweep at marvin's RF position — CLOSED (DEC-0125, S111): 496 does not clear the
+  2.0-pt adoption bar at marvin, 372 holds.** Campaign C ran the pre-registered design below exactly
+  as planned; ops#235's stdin-pipe fix landed same-day and unblocked the sanctioned per-minute
+  readout. Real result: A (372) 72.82% (n=368) vs B (496) 73.98% (n=350), **+1.16 pts** — smaller
+  than the coarse 5-min proxy's +1.87 lean, still under the bar. Per the pre-committed reading below,
+  this is the "does not clear" outcome: no config change, and the finding is that Foundation's
+  DEC-0115 answer doesn't transfer to marvin's site, not that DEC-0115 was wrong for Foundation.
+  Design, pre-registration and power-check detail kept below for the record; **a real multi-day
+  campaign remains an open idea if this question is worth resolving further** — not owed as a
+  follow-up from this result.
+
+- ~~**Gain re-sweep at marvin's RF position — mini-campaign launched, STOPPED CLEAN at 01:08:16 ET for
+  an unrelated higher-priority marvin event; TREAT AS NO DATA, deferred to post-Phase-4-bind
+  (2026-08-29, S105 same night).** DEC-0115 adopted 496 on Foundation's own Campaign B square; the
+  host move (DEC-0118) put the receiver at a measurably closer, fewer-walls position, and the
+  incident that night tried 372 without a controlled comparison (the actual defect was a USB
+  controller, not gain).
+  **What ran:** launched 01:01:20 as a self-driving script (transient systemd unit on marvin,
+  `weewx-gain-campaign`), arms 207/372/496 × 2 non-adjacent reps, 45 min dwell, exit-trapped to
+  restore gain 372 + restart weewx regardless of outcome. **Stopped 6.5 minutes into block 1 (arm
+  207)** — the owner overrode Phase 4's soak gate and ordered the GPU passthrough bind the same
+  night ("this build is not Foundation, we are stress testing it"), and the campaign yielded the box
+  cleanly rather than compete with it. The exit trap worked exactly as designed: gain back to 372,
+  weewx restarted, full record in the results log. **~6.5 minutes of one arm is not partial data —
+  treat the whole night as zero data points**, not a truncated-but-usable set.
+  **Re-run deferred to POST-BIND, not just "next quiet night" — marvin's own recommendation, and it's
+  right.** Passing the GPU to the guest changes the box's RF/EMI environment (a GPU under load next
+  to the antenna's USB port cluster) — a campaign run now would measure an environment already
+  scheduled to change again, making the data stale before it's even analyzed. Expect a host reboot in
+  the following hour(s) as part of the bind; weewx will go down and reacquire after — **not a new
+  incident**, don't chase it as one.
+  **Design carries forward as-is** (arms, dwell, exit-trap, non-adjacent-rep reasoning — see the
+  git history of this line for the original full rationale, not re-typed here) — **the self-driving
+  script pattern is proven and reusable**, kept in a marvin session's records, redeployable on one
+  owner approval whenever the post-bind environment is stable. **Still explicitly NOT
+  adoption-quality when it does run** — one night, unreplicated, no multi-day averaging (PRINCIPLES
+  §3's own bar); a directional prior for a real follow-up campaign, not a replacement. The DEC-0117
+  hot-swap control file makes that real campaign cheaper than either prior one was, once it's
+  actually in prod (`BOOT.md` job 3).
+
+  ### ▶ PRE-REGISTERED, S107 (2026-08-30) — written before any data exists
+
+  **Bind is done** (marvin, final since 08-29, confirmed by a marvin-side session), so the post-bind
+  gate is satisfied. **The owner asked for a 4-hour run this morning and it was declined on this
+  repo's own power math** — that refusal is part of the record, not a footnote:
+
+  | design | time/arm | detectable (80% power) |
+  |---|---|---|
+  | 4 h, 2 arms | 2.0 h | ~3.8 pts |
+  | 4 h, 3 arms (the S105 design) | 1.3 h | ~4.7 pts |
+  | **effect of interest** | — | **2.0 pts** |
+
+  DEC-0059 measured 24 h/arm resolving 1.1 pts; scaling gives ~7.3 h/arm to reach 2.0. Derived a
+  second, independent way (implied 6 h-block sd ≈ 0.56 pts → 1.67 pts at 40-min blocks) to the same
+  answer. A 4 h run returns "no difference" nearly regardless of truth. **Do not let a short run be
+  re-proposed as a cheap version of this one — it is not a weaker answer, it is a non-answer.**
+
+  - **Arms: 2 — gain 372 vs 496.** 207 is dropped, deliberately: at Foundation it was the known-worst
+    and barely separable (S66: 207 arms 73.87 / 74.17 vs 372's 74.81, spread 0.94 pts), it is not a
+    live candidate, and a third arm costs ~40% of the power on the question actually being asked.
+  - **15 h total, 90-minute blocks, 5 per arm.** Block size is a real trade, not a default: each
+    switch is a container restart (driver init up to 133 s), so 10 switches at 90 min loses ~3% of
+    the window while 20 at 45 min loses ~7% and doubles the disturbances; going longer than 90 min
+    buys little and shrinks the block count the variance estimate rests on.
+  - ~~**Order `A B B A B A A B B A`** — balanced against linear time drift (index sums 28/27 vs an
+    ideal 27.5), claimed to make the hour-07 notch land on both arms.~~ **WRONG, corrected the same
+    day, before any data (S107).** Laying the blocks against the actual clock disproved the claim:
+    the notch is not one hour but **hours 07–09, deepening to 2–3.5 pts during a campaign** (§Durable
+    RF findings, S58) — *larger than the 2.0-pt effect*. Under that order blocks 8 **and** 9 were both
+    B, putting **1.67 of 2.0 block-equivalents of notch exposure on gain 496**, the arm expected to
+    win, against 0.33 on 372. It would have manufactured a false negative and looked clean doing it.
+    Balancing linear drift is not the same as balancing a localized dip, and the first draft
+    confused the two.
+  - **Order `A B B A B A A B A B`** (A=372, B=496), start **2026-08-31T20:00**, terminator
+    **2026-09-01T11:00|BASELINE**. Splits notch exposure **exactly 1.00 / 1.00** block-equivalents
+    while keeping drift sums at 27/28 — both balances hold at once, neither traded for the other.
+    A 15 h overnight window cannot dodge both notches (19:00 and 07–09 are 12 h apart), so the order
+    absorbs the notch rather than avoiding it. Live in `ops/rx_experiment.sh`'s `SCHEDULE=` block.
+  - **The balance is machine-checked, with a positive control.** `tests/test_rx_experiment.py`
+    asserts notch exposure, drift sums, block spacing and run length for campaign C — and a control
+    test asserts that the *originally* pre-registered order still reads as lopsided. If that control
+    ever passes, the check has lost its teeth and the shipped order needs re-deriving rather than
+    trusting (this file's own `test_old_global_regex_is_destructive` tradition).
+  - **Discard the first 5 minutes of every block** (driver init + archive alignment). At
+    `archive_interval = 60` a block yields ~85 usable per-minute records.
+  - **Metric: per-minute `rxCheckPercent` via `ops/campaign_analyze.py`** — the only sanctioned
+    readout (DEC-0069), including its gap-adjacency exclusion for freeze contamination (DEC-0067).
+    Not the WU-publish scrape, which measures publish liveness (S31).
+  - **Exit trap: restore gain 372 + restart weewx regardless of outcome**, and remove the inhibit
+    file. S105's trap worked exactly as designed under an abort; keep it identical.
+  - **Create `logs/campaign.inhibit` for the duration** (DEC-0120). The monitor is not deployed yet,
+    so this is belt-and-braces today and load-bearing the next time.
+  - **Abort floor: sustained reception below 50%** → abort and restore, matching Campaign B.
+  - **Declared confound, recorded not controlled: the GPU.** The 2070 now lives in the win11 guest
+    full-time and is driver-active even at idle; owner gaming is ad-hoc and unschedulable. **This run
+    needs an owner hands-off-the-guest declaration for the window.** If the guest is used anyway, the
+    affected blocks must be recorded and excluded — never silently averaged in.
+  - **Deployment needs a marvin-side session** — this repo has no arbitrary file write on marvin.
+
+  **Power re-checked against marvin's OWN measured noise, not Foundation's (S107, same day).** ~15 h
+  of post-bind gain-372 telemetry already existed in the archive; read out as 40-min block means
+  (23 blocks, 21 full; owner-run query, relayed by a marvin session). **`NULL_COUNT` was 0**, so no
+  freeze-signature exclusion applies to that window by `campaign_analyze.py`'s own criterion.
+
+  - Measured **block sd = 1.403 pts at 40 min** → **0.936 pts at 90 min**. That is **0.84× the sd
+    implied by Foundation's DEC-0059 figure** — marvin is slightly *quieter*, so the design above was
+    sized conservatively and holds with margin.
+  - **The planned 5 × 90 min/arm (15 h) gives an MDE of ~1.66 pts against the 2.0-pt bar.** It clears
+    it rather than scraping it; 15 h is sufficient, not marginal. Going to 18 h buys only 1.51.
+  - **Mean reception at marvin, gain 372: 73.88%** (range 70.03–75.94 across the 21 full blocks).
+    Set against Campaign B's Foundation figures — 372 → 72.83%, 496 → 74.83% — **marvin at 372 is
+    already within ~0.95 pts of Foundation at 496**, and ~1.05 pts above Foundation at 372.
+    Uncontrolled cross-environment comparison, so a prior and nothing more; but it is a prior that
+    cuts against assuming 496 will repeat its 2.00-pt win here. **Do not treat that as a result** —
+    it is the reason to run the campaign, not a substitute for it.
+  - **Incidental, worth its own look later: zero gaps in ~15 h.** Blocker 1 records freezes at
+    1.31/day (median 240 s) — a NAS-era measurement — which predicts ~0.8 in a window this size.
+    One clean window is far from evidence, but it is the first post-migration data point on that
+    blocker and it points the right way. Flagged, not concluded.
+
+  **Pre-committed reading of the result.** Even at ≥2.0 pts this is one night, unreplicated, and
+  therefore *directional* — it does not by itself re-open or re-confirm DEC-0115 as adoption
+  evidence. Prod currently runs 372 while 496 is the adopted value (the 08-29 incident set 372
+  without a controlled comparison; owner's call is to hold it until measured). So the two honest
+  outcomes are: **496 clears the bar** → restore the adopted value with a same-position measurement
+  behind it; **it does not** → the interesting finding is that marvin's position changed the answer,
+  which earns a real multi-day campaign rather than a config change.~~ **It did not clear
+  (DEC-0125, S111)** — see the ✅ entry above.
+
+### [CLOSED] Hot-swap gain / receive-window without restarting the container, original S89 analysis (was BACKLOG.md:673-702)
+
+- **[CLOSED — see above] Hot-swap gain / receive-window without restarting the container (S89).**
+  Asked while looking at how much restarting campaign B does. **Answer: nothing prevents it but
+  the feature itself, and most of the machinery is already built.** Gain is only a CLI flag on the
+  Go binary, carried inside the `cmd = /usr/local/bin/rtldavis -gain NNN ... -ex N` string in the
+  mounted config. **`rtldavis.py` has no concept of gain at all** — `grep -i gain` returns five
+  hits, four of which are the word "a*gain*st" and the fifth a comment documenting the flag; the
+  driver passes the string to `Popen` and never looks inside. And the swap path exists:
+  `ProcManager.startup(cmd, …)` takes the command **as a parameter**, `shutdown()` kills and reaps
+  the child (ws.5), and that kill→respawn cycle is already exercised routinely by the driver's
+  150 s watchdog — DEC-0081 confirmed it "fires and respawns correctly", three times in one night.
+  **The whole gap is the trigger**: the config is read once in `__init__`, `self.cmd` is assembled
+  once, and there is no runtime reload or control channel. A hot swap is `shutdown()` → rewrite
+  `self.cmd` → `startup()`, plus something to ask for it (a watched control file or a signal).
+  **The prize is larger than skipping a restart:** `-ex` rides the same string, so *both* axes of
+  the 2×2 square could swap with no container touch — which would retire the **600 s settle
+  window** (currently discarding 10 min of every 6 h block, ~2.8% of campaign data), remove the
+  restart transient as a confound (settle times measured 79–198 s vs seconds for a child respawn),
+  and eliminate the **abort-on-unhealthy-swap failure class** that has already cost real blocks
+  (DEC-0082's +24 h shift; the S79 incident behind DEC-0087).
+  **Constraints, so nobody starts this at the wrong moment:** (1) **not during campaign B** —
+  changing the swap protocol mid-square breaks comparability, the exact confound DEC-0064's
+  fixed-slot design exists to prevent; revisit once the square closes (~08-23) *and* the gated
+  v2.0.14 queue has cleared. (2) The Go binary sets gain **only at startup** — there is no runtime
+  control channel in the binary, so this is a child respawn, not a live `rtlsdr_set_tuner_gain()`.
+  (3) It widens the vendored fork (`CHANGES-FROM-UPSTREAM.md`), though it looks upstreamable.
+  (4) **Unmeasured:** how fast the RTL-SDR device re-opens after a deliberate SIGKILL under normal
+  conditions — the watchdog does exactly this today so it works, but the gap length is unmeasured,
+  and DEC-0081's "respawned children stay silent" finding is *episode-specific*, not normal
+  operation. Don't conflate the two. Needs a DEC and approval before code (PRINCIPLES §8).
+  Tracked jointly with ops: [ops#179](https://github.com/WeatheredScientist/eaglehunt-ops/issues/179).
+
+### Durable RF findings (from 2026-06-01 tuning sweeps), DEMOTED S116 (DEC-0135) (was BACKLOG.md:752-889)
+
+## Durable RF findings (from 2026-06-01 tuning sweeps) — ⚠️ **DEMOTED S116 (DEC-0135): read the caveat first**
+
+> **Every percentage in this section is a repeat fraction, not link quality.** DEC-0134 showed the
+> ~25% these numbers were measuring was the demodulator discarding the transmitter's re-sent packets
+> and booking each as a miss; real RF loss is **0.3%**. So these findings no longer "guide P2" —
+> P2 is closed, and there was never an RF problem to optimize.
+>
+> **They are demoted from *settled negative* to *untested*, not deleted.** DEC-0134's line that the
+> campaigns' negative results "remain valid as don't-re-sweep evidence" is **withdrawn as too
+> strong** (DEC-0135): a flat result from an insensitive instrument is not evidence of flatness, and
+> campaign B's own run-to-run scatter (sd 8.47 at 496, sd 4.67 at 372) exceeded the entire real
+> signal. What survives is the *relative* comparisons made on one tool and one metric — they were
+> measured honestly, they just answer a smaller question than anyone thought.
+>
+> **They are still not worth re-running:** ~6 pts of total headroom (0.3% + ~2 pts channels-46–48
+> RFI + ~4 pts RF-dead runs) against DEC-0059's 2.0-pt bar, both mechanisms identified and neither
+> gain-responsive. Re-baseline by observation instead — see `docs/ROADMAP.md` P2, Campaign D's
+> closing note.
+
+**Per-ID loop period — verified from primary sources, S119 (#313).** `(41 + id) / 16` s for packet
+id 0..7 = DIP ID 1..8 = 2.5625..3.0 s; this ISS is packet id 4 = DIP ID 5 = 2.8125 s. Davis's VP2 spec
+sheet (DS6152 Rev C) gives every sensor's update interval as N × (2.5–3.0 s): temp/rain 10–12 s = 4
+slots, leaf wetness 15–18 = 6, humidity/UV/solar 50–60 = 20, soil moisture 62.5–75 = 25 — ranges that
+exist only because the packet period spans the eight IDs. DeKay's RF-Protocol notes: 2.5 s at ID 0,
++1/16 s per ID. `lheijst/rtldavis` `idLoopPeriods[0] = 2562500 µs`, +62500 µs per id. Our S115 capture:
+292 single-slot gaps, mean **2.8124 s, sd 1.0 ms**, span / 2.8125 = 294.00 = transmissions seen; a
+2.5 s cadence would have needed 331 slots. Period, not phase: transmit-only beacons on free-running
+crystals cannot hold a phase offset, so only distinct periods bound collisions between co-sited
+stations. **Re-send check (DEC-0135's model):** wind bytes changed in 33 of 213 different-type
+consecutive pairs and 0 of 80 same-type pairs — fresh samples would have changed ~12 — so the repeat
+is a verbatim copy. (The Vantage Vue sheet is a sibling product's document; not a source here.)
+
+**What campaign A says about the LNA — hold it loosely (moved from BOOT.md, S67).**
+**Correction (S126, per DEC-0134/0135, the same caveat ROADMAP.md's P2 header already carries but
+this section never got): every absolute figure below pre-dates the duplicate-decode fix. The
+~25% "loss" all four numbers below share was the demodulator booking the ISS's own re-sent packets
+as misses — a systematic bias, not link quality — so these are `campaign_analyze.py`'s numbers as
+they existed before that was known, demoted from *settled* to *untested*, same as campaigns A-D
+generally. The **relative ranking is still probably informative** (the bias hits all four arms
+alike), but DEC-0135 is explicit that campaign B's own run-to-run scatter (sd 8.47 at 496, sd 4.67
+at 372) *exceeds* the entire 0.94-pt spread quoted below — so "no arm anywhere near the 2-pt bar"
+is a plausible read, not a settled one, and was never worth re-measuring given the headroom
+arithmetic in ROADMAP's P2 closing note.**
+- **Recomputed at S66 on per-minute `rxCheckPercent` (DEC-0069):** arm A (372/ex0) **74.81%** ·
+  C (372/ex50) 74.37 · D (207/ex50) 74.17 · B (207/ex0) 73.87. Spread **0.94 pts** — no arm anywhere
+  near the 2-pt adoption bar.
+- **Campaign B's 372 anchor must be read against arm A's 74.81%, on the same tool and metric.**
+  `ops/campaign_analyze.py` is what guarantees that. The older 72.4% figure is a monitor-scrape and
+  runs ~1.9 pts low — **never mix the two**.
+- ~14 h of LNA-out at gain 372 gave 72.6% with no hour-07 notch. **Suggestive only — do not conclude
+  futility from it.**
+- A's winner was meant to stay sealed until after B; S66's tool validation unsealed it as a side
+  effect of validating the tool, not as a decision (DEC-0069 sealing note).
+
+**Site has a reproducible twice-daily reception notch at hours 07 and 19 (S58, 2026-08-01):**
+- **The observation.** Archive `rxCheckPercent` binned by local hour, 07-24→07-29 (pre-campaign,
+  n≈355/hour): **hr 07 = 72.6%, hr 19 = 72.7%**, against **74.2–75.6%** for every other hour.
+  During the campaign the morning notch deepens to hours 07–09 at ~2–3.5 pts down, and it produced
+  the campaign's single worst minute so far (07-30 08:00, `rxCheckPercent` **min 4.9%** — the same
+  event the monitor logged as a 26% 5-minute sample, so **two independent metrics corroborate it**).
+- **It predates the campaign**, so it is a property of the site/hardware, not of any experimental arm.
+  This is what amends DEC-0059's "no detectable diurnal cycle" (true at 6 h resolution, false at 1 h).
+- **Three explanations tested and FALSIFIED — do not re-propose them without new evidence:**
+  - *Dew / wet vegetation* — backwards. The dewiest hours (temp−dewpoint spread 2.4–4.0 °F
+    overnight) carry the **best** reception (~75%).
+  - *Solar RF noise* — backwards. Radiation peaks midday (750–950 W/m²) where reception is normal;
+    the notch sits at 35–144 W/m².
+  - *Wind / foliage movement* — the **deepest** notch (07-31) occurred on a **zero-wind** morning.
+- **`freqError` thermal drift is REAL but is NOT the mechanism.** Measured on our own hardware via
+  the archive's remapped freqError columns: it tracks temperature strongly and inversely —
+  **~2400–2600 at 65–69 °F → ~900–1200 at 77–84 °F**. But hour 06 has excellent reception (~75%)
+  at the *highest* freqError, so the AFC is evidently absorbing the offset; reception tracks neither
+  the level nor the rate of change monotonically. Useful characterization of the dongle, not an
+  explanation of the notch.
+- **Leading untested hypothesis:** a 915 MHz ISM-band neighbour on a human schedule — smart-meter
+  reporting windows, garage/vehicle remotes on a commute cycle. A **07:00 and 19:00** pair that is
+  temperature-independent and stable for weeks looks behavioural rather than physical. Testing it
+  needs a spectrum capture during the window, which we have no instrument for today.
+- **Does NOT threaten the RX campaign:** the notch is time-of-day-linked and arm-independent, and
+  the Latin square gives every arm the same exposure to it. It inflates variance, it does not bias
+  the comparison.
+
+**CLI timing sweep (baseline, -ex 25/50/75/100, -maxmissed 25, combos):**
+- All clustered ~63–66%; no material improvement over baseline.
+- `-maxmissed 15` caused repeated 0/24 windows — **do not use**.
+
+**receiveWindow — and `-ex` is the SAME AXIS (S56, DEC-0059):**
+- **`-ex N` ≡ `receiveWindow 300 + N`.** Upstream sums them — `int64((receiveWindow + ex) * 1000000)`
+  — and `receiveWindow` appears nowhere else in `main.go` (verified in lheijst/rtldavis master, S56).
+  So the window axis is reachable from the **mounted** `weewx.conf`, with no image rebuild. The
+  `rw250/rw350/rw400` images were not merely misnamed (DEC-0048) — they were **redundant**.
+- That also means the two findings below are one axis measured twice, and they agree: the CLI sweep's
+  `-ex 100` and the `rw400` image are the same configuration, and both landed ~63%. Independent
+  corroboration of the equivalence.
+- rw400-test (300ms → 400ms): ~63%, **worse** than baseline ~65%.
+- Larger receiveWindow is not supported by evidence so far. **Untested direction: narrower than 300**,
+  which needs negative `-ex` (unvalidated — could produce a negative loop period) or a rebuild.
+- **Caveat on provenance (S56) — HALF FALSIFIED, S113.** The equivalence was read from upstream
+  *master*, and the deployed source had not been read directly. **Both of those are now fixed, and
+  the evidence offered for "demonstrably older" was wrong.** The startup settings line
+  (`tr=… gain=… ex=… receiveWindow=…`) is **not absent** — it is emitted by the deployed binary and
+  was simply invisible, because the driver routes unrecognized Go stderr to `logdbg` and DEC-0043's
+  `[Logging]` block pins the `user` logger to INFO. Raise that logger and it appears immediately:
+  `tr=16 fc=0 ppm=0 gain=372 maxmissed=51 ex=0 receiveWindow=300 actChan=[4] maxChan=1`.
+  **Lesson, and it is this repo's own recurring one: "absent from the log" is not "absent from the
+  program" — a suppressed emitter and a missing one look identical** (`docs/GOTCHAS.md` §1). The
+  deployed source has since been read directly (S113, publicly fetchable via `Dockerfile:46`) and
+  is version 0.15; whether it diverges from master on the `-ex`/`receiveWindow` sum should be
+  re-checked against that source rather than inferred from a log absence.
+
+**Gain, from the retired sweeps (kept because the scripts are gone, S56):**
+- `fc_sweep.sh` held gain at 207, its header recording it as "confirmed best from gain sweep" — a
+  pre-governance, unaveraged result, and the only surviving trace of that claim now the scripts are
+  deleted. Consistent with DEC-0017 (207 optimal *with* the preamp). Weak evidence, but it is the
+  directional prior the DEC-0059 campaign tests properly.
+
+**FreqError — re-checked S56, still not visible.** Grepped the live `weewx.log` and the container
+stdout for `FreqError` at the current `debug_rtld = 1`: **zero hits**, positive-controlled (a
+`duplicate` grep on the same file returns hits). So the S21 observation below is not reproducible at
+the current debug level. DEC-0059's Phase 0 raises `debug_rtld` to 2 for a few hours to settle
+whether the telemetry exists at all — if it does, `ppm`/`fc` get set by *measurement* rather than by
+sweeping; if it does not, that axis is dropped. Note AFC is on by default upstream (`-noafc`
+defaults false), which likely absorbs offset anyway.
+
+**FreqError / ppm-fc telemetry gap — SUPERSEDED by live evidence (S21):**
+- ~~The compiled Go binary emits neither `ChannelIdx` nor `FreqError`.~~ **Contradicted:** the
+  *running* binary emits **both** — live `weewx.log` shows `ChannelIdx:37 … FreqError:2765
+  Transmitter:4` (S21, DEC-0024). Either the deployed binary changed since this finding, or the
+  original `strings` check was against a different/stale binary. **Re-verify** `strings
+  /usr/local/bin/rtldavis` in the live container and reconcile with the running image tag
+  (rw250-test) — this matters because the emitted `ChannelIdx`/`FreqError` is what drives the
+  DEC-0024 reception over-count.
+- Upside if confirmed genuine: `-ppm`/`-fc` tuning *can* now be data-driven (freqError telemetry is
+  live). Downside: those same channel packets are being published to WU as dataless loop packets
+  (DEC-0024 Layer B).
+- **Next investigation (still open):** diff the bundled `src.tgz` rtldavis Go source vs upstream
+  `lheijst/rtldavis` to understand which version is actually deployed.

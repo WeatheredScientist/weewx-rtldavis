@@ -1,7 +1,7 @@
 # Changes from upstream
 
 **Status:** Source of truth for what this project changed in code it did not write.
-**Last updated:** 2026-10-18 (S158)
+**Last updated:** 2026-11-08 (S193) — `rtldavis.py` line counts recounted; rows through 2026-11-03 (DEC-0229)
 
 This project is a Docker distribution of a **modified** Davis/rtldavis receiver stack. It is not
 stock upstream, and several of the files it ships are other people's work with our patches on top.
@@ -29,12 +29,12 @@ since S165, DEC-0219; the pin is the `ARG` lines in the base stage):
 
 | Component | Chain |
 |-----------|-------|
-| Go decoder | [bemasher/rtldavis](https://github.com/bemasher/rtldavis) → [lheijst/rtldavis](https://github.com/lheijst/rtldavis) → bundled in `weewx-contrib` `src.tgz` → **patched by us** ([`patch/rtldavis-dupgate.patch`](patch/rtldavis-dupgate.patch), [DEC-0135](docs/DECISIONS.md); [`rtldavis-crcstats.patch`](patch/rtldavis-crcstats.patch), DEC-0216; [`rtldavis-burstgate.patch`](patch/rtldavis-burstgate.patch), DEC-0223; [`rtldavis-timegate.patch`](patch/rtldavis-timegate.patch), DEC-0229) |
+| Go decoder | [bemasher/rtldavis](https://github.com/bemasher/rtldavis) → [lheijst/rtldavis](https://github.com/lheijst/rtldavis) → bundled in `weewx-contrib` `src.tgz` → **patched by us** ([`patch/rtldavis-dupgate.patch`](patch/rtldavis-dupgate.patch), [DEC-0135](docs/DECISIONS.md); [`rtldavis-crcstats.patch`](patch/rtldavis-crcstats.patch), DEC-0216; [`rtldavis-burstgate.patch`](patch/rtldavis-burstgate.patch), DEC-0223; [`rtldavis-timegate.patch`](patch/rtldavis-timegate.patch), DEC-0229; [`rtldavis-devsel.patch`](patch/rtldavis-devsel.patch), DEC-0235) |
 | Driver | [matthewwall/weewx-sdr](https://github.com/matthewwall/weewx-sdr) + [weewx-meteostick](https://github.com/matthewwall/weewx-meteostick) → merged by **Luc Heijst** into [weewx-rtldavis](https://github.com/lheijst/weewx-rtldavis) v0.20 → repackaged by **Vince Skahan** ([weewx-contrib/weewx-rtldavis](https://github.com/weewx-contrib/weewx-rtldavis)) → **patched by us** |
 | InfluxDB uploader | [matthewwall/weewx-influx](https://github.com/matthewwall/weewx-influx) → [david-lutz/weewx-influx2](https://github.com/david-lutz/weewx-influx2) (InfluxDB 2.x port) → **patched by us** |
 | WeatherCloud uploader | [matthewwall/weewx-wcloud](https://github.com/matthewwall/weewx-wcloud) → us (unmodified except an SPDX tag) |
 | OgoXe uploader | weewx 5.2 `restx.py` (Tom Keffer) → smeisens/weewx-wundergroundlike → OgoXe developers / Sigi Meisenbichler / Vince Skahan → **patched by us** |
-| USB / SDR | [steve-m/librtlsdr](https://github.com/steve-m/librtlsdr), [jpoirier/gortlsdr](https://github.com/jpoirier/gortlsdr) → us (unmodified) |
+| USB / SDR | [steve-m/librtlsdr](https://github.com/steve-m/librtlsdr), [jpoirier/gortlsdr](https://github.com/jpoirier/gortlsdr) → us (unmodified; from osmocom v2.0.3, commit `797f814`, in place of the v2.0.2+2 copy bundled in `src.tgz`, DEC-0238) |
 | Wind EC table | **kobuki** (`calc_wind_speed_ec`), via Luc's driver |
 
 Everything above is GPLv3 or compatible, and every original copyright notice is intact. We are
@@ -52,8 +52,8 @@ suffix: upstream's base version, `+ws`, our revision.
 
 | File | Upstream version | Ours |
 |------|------------------|------|
-| `rtldavis.py` | `0.20` | `0.20+ws.10` from v2.4.0 (`ws.9` v2.2.0 and v2.3.0; `ws.8` v2.1.0; `ws.7` v2.0.21; `ws.6` v2.0.18 to v2.0.20; v2.0.13 through v2.0.17 report `0.20+ws.5`) |
-| `influx.py` | `0.20` | `0.20+ws.2` |
+| `rtldavis.py` | `0.20` | `0.20+ws.11` from v2.5.0 (`ws.10` v2.4.0; `ws.9` v2.2.0 and v2.3.0; `ws.8` v2.1.0; `ws.7` v2.0.21; `ws.6` v2.0.18 to v2.0.20; v2.0.13 through v2.0.17 report `0.20+ws.5`) |
+| `influx.py` | `0.20` | `0.20+ws.3` (item 6 removed, DEC-0242) |
 
 The suffix sorts after the base version and is unambiguous about its parent. `rtldavis.py` also logs
 `(fork of lheijst 0.20, patched by WeatheredScientist -- not stock upstream)` at startup, which
@@ -65,10 +65,11 @@ you see it, the baked driver is the one running).
 ## `rtldavis.py`
 
 Base: `weewx-contrib/weewx-rtldavis` `src.tgz` (Luc Heijst v0.20, plus Skahan's 2025-12-20
-`re.compile` deprecation patch). Delta: **+1316 / −167 lines** (1422 → 2571 lines), recounted
-2026-10-18 (S158) at `c57a964` with the recipe below. The S145 count at `7d06cbf` was +1239 / −167
-(1422 → 2494); the 77 added lines since are #402's off-by-one fix with the ws.6 bump and its header entries,
-and #458's CRC-failure counters (DEC-0216). Before that, S97 counted +815 / −149 (1422 → 2088).
+`re.compile` deprecation patch). Delta: **+1457 / −176 lines** (1422 → 2703 lines, `wc -l`), recounted
+2026-11-08 (S193) at `ec454e7` with the recipe below. The S158 count at `c57a964` was +1316 / −167
+(1422 → 2571). The S145 count at `7d06cbf` was +1239 / −167 (1422 → 2494); the 77 added lines between
+those two are #402's off-by-one fix with the ws.6 bump and its header entries, and #458's CRC-failure
+counters (DEC-0216). Before that, S97 counted +815 / −149 (1422 → 2088).
 
 The baseline is not vendored here — the Dockerfile fetches it at build time, pinned to
 `RTLDAVIS_SRC_COMMIT` (DEC-0214) — so recount it rather than trusting this number:
@@ -100,7 +101,7 @@ count at `cd49214`, and the S37 commit that recorded it added the fork-identity 
 | 15 | **Three more decode-path bugs** — `transm_to_store` rotation, legacy v12 `freqError`, `pct_good` storage | 2026-08-20 | `transm_to_store` (which transmitter's `freqError` gets stored, meant to rotate every 2 days) was computed once before `genLoopPackets`'s `while` loop and never recomputed inside it — the rotation only ever happened across a process restart. The legacy v12 `freqError` decode (older rtldavis binaries) has no `Transmitter` field to gate storage on, unlike v13 — with more than one active transmitter it silently mixed transmitters' data into the same fields; now refused when `tr_count > 1`. Per-transmitter `pct_good` storage tested `self.sensor_map[k] in data` where `data` had been rebound from the packet dict to a plain string (`'pct_good_%s' % tr`) — substring containment, not the intended equality; harmless with the shipped default `sensor_map` but silently wrong on a plausible user typo or an empty-string value. |
 | 19 | **`ProcManager` shutdown and reader hardening** (#219) | 2026-08-19 | `shutdown()` called `get_pid()` without the guard `startup()` has, so when the child had already exited, `pidof` found nothing, the call raised, and `shutdown()` aborted before it reaped the child (a zombie, swallowed by weewx's bare `except`). Also fixed in the same issue: `AsyncReader` busy-spun at EOF, and `get_stderr()` now gives up after 10 s. Complements 12. |
 | 20 | **Every battery-low frame was dropped whole** — `DATAPacket.IDENTIFIER` (#220) | 2026-08-19 | The dispatch regex required the low nibble of byte 0 to be `0`–`7`, but bit 3 of that byte is the battery-low flag. A set flag made the nibble `8`–`F`, `IDENTIFIER` failed, and the **whole frame** (wind, temperature, humidity, rain) was discarded, logged only at `debug_rtld=1`. The five `bat_*` fields were assigned but could never be reached. Any station with a weak ISS battery loses its data at exactly the moment the flag is set. |
-| 21 | **Four decode-path crashes guarded** (#221) | 2026-08-19 | `calculate_thermistor_temp(0)` raised `ZeroDivisionError` on a shorted-sensor frame; the rain-rate decode divided by a raw `time_between_tips` of 0; `iss_channel = 0` (documented as "not present") raised `ValueError: negative shift count` in `__init__`; a CRC mismatch raised a bare `ValueError` that exits the whole daemon. Each now logs and degrades, like the file's other malformed-input paths. The CRC case is unreachable with the shipped binary, which checksums first. |
+| 21 | **Four decode-path crashes guarded** (#221) | 2026-08-19 | `calculate_thermistor_temp(0)` raised `ZeroDivisionError` on a shorted-sensor frame; the rain-rate decode divided by a raw `time_between_tips` of 0; `iss_channel = 0` (documented as "not present") raised `ValueError: negative shift count` in `__init__`; a CRC mismatch raised a bare `ValueError` that exits the whole daemon. Each now logs and degrades, like the file's other malformed-input paths. The CRC case is unreachable with the shipped binary, which checksums first. Amended by DEC-0247: the thermistor case now returns no reading, not a 24 C default. |
 | 22 | **Channel gating made consistent** (#222) | 2026-08-19 | Wind bytes were decoded from any configured channel, so a station with a separate anemometer transport kit got fabricated wind on every humidity frame; `rain_count` was accepted from any channel, unlike `rain_rate`; and two roles could be given the same channel number. Wind and rain count now gate on their owning channel and duplicate channels are refused. Dormant on a single-ISS station. |
 | 23 | **`shutdown()` also kills through its own `Popen` handle** (#233) | 2026-08-21 | The only thing that ended the child was the `pidof` name sweep, so a name mismatch left a live orphan holding the RTL-SDR device. A direct kill via the handle `ProcManager` already holds is now the fallback, alongside the sweep, not a replacement. |
 Numbers 1–4, 10, 12, 14, 15 and 19–23 are real defects in upstream that any US Davis user hits
@@ -126,6 +127,7 @@ contribution (see [Upstreaming](#upstreaming) below).
 | 25 | **`freqError` rides the next real DATA packet** (Layer B) | 2026-07-04 | Upstream yields each frequency-error channel packet as its own dataless loop packet, which inflated the reception metric to about 150% (~1.66× the publish-line count). The values are cached and merged onto the next real DATA packet instead, so none is published standalone. Related to 8. [DEC-0024] |
 | 26 | **A re-sent unchanged payload is counted and suppressed** — `dup_count`, `repeat_count` | 2026-09-03 | Driver side of the Go duplicate-filter patch below. The Go decoder can double-decode one RF burst, and a transmitter can re-send an identical payload one loop period later. Duplicates are counted per archive period (`dup_count`, logged as `duplicate frames this period`), and a re-sent unchanged payload is suppressed and counted in the driver, so neither inflates reception nor books a miss. [DEC-0035, DEC-0135] |
 | 27 | **A rain reading after a rejected one is judged against the last accepted count** — `rain_tips_with_anchor()` (#465) | 2026-10-21 | Refines 1. The driver resyncs its rain baseline to every reading, even a rejected one, so a rejected step can never freeze it. The cost was a phantom on recovery: a counter that dipped and came back (115 → 114 → 115) booked the climb back as rain, up to 16 tips (0.16 in) on a clean frame, with nothing logged. A reading is now judged first against the last accepted count, and only then against the resync baseline as before, so everything the old check accepted is still accepted. An exhaustive check over every counter triple: all 241,536 glitch-and-recover cases now book the true tips (the old check got every one wrong), storm jumps are unchanged, and the only cost is an undercount after a counter reset from a count of 18 or less. Credit: the observation came from the weewx-packages continuation of lheijst#22. [DEC-0218] |
+| 28 | **`RTLSDR_DEVICE` picks the dongle; a disagreeing `-d` stops the start** — `apply_device()` | 2026-11-12 | Driver side of the Go device-selection patch below. The image's one dongle setting, from the environment, becomes the decoder's `-d`. A `-d` already in `cmd` that names a different dongle is refused rather than resolved silently. Go's `dongle:` lines (which stick it opened, a warning that the choice could change, or why it could not open one) are logged at INFO. Unset means unchanged. [DEC-0235] |
 ### Why these filters exist: the corruption mechanism
 
 Items 1 and 6 both exist because **corrupt sensor readings arrive with a valid CRC**. The cause is now
@@ -216,10 +218,30 @@ nearest slot of its transmitter's schedule is dropped before anything is booked,
 undefined IDs are unchanged. It also resets the `crc_stats` slot label on re-init. Its own package
 (`timegate/`), applied after the burst gate, asserted like the others. Not offered upstream.
 
+**A fifth patch, `patch/rtldavis-devsel.patch` (DEC-0235, eaglehunt-ops#440, 2026-11-12): `-d` picks
+the dongle.** This is a real upstream bug. `main.go` resolves `-d` (serial, then index) into
+`sdrIndex` and then calls `rtlsdr.Open(0)`, so `-d` was silently ignored and the decoder opened
+whatever librtlsdr listed first. libusb lists the last device it scanned first, so a second stick
+can take the first one's place at a restart. Duplicate factory serials hide behind librtlsdr's own
+lookup, which returns the first match.
+
+The patch adds a `devsel/` package with this rule:
+- an empty `-d` is an error;
+- a serial matching exactly one dongle wins;
+- a serial matching several is an error that names them;
+- otherwise plain decimal digits in range are an index;
+- anything else is an error.
+
+With more than one dongle, an index, or no `-d` (which still opens index 0), logs a warning. Every
+start logs `dongle: using <i> of <n>: <maker> <product> SN <serial>`. The patch replaces upstream's
+ignored lookup and touches nothing in the demodulator, hop loop or packet path; the test audits
+every line. `doctor.select_dongle` implements the same rule, and both run against one case table
+(`tests/go/devsel_cases.json`). Applied after the time gate. **Belongs upstream** (owner's go).
+
 ## `influx.py`
 
 Base: `david-lutz/weewx-influx2` (itself a fork of `matthewwall/weewx-influx` for InfluxDB 2.x).
-Delta through item 5: **+33 / −14 lines**; item 6 (2026-08-21) adds roughly 64 more, not
+Delta through item 5: **+33 / −14 lines**; item 6 (2026-08-21) added roughly 64 more and was removed again (DEC-0242), not
 re-measured against true upstream here — the number above predates it and is left as historical
 rather than guessed at. The image and the `influx-v*` releases (DEC-0219) both install this repo's
 root copy as the `influx` extension; the image no longer downloads upstream's.
@@ -231,12 +253,12 @@ root copy as the `influx` extension; the image no longer downloads upstream's.
 | 3 | **CLI `KeyError` when env vars unset** | 2026-07-04 | `os.environ['INFLUX_HOST']` (and `_ORG`, `_TOKEN`) are read at option-parse time, so `--help` crashes with `KeyError` unless all three are exported. Now `os.environ.get()`. Also fixed the `InluxDfB` help-text typos. |
 | 4 | **Per-record logging at INFO** | 2026-07-05 | `loginf("Add Bindding Tag = ...")` and `loginf("tags = ...")` fire on every record. Demoted to `logdbg`. |
 | 5 | **`distutils.StrictVersion` removed** | 2026-07-04 | `distutils` is gone in Python 3.12+; this image runs 3.14. Replaced with a tuple compare. |
-| 6 | **NAS-LEASE courtesy yield (opt-in)** | 2026-08-21 | `InfluxThread` gains a `lease_dir` param (default `None`, off unless `weewx.conf` sets it) and a thin `skip_this_post` override: while another tenant's `NAS-LEASE.md` lease is held and unexpired, `post_interval` rises from its configured value to 1800s (safe per DEC-0092's own data-integrity analysis: prod runs `stale=None`/`max_backlog=1,000,000`, so a 30-minute deferral queues ~30 records against a million-record cap and loses none). Any lease-file read/parse failure, or weewx's own held lease, is treated as "not held" — fails toward normal operation, never toward silently slowing our own uploads. Design: DEC-0099/DEC-0104; build: DEC-0111. |
+| 6 | ~~NAS-LEASE courtesy yield (opt-in)~~ **removed 2026-11-18** | 2026-08-21 | Added an opt-in `lease_dir` that raised `post_interval` to 1800s while another tenant's NAS-LEASE lease was held (DEC-0099/0104/0111). A no-op once InfluxDB left the NAS (DEC-0141), so `0.20+ws.3` removes it; `lease_dir` is still accepted and ignored with one INFO line, so an existing config keeps starting (DEC-0242). |
 
 | 7 | Type-checker annotations and CLI test-block cleanup | 2026-07-26 | S49, so the mypy gate passes: `# type: ignore[...]` comments on the Python 2/3 import shims, the `__main__` test block's local `queue` renamed to `q` so it no longer shadows the module, and trailing whitespace stripped. No behavior change in the uploader. |
 | 8 | License tag | 2026-10-29 | `SPDX-License-Identifier` is `GPL-3.0-only`, not `-or-later` (DEC-0226): upstream's header says GPLv3 and its license file is the plain GPLv3 text. A notice line in the header says so. No code change. |
 
-Items 1, 2, 3 and 5 are unambiguous upstream bugs. Item 2 is a security fix. Item 6 is original functionality, not an upstream-divergence fix.
+Items 1, 2, 3 and 5 are unambiguous upstream bugs. Item 2 is a security fix. Item 6 was original functionality and is gone.
 
 ---
 

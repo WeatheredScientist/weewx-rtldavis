@@ -6,7 +6,7 @@ Reads WeeWX SQLite archive and writes missing records to InfluxDB 2.x
 via direct HTTP line protocol POST.
 
 Usage:
-    python3 backfill_influx.py --token YOUR_TOKEN [--start 2026-05-19] [--end 2026-06-19T15:28:00] [--dry-run]
+    INFLUX_TOKEN=... python3 backfill_influx.py [--start 2026-05-19] [--end 2026-06-19T15:28:00] [--dry-run]
 
 Fields are mapped from WeeWX US units to the suffixed names already in InfluxDB
 (e.g. outTemp -> outTemp_F, windSpeed -> windSpeed_mph, etc.)
@@ -42,6 +42,7 @@ FIELD_MAP = {
     "barometer":    "barometer_inHg",
     "windSpeed":    "windSpeed_mph",
     "windGust":     "windGust_mph",
+    "windGust10":   "windGust10_mph",   # the ISS 10-minute gust; NULL before DEC-0232
     "windDir":      "windDir",
     "windGustDir":  "windGustDir",
     "rainRate":     "rainRate_inch_per_hour",

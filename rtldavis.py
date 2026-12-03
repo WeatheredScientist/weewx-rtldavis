@@ -40,8 +40,9 @@
 #
 #   GPLv3 section 5(a) modification notice. THIS IS A MODIFIED VERSION of Luc
 #   Heijst's rtldavis driver v0.20 (as repackaged in weewx-contrib/weewx-rtldavis
-#   src.tgz), not the original. It reports itself as DRIVER_VERSION '0.20+ws.7'
-#   so the difference is visible in the logs. Bugs here are ours, not upstream's.
+#   src.tgz), not the original. It reports itself as DRIVER_VERSION '0.20+ws.10'
+#   (the live value of DRIVER_VERSION below) so the difference is visible in the
+#   logs. Bugs here are ours, not upstream's.
 #
 #   Changes, with the date each was recorded in git. Entries dated 2026-07-04
 #   include work done earlier (May-June 2026) and first committed on that date.
@@ -123,10 +124,28 @@
 #   2026-10-22  ws.6 -> ws.7 for the v2.0.21 release.
 #   2026-10-27  #459: counts and logs the frames Go's burst gate drops, and reports
 #               the largest duplicate gap in samples per period (DEC-0223). Log only.
+#   2026-10-28  #481: ws.7 -> ws.8. Message 9's 10-minute gust is stored as wind_gust_10
+#               (m/s), mapped to windGust10 (never windGust), bounds-checked and
+#               nulled with a condemned frame (DEC-0224).
 #   2026-10-31  ws.8 -> ws.9 for the v2.2.0 release: the startup summary line (DEC-0225). The
 #               other changes since v2.1.0 are log or QC refactors with no new behavior.
 #   2026-11-03  #536: counts and logs the frames Go's time gate drops (DEC-0229). Log only.
 #   2026-11-04  ws.9 -> ws.10 for the v2.4.0 release.
+#   2026-11-10  `schema`: wview_extended plus a windGust10 column and its daily summary,
+#               for the archive a new install of the image creates (DEC-0232). The driver
+#               itself does nothing new; the image's starter config points at it.
+#   2026-11-12  ops#440: RTLSDR_DEVICE (the environment, e.g. the image's .env) becomes the
+#               decoder's -d, a -d in cmd that disagrees stops the start, and Go's `dongle:`
+#               lines (which stick it opened, or why not) are logged (DEC-0235).
+#   2026-11-18  #579: RTLDAVIS_EXIT_AFTER (default 3, 0 off) consecutive decoder exits raise
+#               RtldavisDecoderFatal so weewxd exits and the supervisor recreates the
+#               container; stalls are not counted (DEC-0237).
+#   2026-11-24  DEC-0247 (no version bump until the next release): the process sweep guards each
+#               PID; message 9's gust is published only from the wind channel; a failed
+#               thermistor decode is no reading, not 24 C.
+#   2026-11-30  #620: message 9's gust takes the Envoy speed correction with pkt[2] as the
+#               angle, like message 1's speed (DEC-0251).
+#   2026-12-02  ws.10 -> ws.11 for the v2.5.0 release.
 #
 #   Full narrative, rationale and upstreaming status: CHANGES-FROM-UPSTREAM.md.
 #   Some of these fixes are offered upstream; this fork ships them in the meantime.
@@ -206,6 +225,7 @@ except ImportError:
 import weewx.drivers
 import weewx.engine
 import weewx.units
+import weewx.schemas.wview_extended
 from weewx.crc16 import crc16
 from weewx.units import obs_group_dict
 from weeutil.weeutil import tobool
@@ -230,13 +250,24 @@ DRIVER_NAME = 'Rtldavis'
 # up with every behavior change to this file (README rule 1, #406). Never
 # report a bare '0.20' from this file -- it is not stock upstream and must not
 # claim to be (see the modification notice above and CHANGES-FROM-UPSTREAM.md).
-DRIVER_VERSION = '0.20+ws.10'
+DRIVER_VERSION = '0.20+ws.11'
 DRIVER_UPSTREAM = 'lheijst 0.20'
 
 weewx.units.obs_group_dict['frequency'] = 'group_frequency'
 # WeeWX ships windGust10 (accumulator extractor "last") with no unit group. Without
 # one, to_US() leaves the m/s value alone and weewx-influx2 names it bare (#481, DEC-0224).
 weewx.units.obs_group_dict['windGust10'] = 'group_speed'
+
+# The archive schema the image's starter config names (`[DataBindings]` `schema =
+# user.rtldavis.schema`, DEC-0232): WeeWX's wview_extended plus a column for the ISS's own
+# 10-minute gust, so the archive keeps the one wind value a corrupted frame cannot move
+# (ERR-0012). WeeWX reads it only when it creates the database. An existing archive takes
+# the column with `weectl database add-column windGust10`, which adds the same column and
+# daily summary.
+schema = {
+    'table': weewx.schemas.wview_extended.table + [('windGust10', 'REAL')],
+    'day_summaries': weewx.schemas.wview_extended.day_summaries + [('windGust10', 'scalar')],
+}
 weewx.units.USUnits['group_frequency'] = 'hertz'
 weewx.units.MetricUnits['group_frequency'] = 'hertz'
 weewx.units.MetricWXUnits['group_frequency'] = 'hertz'
@@ -694,7 +725,9 @@ def calculate_thermistor_temp(temp_raw):
         return thermistor_temp
     except (ValueError, ZeroDivisionError) as e:
         logerr('thermistor_temp failed for temp_raw %s: %s' % (temp_raw, e))
-    return DEFAULT_SOIL_TEMP
+    # None, not DEFAULT_SOIL_TEMP (DEC-0247, amends #221): a published temperature
+    # is never a made-up one. Callers skip the reading.
+    return None
 
 
 def lookup_potential(sensor_name, norm_fact, sensor_raw, sensor_temp, lookup):
@@ -972,6 +1005,63 @@ STALL_TIMEOUT_S = 150
 INIT_GRACE_S = 240
 HOTSWAP_GRACE_S = INIT_GRACE_S
 
+
+# --- A lost dongle becomes an exit (DEC-0237, #579) ---------------------------
+# Nothing in the stack used to exit when the RTL-SDR disappeared: the decoder
+# hangs or dies, the driver raises WeeWxIOError, weewxd sleeps 60 s and rebuilds
+# the engine, the new decoder cannot open the stick (a re-plugged one gets a new
+# device node that this container does not have), and the loop repeats forever
+# behind a healthy-looking container. So the driver counts CONSECUTIVE decoder
+# exits ("rtldavis process is not running") and, at RTLDAVIS_EXIT_AFTER of them,
+# raises RtldavisDecoderFatal. weewxd retries WeeWxIOError and IOError but treats
+# any other Exception as unrecoverable, logs it and exits non-zero; the supervisor
+# (compose, systemd) then recreates the container with fresh device nodes.
+#
+# Deliberately NOT counted: the stall raise. An RF-dead episode (DEC-0081) stalls
+# with the decoder alive, and a restart cannot help it. A lost dongle shows one
+# stall, then a decoder exit on every retry, and the exits are what is counted.
+# The count is module-level because weewxd builds a fresh driver on each retry,
+# and any received packet resets it.
+EXIT_AFTER_DEFAULT = 3
+_decoder_exits = 0
+
+
+class RtldavisDecoderFatal(Exception):
+    """The decoder keeps exiting and a restart of the whole container is the remedy.
+
+    A plain Exception on purpose: weewx.WeeWxIOError subclasses IOError, which
+    weewxd retries in-process, so this must not be one."""
+
+
+def exit_after_limit(raw):
+    """RTLDAVIS_EXIT_AFTER as an int: unset or empty is the default (3), 0 turns the
+    behavior off. Anything else (text, negative) is logged and falls back to the
+    default, so a typo leaves the protection on rather than killing the start."""
+    if raw is None or not str(raw).strip():
+        return EXIT_AFTER_DEFAULT
+    try:
+        n = int(str(raw).strip())
+    except ValueError:
+        n = -1
+    if n < 0:
+        logerr("RTLDAVIS_EXIT_AFTER=%r is not a whole number of 0 or more; using the "
+               "default %d" % (raw, EXIT_AFTER_DEFAULT))
+        return EXIT_AFTER_DEFAULT
+    return n
+
+
+def note_decoder_exit():
+    """Count one decoder exit; return the consecutive total."""
+    global _decoder_exits
+    _decoder_exits += 1
+    return _decoder_exits
+
+
+def note_packet_received():
+    """Any received packet shows the decoder works: the consecutive count restarts."""
+    global _decoder_exits
+    _decoder_exits = 0
+
 # Accepted control-file keys and their inclusive bounds. gain is tuner gain in
 # tenths of a dB (0 = the binary's "auto"; 496 = the R820T's 49.6 dB maximum);
 # ex is extra loopTime in ms. Anything outside this table is rejected.
@@ -1043,6 +1133,47 @@ def apply_hotswap_settings(cmd, settings):
     return cmd
 
 
+def cmd_device(cmd):
+    """Return the value of every -d flag in `cmd` (`-d X`, `-d=X`, `--d X`, `--d=X`)."""
+    tokens = shlex.split(cmd)
+    found = []
+    for i, tok in enumerate(tokens):
+        if tok in ('-d', '--d'):
+            found.append(tokens[i + 1] if i + 1 < len(tokens) else '')
+        elif tok.startswith(('-d=', '--d=')):
+            found.append(tok.split('=', 1)[1])
+    return found
+
+
+def apply_device(cmd, device):
+    """Return `cmd` with the decoder's dongle set to `device` (DEC-0235).
+
+    `device` is RTLSDR_DEVICE from the environment: the image's one setting for
+    which dongle to use, which entrypoint.sh also hands to rtl_biast so the bias tee
+    acts on the same stick. Unset or blank leaves `cmd` alone. A cmd with no -d gets
+    one; a cmd whose -d already says the same is left alone; a cmd whose -d says
+    something else is refused, because two settings that disagree about which radio
+    to open must never be resolved silently.
+    """
+    device = (device or '').strip()
+    if not device:
+        return cmd
+    if any(c.isspace() for c in device):
+        raise ValueError("RTLSDR_DEVICE %r contains whitespace; give one serial or index"
+                         % device)
+    present = cmd_device(cmd)
+    if len(present) > 1:
+        raise ValueError("[Rtldavis] cmd has %d -d flags (%s); keep one, or remove them "
+                         "and use RTLSDR_DEVICE" % (len(present), ', '.join(present)))
+    if present:
+        if present[0] != device:
+            raise ValueError("RTLSDR_DEVICE=%s but [Rtldavis] cmd has -d %s: they name "
+                             "different dongles. Set one of them, or make them agree"
+                             % (device, present[0]))
+        return cmd
+    return cmd + ' -d ' + shlex.quote(device)
+
+
 class ProcManager():
 
     def __init__(self):
@@ -1059,12 +1190,17 @@ class ProcManager():
     def startup(self, cmd, path=None, ld_library_path=None):
         # kill existiing rtld processes
         try:
-            pid_list = self.get_pid("rtldavis")
-            for pid in pid_list:
+            pid_list = list(self.get_pid("rtldavis"))
+        except Exception:
+            pid_list = []
+        for pid in pid_list:
+            # Per PID (DEC-0247): one that exited between pidof and kill must not
+            # skip the rest.
+            try:
                 os.kill(int(pid), signal.SIGKILL)
                 loginf("rtldavis with pid %s killed" % pid)
-        except Exception:
-            pass
+            except OSError:
+                pass
         # Reap anything the kills above (or a prior instance) left behind --
         # SIGKILL without wait() is where the zombies came from (S73, ws.5).
         n = reap_spawned_children()
@@ -1109,8 +1245,14 @@ class ProcManager():
         except Exception:
             pid_list = []
         for pid in pid_list:
-            os.kill(int(pid), signal.SIGKILL)
-            loginf("rtldavis with pid %s killed" % pid)
+            # Per PID (DEC-0247): a PID that exited between pidof and kill raises
+            # ProcessLookupError; unguarded it skipped the rest of the sweep and
+            # the owned child's kill, wait and reap below.
+            try:
+                os.kill(int(pid), signal.SIGKILL)
+                loginf("rtldavis with pid %s killed" % pid)
+            except OSError:
+                pass
         # Belt-and-braces direct kill via the Popen handle (#233): the sweep
         # above only ends the child if `pidof rtldavis` matches its name.
         # That has held across every DEC-0081 incident, but has no fallback
@@ -1290,22 +1432,19 @@ class CHANNELPacket(Packet):
 
             if abs(int(m.group(3))) > 20000:
                 raise weewx.WeeWxIOError("RESTART RTLDAVIS PROGRAM: abs freqOffset channel %s too big (> 20000): %s" % (m.group(1), m.group(3)))
-            # save frequency errors for the EU, US and NZ bands
-            if self.frequency in ['EU', 'US', 'NZ']:
-                # Store the FreqErrors only for one transmitter
-                # The data for each transmitter is stored during 2 full days
-                if int(m.group(4)) == self.transm_to_store:
-                    pkt['dateTime'] = int(time.time() + 0.5)
-                    pkt['usUnits'] = weewx.METRICWX
-                    for y in range(0, 5):
-                        if int(m.group(1)) == y:
-                            pkt['freqError%d' % y] = int(m.group(3))
-                            dbg_rtld(3, "Store freqError%d: %s for transmitter: %s" % (y, int(m.group(3)), int(m.group(4))))
-                    dbg_rtld(3, "chan_pkt: %s" % pkt)
-                else:
-                    dbg_rtld(3, "Don't store freqErr: %s for transm: %s" % (int(m.group(3)), int(m.group(4))))
+            # freqErrors are stored for every band; __init__ accepts only EU, US, NZ
+            # Store the FreqErrors only for one transmitter
+            # The data for each transmitter is stored during 2 full days
+            if int(m.group(4)) == self.transm_to_store:
+                pkt['dateTime'] = int(time.time() + 0.5)
+                pkt['usUnits'] = weewx.METRICWX
+                for y in range(0, 5):
+                    if int(m.group(1)) == y:
+                        pkt['freqError%d' % y] = int(m.group(3))
+                        dbg_rtld(3, "Store freqError%d: %s for transmitter: %s" % (y, int(m.group(3)), int(m.group(4))))
+                dbg_rtld(3, "chan_pkt: %s" % pkt)
             else:
-                dbg_rtld(3, "Don't store freqErrors for frequency band %s" % self.frequency)
+                dbg_rtld(3, "Don't store freqErr: %s for transm: %s" % (int(m.group(3)), int(m.group(4))))
             lines.pop(0)
             return pkt
         else:
@@ -1316,27 +1455,23 @@ class CHANNELPacket(Packet):
 
                 if abs(int(m.group(3))) > 20000:
                     raise weewx.WeeWxIOError("RESTART RTLDAVIS PROGRAM: abs freqOffset channel %s too big (> 20000): %s" % (m.group(1), m.group(3)))
-                # save frequency errors for the EU, US and NZ bands
-                if self.frequency in ['EU', 'US', 'NZ']:
-                    # Unlike PATTERNv13 above, this protocol has no
-                    # Transmitter field to gate on -- with more than one
-                    # active transmitter there is no way to know which one
-                    # a v12 freqError came from, so storing it would
-                    # silently mix transmitters' data into the same
-                    # per-transmitter fields.
-                    if self.tr_count > 1:
-                        dbg_rtld(1, "CHANNELPacket: v12 protocol has no "
-                                    "per-transmitter field; not storing "
-                                    "freqError with tr_count=%d" % self.tr_count)
-                    else:
-                        pkt['dateTime'] = int(time.time() + 0.5)
-                        pkt['usUnits'] = weewx.METRICWX
-                        for y in range(0, 5):
-                            if int(m.group(1)) == y:
-                                pkt['freqError%d' % y] = int(m.group(3))
-                        dbg_rtld(3, "chan_pkt: %s" % pkt)
+                # Unlike PATTERNv13 above, this protocol has no
+                # Transmitter field to gate on -- with more than one
+                # active transmitter there is no way to know which one
+                # a v12 freqError came from, so storing it would
+                # silently mix transmitters' data into the same
+                # per-transmitter fields.
+                if self.tr_count > 1:
+                    dbg_rtld(1, "CHANNELPacket: v12 protocol has no "
+                                "per-transmitter field; not storing "
+                                "freqError with tr_count=%d" % self.tr_count)
                 else:
-                    dbg_rtld(3, "Don't store freqErrors for frequency band %s" % self.frequency)
+                    pkt['dateTime'] = int(time.time() + 0.5)
+                    pkt['usUnits'] = weewx.METRICWX
+                    for y in range(0, 5):
+                        if int(m.group(1)) == y:
+                            pkt['freqError%d' % y] = int(m.group(3))
+                    dbg_rtld(3, "chan_pkt: %s" % pkt)
                 lines.pop(0)
                 return pkt
             else:
@@ -1550,6 +1685,9 @@ class RtldavisDriver(weewx.drivers.AbstractDevice, weewx.engine.StdService):
         self._sensor_map = stn_dict.get('sensor_map', {})
         loginf('sensor map is %s' % self._sensor_map)
         self.cmd = stn_dict.get('cmd', DEFAULT_CMD)
+        # DEC-0235: which dongle. RTLSDR_DEVICE (the image's environment) becomes -d,
+        # and a -d in cmd that disagrees with it stops the start here.
+        self.cmd = apply_device(self.cmd, os.environ.get('RTLSDR_DEVICE'))
         self.path = stn_dict.get('path', None)
         self.ld_library_path = stn_dict.get('ld_library_path', None)
 
@@ -2109,6 +2247,10 @@ class RtldavisDriver(weewx.drivers.AbstractDevice, weewx.engine.StdService):
             else:
                 self.stats['burst_' + _burst[0]] += 1
                 loginf("Go burst gate dropped a frame: %s" % _line.strip())
+        if "dongle: " in _line:
+            # DEC-0235: which dongle the decoder opened (once per start), a warning
+            # when the choice could change, or why it could not open one.
+            loginf("Go %s" % _line.strip())
         if "offschedule packet:" in _line:
             # #536 (DEC-0229): rare, under one a day, so each is logged with its
             # bytes and offset. The count comes from the crc_stats line above.
@@ -2186,6 +2328,7 @@ class RtldavisDriver(weewx.drivers.AbstractDevice, weewx.engine.StdService):
                 for data in PacketFactory.create(self, lines):
                     if data:
                         time_last_received = int(time.time())
+                        note_packet_received()    # DEC-0237
                         # The child is alive and emitting -- any post-swap
                         # grace has served its purpose (S103, DEC-0117).
                         stall_timeout = STALL_TIMEOUT_S
@@ -2254,6 +2397,17 @@ class RtldavisDriver(weewx.drivers.AbstractDevice, weewx.engine.StdService):
                 logerr("rtldavis exited; last stderr: %s" % " | ".join(_err))
             else:
                 logerr("rtldavis exited with no stderr captured")
+            # DEC-0237: the Nth decoder exit with no packet between them is a lost
+            # dongle, not a glitch. Exit the container; weewxd's retry cannot help.
+            _exits = note_decoder_exit()
+            _limit = exit_after_limit(os.environ.get('RTLDAVIS_EXIT_AFTER'))
+            if _limit and _exits >= _limit:
+                logerr("rtldavis exited %d times in a row with no packet between them "
+                       "(RTLDAVIS_EXIT_AFTER=%d): the dongle is probably gone; exiting "
+                       "so the container is recreated with fresh device nodes"
+                       % (_exits, _limit))
+                raise RtldavisDecoderFatal("rtldavis process exited %d times in a row"
+                                           % _exits)
             raise weewx.WeeWxIOError("rtldavis process is not running")
 
     # NOTE (S24 L5): parse_raw, parse_text, and ch_to_xmit are declared
@@ -2469,7 +2623,11 @@ class RtldavisDriver(weewx.drivers.AbstractDevice, weewx.engine.StdService):
                         temp_c = calculate_thermistor_temp(temp_raw)
                         dbg_parse(2, "thermistor temp_raw=%s temp_c=%s"
                                   % (temp_raw, temp_c))
-                    if data['channel'] == self.channels['temp_hum_1']:
+                    # A failed thermistor decode is no reading (DEC-0247), never a
+                    # default temperature.
+                    if temp_c is None:
+                        pass
+                    elif data['channel'] == self.channels['temp_hum_1']:
                         data['temp_1'] = temp_c
                     elif data['channel'] == self.channels['temp_hum_2']:
                         data['temp_2'] = temp_c
@@ -2482,12 +2640,22 @@ class RtldavisDriver(weewx.drivers.AbstractDevice, weewx.engine.StdService):
                 # 90 00 00 00 05 00 31 51 (no sensor)
                 gust_raw = pkt[3]  # mph
                 gust_index_raw = pkt[5] >> 4
-                if not(gust_raw == 0 and gust_index_raw == 0):
+                # Only the channel that carries the wind (DEC-0247, like message 1
+                # above): an ISS with a separate anemometer, or any other
+                # transmitter, does not own this gust.
+                if (data['channel'] == self.channels['wind_channel']
+                        and not (gust_raw == 0 and gust_index_raw == 0)):
                     dbg_parse(2, "W10=%s gust_index_raw=%s" %
                               (gust_raw, gust_index_raw))
                     # A 10-minute maximum, so it goes to windGust10 and never to
                     # windGust (#481, DEC-0224). The index has no WeeWX field.
-                    data['wind_gust_10'] = gust_raw * MPH_TO_MPS
+                    # Corrected by the same Envoy table as message 1's speed
+                    # (DEC-0251, #620): stored raw it read ~1 mph below windGust.
+                    # The gust has no angle of its own; pkt[2] is this packet's
+                    # current raw direction, the nearest input. Raw 7 to 19 mph
+                    # is +1 at almost every angle, so it matters only above that.
+                    gust_ec = round(calc_wind_speed_ec(gust_raw, pkt[2]))
+                    data['wind_gust_10'] = gust_ec * MPH_TO_MPS
             elif message_type == 0xA:
                 # outside humidity
                 # message examples:
@@ -2573,10 +2741,17 @@ class RtldavisDriver(weewx.drivers.AbstractDevice, weewx.engine.StdService):
                     if pkt[3] != 0xFF:
                         # soil temperature
                         temp_c = calculate_thermistor_temp(temp_raw)
-                        data['soil_temp_%s' % sensor_num] = temp_c
-                        dbg_parse(2, "soil_temp_%s=%s 0x%03x" %
-                                  (sensor_num, temp_c, temp_raw))
-                    if pkt[2] != 0xFF:
+                        if temp_c is not None:
+                            data['soil_temp_%s' % sensor_num] = temp_c
+                            dbg_parse(2, "soil_temp_%s=%s 0x%03x" %
+                                      (sensor_num, temp_c, temp_raw))
+                    # The moisture lookup is temperature-compensated (norm_fact
+                    # 0.009). A thermistor that is present but failed to decode
+                    # (temp_c None) leaves no honest compensation, so no moisture
+                    # reading rather than one corrected for a guessed 24 C
+                    # (DEC-0247). A sensor with no thermistor (pkt[3] == 0xFF)
+                    # keeps temp_c at the default, as before.
+                    if pkt[2] != 0xFF and temp_c is not None:
                         # soil moisture potential
                         # Lookup soil moisture potential in SM_MAP
                         norm_fact = 0.009  # Normalize potential_raw
@@ -2594,16 +2769,22 @@ class RtldavisDriver(weewx.drivers.AbstractDevice, weewx.engine.StdService):
                     if pkt[3] != 0xFF:
                         # leaf temperature
                         temp_c = calculate_thermistor_temp(temp_raw)
-                        data['leaf_temp_%s' % sensor_num] = temp_c
-                        dbg_parse(2, "leaf_temp_%s=%s 0x%03x" %
-                                  (sensor_num, temp_c, temp_raw))
+                        if temp_c is not None:
+                            data['leaf_temp_%s' % sensor_num] = temp_c
+                            dbg_parse(2, "leaf_temp_%s=%s 0x%03x" %
+                                      (sensor_num, temp_c, temp_raw))
                     if pkt[2] != 0:
                         # leaf wetness potential
                         # Lookup leaf wetness potential in LW_MAP
                         norm_fact = 0.0  # Do not normalize potential_raw
+                        # norm_fact 0.0 makes the temperature drop out of the
+                        # compensation, so a failed thermistor costs only its own
+                        # reading; the default stands in for the unused argument
+                        # (DEC-0247).
                         leaf_wetness = lookup_potential(
-                            "leaf_wetness", norm_fact,
-                            potential_raw, temp_c, LW_MAP)
+                            "leaf_wetness", norm_fact, potential_raw,
+                            DEFAULT_SOIL_TEMP if temp_c is None else temp_c,
+                            LW_MAP)
                         data['leaf_wetness_%s' % sensor_num] = leaf_wetness
                         dbg_parse(2, "leaf_wetness_%s=%s 0x%03x" %
                                   (sensor_num, leaf_wetness, potential_raw))

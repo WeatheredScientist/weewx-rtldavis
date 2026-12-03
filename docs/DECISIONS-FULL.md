@@ -12979,3 +12979,1346 @@ First live drop: 11-05 05:06:39 ET, `2C74540E5A7A3009`, +725.6 ms, `off-schedule
 period: 1`. No archive record was lost and the driver logged no rejection. In the 27 hours to 11-05
 22:01 ET that is the only drop, the only archive gap is the deploy's own, and the driver rejected
 nothing. One drop is a first result, not the 30-day re-run.
+
+## DEC-0230 — CI fails the Go gate tests instead of skipping them (S194)
+
+Date: 2026-11-08 (S194, Opus 5.5). Status: accepted by the owner in chat ("Yes, build it"), built
+S194. Closes #552, item 3 of the S192 cruft audit (`docs/CODE_REVIEW_S192.md`).
+
+### Context
+
+The four Go gates (DEC-0135 dup gate, DEC-0216 CRC counters, DEC-0223 burst gate, DEC-0229 time
+gate) are tested by the seven files in `tests/go/`, which `tests/test_crcstats_patch.py`,
+`test_burstgate_patch.py` and `test_timegate_patch.py` copy into the pinned, patched upstream tree
+and run with `go test`. Their shared helper `_pinned_tree` skips when go or patch is missing or the
+pinned source cannot be fetched; the three whole-program builds skip without librtlsdr headers.
+
+#552 read CI's 24 skips as these tests never running in CI. They do run. CI's skips, counted:
+4 tests that need a real weewx, 17 campaign tests (DEC-0096 stand-down) and the 3 librtlsdr
+builds, 24 in all, matching CI run 42507297563 exactly; a missing go would add the 10 dynamic tests
+and give 34 or more. The real gap is narrower: they run only because the GitHub runner image ships
+go and patch. If a future image drops go, or the source fetch fails, all four gates' tests skip and
+the check stays green, the false-zero shape `docs/GOTCHAS.md` §1 collects.
+
+### Decision
+
+- `skip_or_fail(reason)` in `tests/test_crcstats_patch.py`, used at all five skip sites: it skips
+  locally and fails when `REQUIRE_GO_TESTS=1`.
+- `ci.yml`'s tests job installs `librtlsdr-dev`, prints `go version`, sets `REQUIRE_GO_TESTS=1`,
+  and runs `pytest -q -rs`, so every remaining skip prints with its reason.
+
+Expected CI result: 21 skips (4 + 17), all named; the 3 whole-program builds now run.
+
+### Alternatives
+
+- A Dockerfile test stage running `go test` in the patched tree: rejected. The image workflow
+  already compiles the patched decoder on every PR for both arches, the Python harness carries the
+  static audits a Go-only stage would lose, and a test stage would slow every prod build on marvin.
+- `actions/setup-go` with a pinned version: not needed for the failure this guards (absence), and
+  the image builds with Debian's `golang` package, so a pin would test a different compiler anyway.
+
+### Verification (S194, local)
+
+Positive control: with go hidden from `PATH` and `REQUIRE_GO_TESTS=1`, the three files give
+10 failed, 10 passed, each failure naming its cause ("go/patch not installed", "librtlsdr
+development files not installed"). Without the flag: 10 passed, 10 skipped, as before. With go
+present and the flag: 20 passed, 0 skipped.
+
+## DEC-0231 — `CONSTANTS.md` holds current values; per-release history leaves the tier file (S194b)
+
+**Status:** Accepted · **Date:** 2026-11-08 (S194b, Opus 5.5) · **Amends:** DEC-0063 (what the
+`CONSTANTS.md` tier file holds) · **Follows:** DEC-0072, DEC-0105 · **Closes:** #550 (S192 cruft
+audit, `docs/CODE_REVIEW_S192.md` item 1)
+
+**Context.** `CONSTANTS.md` is loaded at every session start. The hub's `boot-cap-check.sh` read it
+at 36,010 chars (~9,000 tok). OPS-DEC-0237 gives member repos STANDARD §1's ~1,000-token cap, and
+the file failed even the hub's own 2,500. Nothing here caught it: `tier-sweep.sh` measures only
+`BOOT.md` and `MANIFEST.md`, and no weewx DEC accepted a carry for this file. By section, Release /
+rollback held 15,578 chars, Deploy layers 11,463 and Infra 4,751. Two rows, "Prod image" and "Docker
+Hub", held about 9.3 KB between them: each release since v2.0.15 had prepended its digests, build
+host, cutover and first-record times to the row, and the DEC bodies and `CHANGELOG.md` already held
+that history.
+
+**Decision.**
+
+1. A row holds its current value and at most one "before it". A release closeout replaces the value;
+   it does not prepend to it. This is the structural fix: like `STATUS.md` before DEC-0063, the file
+   grew by ritual, a few hundred bytes per release.
+2. Older text lives in the DEC bodies and `CHANGELOG-ARCHIVE.md`. The sections S194b rewrote (the
+   header, Infra, Deploy layers with the live-config deviations, Release / rollback, Hardware / site)
+   moved there verbatim, under `[S194b]`, headings demoted two levels and nothing else changed. A
+   script checked that every non-blank line of the old file is in the new file or in that section.
+3. Kept always-load on purpose: the deploy-layer table, the live-config deviations and the rollback
+   chain. Each is a fact whose absence turns a change into a silent no-op in prod (DEC-0031,
+   DEC-0046, DEC-0070), and an on-demand load would rely on a session recognizing in advance that it
+   is doing a recreate or a config edit. Rows about retired NAS-era setup (SSH/SCP, the Docker
+   binary, the compat path, missing tools, the NAS row itself) moved out whole. Every reference
+   another file makes into `CONSTANTS.md` still resolves: the hardware timeline (`ARCHITECTURE.md`),
+   the Release mechanics row, the Docker Hub row's index-digest rule (`join_multiarch.sh`) and the
+   `BUILD-EXIT` marker (`ops/nas_build.py`).
+4. The file stays self-sufficient for a public reader (DEC-0063's addendum): nothing in it points at
+   the private ops repo as a prerequisite.
+
+**Result.** 36,010 → 9,830 chars (~2,460 tok), under the hub's 2,500.
+
+**Carry accepted.** ~2,500 tok against the 1,000-token member cap. Reaching 1,000 would mean moving
+the deploy layers or the deviations out of the always-load tier, and those are what the file is for.
+The owner chose this over splitting the deviations table into its own on-demand doc, which would
+have landed near 8,500 chars (~2,100 tok), still twice the member cap, at the price of a new file
+and a `MANIFEST.md` row while MANIFEST is itself past its carry (#554, left open). If the file
+creeps back over 10,000 chars, that split is the next step; dropping the table is not.
+
+**Not done.** `MANIFEST.md`'s own diet (#554) and a tier-sweep check that measures `CONSTANTS.md`
+(a hub tool, not this repo's).
+
+## DEC-0232 — The ISS's 10-minute gust gets a SQLite archive column, `windGust10` (S198b)
+
+**Status:** Accepted · **Date:** 2026-11-10 (S198b, Opus 5.5, a child session of S198) ·
+**Extends:** DEC-0224 · **Applies:** DEC-0031, DEC-0046, DEC-0222 · **Motivated by:** ERR-0012 ·
+**Owner's calls (in chat):** new installs get the column through a schema ("Yes, via schema");
+the InfluxDB backfill ships as a script the owner runs ("Yes, ship the script").
+
+### Context
+
+DEC-0224 put message 9's 10-minute gust on the loop packet as `windGust10` (m/s, `group_speed`
+registered by the driver). It reaches the loop feed (`extra_fields`) and InfluxDB
+(`windGust10_mph`, written since 2026-10-28 12:30 ET, because a point carries the in-memory archive
+record), but no SQLite column: wview_extended has none, so the archive drops it. On 2026-11-10 S198
+told weewx-packages/weewx-rtldavis#15 that comparing each gust with the ISS's own 10-minute gust
+flags CRC-valid phantom gusts without discarding data (ERR-0012: 30 mph in a 2 mph breeze while
+`windGust10` read 4). The owner asked for a durable archive copy now, so a later cross-check has a
+backstop that does not depend on InfluxDB.
+
+### Decision
+
+1. **Schema.** One `REAL` column `windGust10` plus a scalar daily summary `archive_day_windGust10`,
+   in the archive's unit system (`group_speed`; mph in a US archive). This is exactly what `weectl
+   database add-column windGust10` creates (WeeWX 5.5.2, `DaySummaryManager._add_column`).
+2. **Accumulation.** WeeWX's stock `last` extractor, unchanged: the record value is the newest
+   10-minute gust in the interval, identical to InfluxDB's `windGust10_mph`, so a backfill is a
+   straight copy and prod gets no new live-config deviation. `max` would differ only when two
+   message-9 frames land in one interval. The day summary's `max` is the day's highest ISS gust.
+3. **New installs.** `rtldavis.py` exports `schema` (wview_extended's lists plus the column) and the
+   Dockerfile points the starter config's `[DataBindings]` `schema` at `user.rtldavis.schema`, with
+   a build-time assertion. WeeWX reads it only when it creates a database, so no existing archive
+   changes. Baked (DEC-0031): ships with the next image, a minor version under DEC-0222 (an added
+   column). `weewx.conf.example` names it too.
+4. **Prod.** No image and no config change: the running v2.4.0 driver already emits and registers
+   the value. The archive file is its own layer; the column goes in with `add-column` through
+   `docker exec` as `t-weewx`, then a restart (a running `weewxd` caches its column list at open).
+   Owner-run plan: `docs/WINDGUST10-MIGRATION.md` (back up with the existing dump unit, dry run,
+   add, restart, verify with `ops/windgust10_check.sql`, optional backfill, `rebuild-daily`).
+5. **Backfill.** `ops/backfill_windgust10.py` reads `windGust10_mph` through a read-only Flux
+   endpoint and writes SQL that sets only NULL cells at existing rows, requires `usUnits = 1`, and
+   runs in one transaction under `.bail on`. It never opens the database itself. The SQLite →
+   InfluxDB backfills (`ops/backfill_influx.py`, `backfill_container.py`) map the column to
+   `windGust10_mph`, so a future gap repair carries it.
+6. **The cross-check stays separate.** Storing the sensor's value does not depend on how a phantom
+   is later flagged (read time, a QC field, or the driver); nothing here decides that.
+
+### Consumers (read only, S198b)
+
+- Dashboard (eaglehunt-weather-dashboard DEC-0442's SQLite adapter, design accepted): it lists
+  columns with `PRAGMA table_info(archive)` and `eh-fields.js` maps `windGust10_mph` to obs
+  `windGust10`, so the column becomes directly answerable. Its proposal §3.2 plans to derive the
+  field as a rolling `MAX(windGust)` when no column exists; that derivation would re-admit
+  ERR-0012's phantom. To raise through ops once this lands; nothing posted.
+- HLF names its 16 columns: unaffected. InfluxDB: unchanged.
+
+### Consequences
+
+- The archive is not yet one of INTERFACES.md's two surfaces; the S197 audit proposes it as the
+  third, and this column joins that table when it is written. Additive, so no break.
+- Rows before the migration are NULL unless backfilled; a minute without message 9 is NULL, never 0.
+- **`user.rtldavis.schema` must stay importable** while any install's config names it: WeeWX
+  resolves the schema name each time it opens the database, so removing it would stop those
+  installs from starting.
+- A non-Davis driver that never emits `windGust10` gets an always-NULL column on a new install of
+  this image; a WeeWX install that is not this image is untouched.
+
+### Tests
+
+`tests/test_windgust10_archive.py`: the schema is wview_extended plus the column and its day
+summary; the Dockerfile edit and assertion come before the pristine copy `seed_config.py` uses; the
+backfill parses the proxy's CSV, refuses NaN, out-of-range and duplicate values, fills only NULL
+cells, inserts no row, sets nothing in a metric archive and commits nothing without the column;
+the check SQL runs read-only. Against real WeeWX 5.5.2 (a CI step with its own venv,
+`REQUIRE_REAL_WEEWX=1`): the image's schema and `add-column` on wview_extended give the same
+columns and tables, a US record stores mph with NULL kept NULL, the day row's max and count follow,
+and the stock extractor is `last`. Positive control: dropping the day-summary entry from `schema`
+fails both the stand-in test and the real-WeeWX test.
+
+## DEC-0233 — `docs/INTERFACES.md` becomes a specification: three surfaces, one contract version, one owner (S199)
+
+**Status:** Accepted (parts 1 to 4 and 8 written S199; parts 5 to 7 are the next `loopjson` minor) ·
+**Date:** 2026-11-11 (S199, Opus 5.5) · **Answers:** ROADMAP P3 · **Built from:**
+`docs/INTERFACES-AUDIT-S197.md` · **Applies:** PRINCIPLES §1, DEC-0010, DEC-0014, DEC-0222 ·
+**Extends:** DEC-0053, DEC-0211, DEC-0220, DEC-0221, DEC-0232 · **Owner's call (in chat):** "Approve,
+start PR" on the audit's eight-part proposal.
+
+### Context
+
+The S197 audit asked whether `docs/INTERFACES.md` was enough for a different producer (a non-Davis
+WeeWX station, later CumulusMX) to feed the same consumers. It was not: the file recorded this
+station's history rather than specifying a contract. Section 2 had no field table (19 of the
+bucket's 36 fields were written and documented nowhere, 7 of them driver diagnostics under borrowed
+column names); section 1's table had no required or optional column, listed two keys the station
+never emits, and left unstated the meanings consumers depend on; the SQLite archive, the only
+surface `hyperlocal-forecast` reads, was disowned; the unit rule was wrong for a metric adopter; and
+nothing carried a contract version independent of the writer's name.
+
+### Decision
+
+1. **Three surfaces.** The SQLite archive is §3, scoped to what a consumer may rely on: the columns
+   consumers read (HLF's 16 plus `windGust10`), `archive_day_rain`, per-row `usUnits` and
+   `interval`, every row kept, `journal_mode = DELETE`, no correction flag.
+2. **Specification apart from history.** §0 to §5 hold rules and tables. This station's provenance
+   and dated corrections move verbatim to Appendix A of the same file (nine old passages plus the
+   old header and the dashboard read-path note), with a note that the appendix explains and does
+   not bind. Moved, never deleted; the old §1 and §2 headings are kept so the extension READMEs'
+   anchors still resolve.
+3. **A row per field.** Loop keys carry required or optional, unit, sensor class and meaning; only
+   `dateTime` is required. InfluxDB fields fall into three tiers: 17 contract fields (read by a
+   consumer today), 12 written-optional standard observations, and the 7 diagnostics, listed as
+   outside the contract with what each actually holds.
+4. **The implied rules, stated.** A §0 table for every surface (whole-second UTC `dateTime`, omit
+   rather than null or zero, finite numbers, one station per bucket and archive, a fixed archive
+   interval with 60 s the only tested value) and a meanings table (sea-level `barometer`, `rain` and
+   `ET` as per-record increments, `dayRain` from local midnight, calm air, `windGust` vs
+   `windGust10`, `radiation` in W/m² and never lux). §1 adds strict JSON, fixed US keys, the bounded
+   cache and the loop file's calm-air behavior (`windDir` cached until its TTL, then omitted); §2
+   says InfluxDB's suffixes follow the database's unit system unless an adopter pins one.
+5. **A contract version independent of the writer** (next `loopjson` minor). The contract is 1.1
+   today, the version `writer`'s semver has tracked since DEC-0211; a dedicated optional loop key
+   makes it 1.2. InfluxDB and SQLite are versioned by this document, with DEC-0222's image tags
+   marking when a change shipped here.
+6. **The writer omits non-finite values** (same release). Until then §1 says the 1.1.x writer can
+   still write a bare `NaN`.
+7. **A JSON Schema, sample fixtures and a small checker** for a loop file and a list of bucket field
+   names, with a test tying the writer's output to the schema (same release).
+8. **One owner.** INTERFACES.md is the contract's only statement; consumers link to it, and where
+   one disagrees, this file wins.
+
+**Not decided:** CumulusMX code, a station tag, renaming the 7 diagnostic fields (a break no
+consumer asks for), moving QC out of the driver (#475 stays parked).
+
+### Corrections to the audit, found while writing
+
+- **`ET` is a per-record increment, not a since-midnight total.** The audit's finding 4 grouped it
+  with `dayRain`; WeeWX accumulates `ET` with `sum`, the writer refuses it as a delta (DEC-0220), and
+  the dashboard sums `ET_in` per day like `rain_in` (its `DATA-MODEL.md`). The meanings table says
+  so.
+- **The loop file does not omit `windDir` the moment air is calm.** The driver reports none, but the
+  writer serves the cached direction until its 300 s TTL lapses (the #74 expiry path); finding 4's
+  "omitted" is the archive and InfluxDB behavior. §1 states both.
+
+### Consequences
+
+- Docs only: nothing baked, mounted or emitted changes, and no consumer has to act.
+- `loopjson` 1.2.0 (parts 5 to 7) is the next step, then one ops issue for the cross-repo drift the
+  audit lists (the dashboard's stale notes on `windchill_F`, `cloudbase_foot`, `windGust_mph`, calm
+  air and the barometer cadence; HLF's unchecked `usUnits`).
+- A producer that is not WeeWX can now read what it must emit, but has no checker until part 7.
+
+---
+
+## DEC-0234 — `loopjson` 1.2.0: a contract-version key, finite-only output, a schema and a checker (S201b)
+
+**Status:** Accepted by the owner, 2026-11-12 ("Approve both"; Q1 `contract`, Q2 bool→0/1, Q3 SQLite
+checker mode later, Q4 the running monitor left alone). Merged as PR #577 (`5da8171`); released
+`loopjson-v1.2.0`; in prod since 2026-11-12 22:42:25 ET (S201), both feed files checked OK · **Date:** 2026-11-12 (S201b,
+Opus 5.5) · **Builds:** DEC-0233 parts 5 to 7 · **Applies:** DEC-0006, DEC-0211, DEC-0220,
+DEC-0221, DEC-0222, PRINCIPLES §1, §2, §6 · **Design:** `docs/LOOPJSON-1.2-DESIGN.md` (the full
+reasoning, alternatives, test table, rollout and rollback).
+
+### Context
+
+DEC-0233 made `docs/INTERFACES.md` a specification and queued three parts for the next `loopjson`
+minor: a contract version independent of the writer's name, a writer that cannot emit NaN, and
+something machine-checkable. Measured while designing:
+- The 1.1.0 writer writes Python's lax JSON: bare `NaN`, `true`, `"dateTime": null`. A numpy
+  integer in an extra raises `TypeError` and freezes the feed.
+- Python's own parser accepts `NaN` and silently keeps the last of two duplicate keys, so a
+  schema alone cannot enforce "finite".
+- The only feed consumer, the dashboard, answers 503 to any parse failure. Its proxy passes
+  unknown keys through, then sets four names of its own on top.
+
+### Decision
+
+1. **`"contract": "MAJOR.MINOR"`**, a string (a number fails at 1.10), two parts (the contract
+   text has no patch level), at the top level of every write of both files. It is optional for
+   consumers and mandatory for a producer that claims 1.2 or later. Consumer rules:
+   - absent: read the file as 1.1;
+   - same major: read it, and test keys by presence, not by version;
+   - another major: refuse, never guess;
+   - malformed: the file is invalid.
+
+   `writer` keeps naming the implementation. The module carries `__version__` and `CONTRACT`
+   apart, tied by tests.
+2. **§0 gains a forward-compatibility rule:** unknown keys, fields and columns are ignored. **§1
+   reserves nine names:** `contract`, `writer`, `dateTime`, `loop_interval_s`,
+   `barometer_fetch_epoch`, and the reference proxy's `skyState`, `ongoingEvents`,
+   `loop_cadence_s`, `stale_after_s`. The writer refuses an extra that maps to any of them.
+3. **Finite-only output.** A non-finite value, or a type the contract cannot carry, is treated as
+   absent, exactly like `None`: it is omitted, never written as `null`, and the cache is left
+   untouched. Each such key gets one WARNING per run. Conversions:
+   - `bool` becomes 0 or 1;
+   - numpy-like scalars are converted through `__index__` or `__float__`;
+   - a string is kept only for an extra.
+
+   A `dateTime` that is not a finite number skips that packet's writes, with an ERROR. A finite
+   fraction is truncated. Each packet is serialized once with `allow_nan=False`, and the same
+   string goes to both files. If the guard fires, nothing is written for that packet.
+4. **`contract/`:**
+   - `loop-json.v1.schema.json`: draft 2020-12, one file per major, types only (no QC ranges),
+     extras matched by `^[A-Za-z][A-Za-z0-9_]{0,63}$` as number or string, `additionalProperties:
+     false`.
+   - `check_contract.py`: one file, stdlib only, Python 3.8 or later. It embeds the schema
+     (tested equal to the file) with a small validator that raises on unknown keywords. It adds a
+     strict parse (NaN and Infinity tokens, overflow, duplicate keys, BOM, trailing data), the
+     major check and an optional `--max-age`. Subcommands: `loop` (a file, stdin or a URL) and
+     `influx-fields` (§2's catalog: unit-system mixing, non-contract spellings, diagnostics).
+     Findings carry stable codes; exit codes are 0, 1 or 2.
+   - Fixtures with `expected.json`, as a conformance suite consumers can run through their own
+     parser.
+5. **Tests tie it together, pytest only:**
+   - adversarial writer output must validate;
+   - writer keys match the schema, the schema matches INTERFACES §1, and `CONTRACT` matches the
+     header and the schema;
+   - the checker agrees with `jsonschema` (a CI-only test dependency, `REQUIRE_JSONSCHEMA=1`);
+   - the influx catalog matches §2 and real WeeWX;
+   - the 1.0.0 golden test passes with only `contract` added;
+   - positive controls.
+
+   `prove_loopjson.sh` runs the checker on real Simulator output. `loopjson.yml` runs the checker
+   under Python 3.9 and attaches it and the schema as release assets.
+6. **Versions:** contract 1.1 to 1.2 and `loopjson` 1.1.0 to 1.2.0, both minors. No image change.
+   **Prod:** read the tenant checkout's HEAD and diff the mounted files, then `marvinctl pull`
+   and `restart weewx.service`. Verify by the sha, the start time after the mtime, the
+   `1.2.0 (contract 1.2)` startup line, and the checker run on the raw file from `marvinctl cat`
+   (not the proxy). **Rollback:** restore the one file (owner-run `git checkout 694938f --
+   loop_json_writer.py`, or a revert PR, then pull), then restart.
+
+**Rejected:**
+- `contract_version`, `schema_version` and a `$schema` URL as the key;
+- a numeric version;
+- `null` for absent;
+- evicting the cache on NaN;
+- a wall-clock fallback for `dateTime`;
+- range checks in the schema (#475);
+- a checker that depends on `jsonschema`, and a second hand-maintained copy of the rules.
+
+**Not decided here:** an SQLite mode for the checker, wiring the checker into `doctor`, and
+CumulusMX.
+
+### Open questions (owner)
+
+- Q1: the key name, `contract` (recommended) or `contract_version`.
+- Q2: `bool` to 0/1 (recommended) or treated as absent.
+- Q3: an SQLite checker mode, later (recommended) or now.
+- Q4: on the pull, leave the monitor's changed bytes unloaded until its next start (recommended;
+  the change is comments and messages only, #567) or restart it with verification.
+
+### Consequences
+
+- The dashboard needs no change. Its proxy passes `contract` through, and nothing it reads
+  changes for this station. The S197 drift issue is drafted for ops, unposted.
+- A non-WeeWX producer gets a schema, a checker and fixtures, which is what DEC-0233 said it
+  lacked.
+
+## DEC-0235 — The Blog V4 needs no image change; prod gets real device pinning first (S201a)
+
+**Status:** Accepted (owner, in chat via the S201 session: "Approve both"); A to C built S201a, D is the owner's own step · **Date:**
+2026-11-12 (S201a, Opus 5.5) · **Answers:** eaglehunt-ops#440 (weewx's two asks), BACKLOG "Second
+dongle" item 3 · **Findings:** `docs/RTLSDR-V4-AND-PINNING.md` · **Applies:** DEC-0014 (incremental:
+one patch, no rewrite), DEC-0222 (a minor image release), DEC-0225/0228 (`.env` first-run values,
+`doctor`) · **Touches marvin:** asks only, via ops (MARVIN-DEC-0064, -0106).
+
+### Context
+
+ops#440 asked, before the Blog V4 goes anywhere near prod: does the image's librtlsdr support it, and
+how is prod's dongle pinned, given that prod "picks its dongle by index". BOOT carried the lead that
+the V4 needs librtlsdr newer than bookworm's 0.6.0.
+
+### Findings (measured unless marked)
+
+1. The image builds osmocom librtlsdr `v2.0.2-2-gae0dd6d` from `src.tgz` (a clean git clone of
+   `steve-m/librtlsdr`). It carries the V4 commits `1261fbb` and `138cd05`. Prod's decoder and
+   `rtl_biast` load that library (`ldd` in `:marvin-live`). At 915 MHz a V4 takes the R828D air-in
+   path. The bias tee is GPIO 0, as on the v3. Neither osmocom v2.0.3 nor the rtlsdrblog fork V1.4.0
+   adds anything a 915 MHz receiver needs.
+2. The Go decoder (`lheijst/rtldavis` master, byte-identical to ours) resolves `-d` and then calls
+   `rtlsdr.Open(0)`. `-d` is silently ignored.
+3. The entrypoint's `rtl_biast`, `doctor`'s probe and `rtl_eeprom` all default to index 0. The `rtl_*`
+   tools resolve a numeric string as an index before a serial; the decoder does the opposite.
+4. libusb 1.0.29 prepends each discovered device, so index 0 is the last device scanned, not the
+   lowest bus. Inferred: a V4 on marvin's `7-1.x` would likely be index 0 ahead of prod's `5-1`.
+5. Prod's container gets the whole USB bus, and marvin's udev rule grants `t-weewx` every
+   `0bda:2838`. A V4 anywhere on marvin is visible to and openable by prod.
+6. Prod's v3 has the factory-default serial, reported to be the same on most sticks. A serial pin
+   alone cannot separate two default sticks.
+
+### Decision
+
+1. **No librtlsdr change for the V4.** The v3 path stays byte-identical.
+2. **`patch/rtldavis-devsel.patch`** (baked; Dockerfile-gated like the other four; Go tests):
+   - Open the resolved index.
+   - A serial matching more than one dongle is fatal.
+   - An out-of-range index is fatal and lists what is present.
+   - Log `using dongle i of n: manufacturer product SN serial` on every start.
+   - With more than one dongle and no `-d`, warn but keep opening index 0, for back-compatibility.
+   - Record it in CHANGES-FROM-UPSTREAM.md; offer it upstream on the owner's go.
+3. **`RTLSDR_DEVICE`** (`.env`, read every start like `BIAS_TEE`):
+   - `entrypoint.sh` passes it to `rtl_biast -d`.
+   - The driver appends `-d` when `cmd` has none, and refuses to start when the two disagree.
+   - Unset means today's behavior.
+4. **`doctor`:**
+   - List every RTL2832U from sysfs (port, strings, serial, model: V4 / V4L / v3-or-generic).
+   - Probe the selected dongle, not the first.
+   - Exit 15 on ambiguity.
+   - Warn on duplicate or all-digit serials, and on a V4 whose strings were rewritten.
+5. **A unique serial for the V4:**
+   - Burned off-host by the owner (Mac, Homebrew librtlsdr 2.0.3, only the V4 plugged in,
+     `rtl_eeprom -s` only).
+   - It must contain a letter.
+   - It is recorded in the local-infra doc and the heartofgold inventory, never on GitHub.
+   - Prod's v3 EEPROM is left alone (optional later, owner's call).
+6. **marvin asks, raised on ops#440:**
+   - Narrow the udev grant to prod's stick.
+   - Consider passing prod one resolved node instead of the bus.
+   - Key `exec_devices` on serial or port.
+   - Where the V4 lives stays marvin's call.
+7. **Order:**
+   - 2 to 4 ship in a minor image.
+   - Prod runs it with `RTLSDR_DEVICE` set (a heartofgold unit edit) and the log shows the v3.
+   - Then step 5, then marvin's items.
+   - Only then is the V4 plugged into marvin.
+
+### Alternatives considered
+
+- **Container isolation alone** (one node passed): marvin's to build. It does not help a Pi user
+  with two sticks, and today's `-d` still lies. Kept as the second wall, not the only one.
+- **A `[Rtldavis] device` key**: the bias-tee call runs before weewxd and would have to parse
+  `weewx.conf`. The env var reaches both callers.
+- **Burn the v3 now**: it means a prod stop, an EEPROM write to the only receiver, and a replug, for
+  little gain while the V4 is the only other stick and the ambiguity check makes a collision loud.
+- **Move to the rtlsdrblog fork**: nothing it adds matters at 915 MHz, and it lacks osmocom's newer
+  PLL code.
+
+### Consequences
+
+- One baked patch, `entrypoint.sh`, `rtldavis.py` and `doctor.py` change, which means a minor image
+  release and a prod deploy before the V4 is used on marvin. The December A/B depends on it.
+- Separate and not decided here: osmocom `65f0658` (a USB-error hang fix in v2.0.3) is a candidate
+  lead for the freeze blocker. It needs its own pin-bump DEC and a v3 soak.
+
+## DEC-0236 — The NAS second-receiver run is pre-registered: frame-level agreement with prod, one arm, seven days (S203)
+
+**Status:** Accepted (owner, in chat S203: "Yes, frame-level" and "Stands as written"); the run has
+not started · **Date:** 2026-11-15 (S203, Opus 5.5) · **Answers:** eaglehunt-ops#440 (the
+pre-registration owed before the measured run; heartofgold's proposed bar) · **Readout:**
+`ops/ab_frames.py` + `tests/test_ab_frames.py`, merged before the run · **Applies:** DEC-0060 (the
+scoped debug logger), DEC-0045 (positive controls), DEC-0069/0097 (truncated records, why the
+per-minute metric is secondary) · **Follows:** DEC-0235 and the S202 V4L finding · **Touches prod:**
+one live-config edit and two restarts (start and end of the run), owner's go given here.
+
+### Context
+
+The owner's second stick is an RTL-SDR Blog V4L. It decodes the Davis ISS on the NAS (Foundation)
+only with osmocom librtlsdr v2.0.3, from the test tag `v2.4.0-v4l-test` (`b599bf27…`); prod's v3 runs
+v2.0.2+2. A shakedown has run since 2026-11-14, at a 300 s archive interval and the seeded default
+gain, with one antenna move and a 1 h 51 min pause for AcuRite listens. heartofgold proposed a bar
+(one week, zero stalls, average loss within 5 points of prod). Prod's per-minute `rxCheckPercent`
+averages 99.9 % since DEC-0229, so a 5-point bar would pass a receiver 5 points worse than prod.
+
+### What the run answers, and what it cannot
+
+- **Answers:** whether the NAS stream can serve as a **reference receiver**: a second, independent
+  record of the same ISS, good enough to test against (the Python port in #514, later decoder
+  comparisons), or to keep as a permanent second receiver if the owner ever decides that.
+- **Cannot answer:** whether the V4L is better or worse than the v3. Stick, librtlsdr version,
+  antenna (a telescopic dipole in the basement against prod's 915 MHz whip), position and host all
+  differ at once. The write-up says so, and no V4L-vs-v3 claim is made from it.
+- **Not evidence for** the librtlsdr v2.0.3 pin bump on prod (BOOT decision 0b). That needs its own
+  DEC and a v3 soak. "v2.0.3 ran eight days on the V4L" is supporting context at most.
+
+### Metric
+
+Every decoded data frame is logged by the driver at `debug_rtld = 2` as
+`data: HH:MM:SS.µs <8 bytes> …`, the Go decoder's own timestamp. `ops/ab_frames.py` pairs the two
+streams:
+
+1. **Clock offset:** median of (NAS minus prod) over identical-byte frames within ±5 s. Reported;
+   it is also the NTP check.
+2. **Pairing:** after removing the offset, each prod frame takes an unused NAS frame within ±1 s,
+   identical bytes first, else the nearest. The ISS sends every 2.8125 s (channel 5), so a slot holds
+   at most one frame per side.
+3. **Outcomes:** PAIRED (same bytes), DISAGREE (the NAS decoded different bytes in that slot),
+   PROD-ONLY; unused NAS frames are NAS-ONLY.
+4. **Primary:** coverage = PAIRED / prod frames. **Reported:** the reverse (PAIRED / NAS frames),
+   the disagreement rate per 10,000 paired slots with every case listed, and per-day figures.
+5. **Secondary, reported only:** per-minute `rxCheckPercent` on both sides (60 s records).
+
+### Bars (all must hold for a PASS)
+
+| Condition | Bar |
+|---|---|
+| Coverage, NAS of prod | ≥ 0.90 |
+| Disagreement | ≤ 1 per 10,000 paired slots |
+| NAS stalls (`rtldavis process stalled`) | 0 |
+| NAS restarts (the driver's `rtldavis: … band, ISS channel` start line) | 0 |
+| NAS container peak memory | < 200 MB (cap 256 MB) |
+| Clock offset estimated from | ≥ 100 identical-byte pairs |
+
+The script prints FAIL when memory is not supplied: an unread condition is not a pass.
+
+### Arms, window, duration
+
+- **One arm: gain 372**, prod's. No decision depends on the best gain for a basement dipole, and each
+  further arm costs days (DEC-0059's arithmetic). Auto gain is not run.
+- **Window:** a 24 h burn-in from the NAS start, not scored; then **seven full days, 00:00 to 00:00
+  ET**. The readout runs once, after the window. No early stop on good numbers.
+- The run sits between DST changes, so both hosts' local clocks are one zone throughout.
+
+### Setup
+
+**NAS** (owner-run lines, heartofgold relays; nothing below is weewx's to run on Foundation):
+
+1. `docker kill weewx-v4ltest` ends the shakedown. Its container and data stay as evidence until the
+   end, like the earlier trial's.
+2. A fresh data directory, `/volume1/docker/weewx-v4lab`, with a `logs/` subdirectory.
+3. Seed only, no start: the same confined `docker run --rm` flags and env as the shakedown,
+   image `v2.4.0-v4l-test`, command `/opt/weewx-venv/bin/python3 /opt/seed_config.py`.
+4. Edit the seeded `weewx.conf`: `[StdArchive] archive_interval = 60`; `[Rtldavis] cmd =
+   /usr/local/bin/rtldavis -gain 372 -v -fc 0 -ppm 0` (prod's); `debug_rtld = 2`; under
+   `[Logging][[loggers]]` a `[[[user.rtldavis]]]` with `level = DEBUG`, `handlers = rotate,`,
+   `propagate = 0` (DEC-0060: `debug_rtld` alone logs nothing).
+5. Start `weewx-v4lab` with the shakedown's confinement flags **plus `-v
+   /volume1/docker/weewx-v4lab/logs:/var/log/weewx`**. The seeded config logs to
+   `/var/log/weewx/weewx.log`, which is outside the data mount: without this mount the log lives in
+   the container layer and is lost with it.
+6. Confirm the start line reads `… rain bucket 0, cmd /usr/local/bin/rtldavis -gain 372 …` and that
+   `data:` lines appear in `logs/weewx.log`. Record the antenna's leg length and position; DSM's NTP
+   on.
+
+**Prod** (marvin): the same two logging edits in the live `weewx.conf` (`debug_rtld` 1 → 2, the
+`[[[user.rtldavis]]]` logger), during the burn-in, then `marvinctl restart weewx.service` and a check
+that `data:` lines appear. About a minute's gap; about 31,000 frames a day, a few MB of log. Reverted
+the same way after the window. The live conf is secret-bearing: edit it in place, never copy it off
+the box.
+
+### What voids or ends the run
+
+- **Void, restart the clock:** any AcuRite or other listen on the V4L, any antenna move, any human
+  kill or restart of `weewx-v4lab`, a NAS reboot, a prod outage over 1 h.
+- **Ends early as a FAIL:** a NAS stall loop over 30 min (a single stall already fails the bar).
+- **Excluded from both sides** (declared by rule, not chosen after the readout): each prod archive
+  step over 90 s, from the earlier record to the later one, read from prod's `Added record` lines.
+
+### Consequences
+
+- **PASS:** the NAS stream is a reference receiver at this antenna and position. Its uses (#514's test
+  bed, keeping it) are separate decisions.
+- **FAIL:** the figures are reported on ops#440. A changed setup (antenna above ground, another gain)
+  is a new DEC and a new run, not a re-read of this one.
+- **Either way:** heartofgold's finish conditions stand: librtlsdr v2.0.3 reaches a real release only
+  through decision 0b's soak, and the NAS is restored unless the owner decides to keep a receiver
+  there. Prod's logging edits are reverted after the window.
+
+### Alternatives considered
+
+- **heartofgold's bar** (loss within 5 points): too weak against a metric near 100 %; kept as the
+  secondary figure.
+- **Counts only, prod untouched:** per-minute counts cannot see a disagreement, which is the defect
+  class (ERR-0012) a reference receiver most needs to expose.
+- **Two gain arms (372, auto):** doubles the run for a question nothing depends on.
+- **Both sticks on one antenna through a splitter:** the only way to judge the V4L itself; a
+  different experiment, not this one.
+
+## DEC-0237 — A decoder that cannot run exits the container: the driver escalates after three consecutive decoder exits, default on (S204)
+
+**Status:** Accepted (design; owner in chat S204: "Yes, draft DEC-0237"); built S206 (`ad94db6`), baked on `dev` · **Date:**
+2026-11-15 (S204, Opus 5.5) · **Answers:** #579 · **Ships in:** the next minor image (baked driver
+layer, DEC-0031), alongside DEC-0235 and DEC-0232 · **Leaves alone:** the healthcheck and the host
+monitor (the freeze blocker's decision, DEC-0068/0094), DEC-0081's stall handling · **Touches prod:**
+nothing until that image is released.
+
+### Context
+
+#579 (S201a, read from source) found that a lost RTL-SDR never exits the container:
+
+1. The Go decoder ignores `ReadAsync`'s return and blocks forever on an `io.Pipe` nobody writes, so a
+   lost device hangs it instead of ending it.
+2. After 150 s of silence the driver raises `WeeWxIOError("rtldavis process stalled")`.
+3. weewxd 5.5.2 catches `WeeWxIOError`, sleeps `retry_wait` (60 s) and rebuilds the engine in-process,
+   forever unless `-x` is passed. The new decoder cannot open a stick that re-enumerated under a new
+   device node (inferred: Docker creates device nodes and device-cgroup rules at container start), so
+   it `log.Fatal`s, the driver raises `rtldavis process is not running`, and the loop repeats.
+4. The healthcheck stays green: the retry loop keeps writing `weewx.log`.
+
+So `Restart=always` (prod's unit), compose's `restart: unless-stopped` (the shipped
+`docker-compose.yml`) and the systemd example never act.
+
+**Measured S204, with positive controls** (each day's `Added record` count read 2756 to 2880, so
+every grep read a full log):
+
+- Prod logged zero `WeeWxIOError` and zero `STALL` lines from 2026-11-04 to 11-15 (v2.4.0's run).
+  This is a correctness fix, not a fix for a loss seen in prod.
+- The 2026-10-22 62 min outage, the one long outage DEC-0229 left unexplained, logged two stall raises
+  (10:38:15 and 11:06:11) whose diagnoses read `child emitting -- RF class`, and no `rtldavis exited`
+  line. It is not #579's shape. The freeze link #579 raised stays a hypothesis with no supporting log.
+
+Read from upstream source (weewx v5.5.2, `src/weewxd.py` and `src/weewx/__init__.py`):
+
+- `WeeWxIOError` subclasses `IOError`, which is `OSError` in Python 3.
+- weewxd retries `WeeWxIOError` after `retry_wait`, database errors after 60 or 120 s, and any other
+  `OSError` after 10 s; with `-x` the first two exit instead.
+- Any other `Exception` is logged as `Caught unrecoverable exception` with a traceback and re-raised,
+  so weewxd exits non-zero. That is the lever this decision uses.
+
+### Decision
+
+1. **The driver counts consecutive decoder exits**: each raise of `rtldavis process is not running`
+   (the `while self._mgr.running()` loop ending). Stall raises are **not** counted, and neither are
+   the `RESTART RTLDAVIS PROGRAM` freqOffset raises.
+2. **Any received packet resets the count** (the point where `time_last_received` advances, hop or
+   data).
+3. **The count lives at module level**, beside `_SPAWNED_CHILDREN`: weewxd builds a fresh driver on
+   every retry, so an instance attribute would reset each cycle (the S73 lesson).
+4. **At N consecutive exits the driver raises `RtldavisDecoderFatal`**, a plain `Exception`
+   subclass (never `OSError` or `WeeWxIOError`, which weewxd retries), after one `logerr` line naming
+   the count and saying it exits so the supervisor can restart the container with fresh device nodes.
+   weewxd logs it as unrecoverable and exits non-zero; the container exits; the supervisor recreates
+   it.
+5. **N is set by `RTLDAVIS_EXIT_AFTER`, default 3; `0` turns it off** (the old loop-forever
+   behavior). Read once at driver start; a non-integer or negative value is a `ValueError` at start,
+   like `RTLSDR_DEVICE`'s checks.
+
+**Why decoder exits only.** DEC-0081 measured the common stall as RF-dead episodes (median 240 s,
+some 11 min): the decoder alive and emitting, nothing decoding. A container restart does nothing for
+those, and 10-22 shows one lasting an hour. A lost dongle looks different: one stall from the hung
+decoder, then every retry's decoder fails to open the stick and exits. Counting exits separates the
+two without a timer.
+
+**Why default on.** Every documented install path restarts on exit (`docker-compose.yml`'s
+`restart: unless-stopped`, `examples/systemd/weewx-rtldavis.service`, prod's `Restart=always`), so
+each recovers about 150 s + 3 × ~65 s ≈ 6 min after a loss. A user with no restart policy gets a
+stopped container instead of a silent endless loop: no worse for data, easier to see. Three
+consecutive exits with no packet between them means the decoder cannot run; the in-process retry has
+not recovered by then and, with the device node gone, cannot.
+
+**Release note (SemVer minor, DEC-0222):** a behavior change for every user, stated in the release
+and in `docs/QUICKSTART.md`'s troubleshooting table, with the off switch.
+
+### Optional follow-up, not part of this decision
+
+A sixth Go patch: exit when `ReadAsync` returns. It turns the first event from a 150 s stall into a
+counted exit (recovery about 2.5 min sooner) and is the root fix for #579's item 1, so it could be
+offered upstream. It needs its own small DEC and the Go gate tests (DEC-0230); nothing here waits on
+it.
+
+### Accepted costs
+
+- **A config that makes the decoder exit at once** (a bad `cmd` flag, a wrong `RTLSDR_DEVICE`) now
+  becomes a supervisor restart every few minutes instead of an in-process loop. Both are broken
+  stations; the restart loop is the more visible one.
+- **A stick missing at container start** gives the same slow restart loop until it is plugged in.
+- **Each restart re-runs the decoder's init** (up to `INIT_GRACE_S`, 240 s) and drops weewxd's
+  in-memory state (accumulators, the QC reseed); both already happen on every prod restart.
+
+### Test plan
+
+- **Unit (pytest):** the count increments only on the not-running raise; a stall raise neither
+  increments nor resets; a received packet resets; at N it raises `RtldavisDecoderFatal`, which is not
+  an `OSError`; `RTLDAVIS_EXIT_AFTER` parsing (default 3, `0` off, bad values refused); the count
+  survives a fresh driver instance. Mutation-check the boundary (N−1 does not raise).
+- **Container (before release, off prod):** the built image with `rtldavis` replaced by a stub that
+  exits 1 at once, under `--restart no`: the container must exit non-zero after three cycles (about
+  3 × 65 s) with the fatal line in the log. With `RTLDAVIS_EXIT_AFTER=0` it must still be running at
+  five minutes.
+- **Prod, after release:** nothing to provoke. Watch item: a `RtldavisDecoderFatal` line, which
+  should be accompanied by a container restart in the unit's journal.
+
+### Alternatives considered
+
+- **`weewxd -x` behind an image setting (#579 option A):** database errors would exit too, turning a
+  SQLite lock past `[[SQLite]] timeout` into a container restart, and it gives no way to tell a lost
+  stick from an RF-dead stall.
+- **A stall watchdog in the host monitor (option B):** helps only hosts that run the monitor (a Pi on
+  plain compose gets nothing), adds machinery, and DEC-0074's remedy was retired once for cause.
+- **Count stalls as well:** would restart the container during long RF-dead episodes such as 10-22's,
+  where a restart cannot help.
+- **Exit on the first decoder exit:** a single transient (a USB hiccup the in-process retry clears)
+  would cost a full container restart; three consecutive exits is cheap insurance.
+- **Opt-in (default off):** leaves every existing install with the silent loop, which no user wants.
+
+## DEC-0238 — librtlsdr moves to osmocom v2.0.3, after a seven-day soak of the library alone on prod's v3 (S204)
+
+**Status:** Accepted (design; owner in chat S204: "draft it"); soak not started · **Date:**
+2026-11-15 (S204, Opus 5.5) · **Answers:** `BOOT.md` decision 0b; the follow-up in
+`docs/RTLSDR-V4-AND-PINNING.md` (osmocom `65f0658`) and its V4L addendum (ops#440) · **Applies:**
+DEC-0214 (one commit, one sha256), DEC-0011 (prod is sacred), DEC-0045 (positive controls) · **Orders
+against:** DEC-0236 (prod's image does not change inside that run's window) · **Touches prod:** one
+image swap and, at most, one rollback, each on the owner's go.
+
+### Context
+
+The image builds librtlsdr from the copy bundled in `src.tgz`: osmocom `v2.0.2-2-gae0dd6d`
+(S201a, measured). The owner's NAS stick, an RTL-SDR Blog V4L, does not work on it ("PLL not locked",
+a stall loop); osmocom v2.0.3 supports it, and the V4L decodes on the S202 test tags
+(`v2.4.0-v4l-test`, `b599bf27…`, amd64). v2.0.3 also carries `65f0658`, "Fix application hang on USB
+transfer errors".
+
+### What v2.0.3 changes (read S204 from osmocom's compare `ae0dd6d...797f814`)
+
+Nine commits; 13 files, of which four carry code.
+
+| Commit | Change | On prod's v3 (R820T, product "Blog V3") |
+|---|---|---|
+| `0204c9c` V4L support | `rtlsdr_open` prints "RTL-SDR Blog V4 Lite Detected" for the V4L; `r82xx_set_pll` gives it the R828-family VCO power reference; `r82xx_set_freq` gets a V4L input-switch branch and an HF tracking-filter bypass (also added to the V4 branch) | **None.** Every change is gated on an exact `strcmp` with "Blog V4L" or "Blog V4", or on `CHIP_R828D`. The v3 never matches. The HF bypass applies only below 28.8 MHz |
+| `65f0658` USB-hang fix | On `LIBUSB_TRANSFER_ERROR` / `NO_DEVICE` the callback still sets `dev_lost` but no longer calls `rtlsdr_cancel_async` from inside itself; the async loop moves to canceling and `rtlsdr_read_async` returns −1 | **The only change on the v3's path, and only on a USB transfer error.** The Go decoder ignores `ReadAsync`'s return either way (#579 item 1), so it still goes silent and the driver's 150 s stall raise still kills it. What changes is that the library can no longer deadlock in the callback |
+| `5e4d386`, `84195f1` | CMake version range; include path relative to the project | Build only |
+| four `debian:` commits, `797f814` | Packaging and the version number | None |
+
+**What it fixes for prod: nothing observed.** Prod logged no stall raise from 2026-11-04 to 11-15
+(DEC-0237's greps). The bump is for the published image: a current Blog product that does not work
+with it, an upstream correctness fix, and a pin kept current.
+
+### Decision
+
+1. **The Dockerfile replaces `src.tgz`'s bundled librtlsdr with osmocom v2.0.3**: a second pinned
+   download, the archive of commit `797f8143266d983c56d8f35d2d442527529dd8a5`, sha256
+   `79ec37cf720277f1f69e167b776ad40d7c5ed6b6f643e265bbd74b5aca5578f8` (both as on branch
+   `s202-v4l-test`), unpacked over `/tmp/src/librtlsdr` before the existing cmake build. The build
+   asserts `librtlsdr.so.2.0.3` exists and contains "Blog V4L". `CHANGES-FROM-UPSTREAM.md` and the
+   Dockerfile's credits name the new source.
+2. **Before any release carries it, the library alone is soaked on prod**: `v2.4.0-v4l-test` (v2.4.0's
+   tree with only librtlsdr swapped) runs as `:marvin-live` for seven full days, 00:00 to 00:00 ET,
+   after a 24 h settle that is not scored.
+3. **After a PASS, the next minor image carries the bump** with DEC-0235, DEC-0232 and DEC-0237. That
+   image is proven as usual (DEC-0204); the soak only removes librtlsdr from the list of suspects.
+4. **Branch `s202-v4l-test` is pushed** before the swap: the source of an image prod runs is on
+   GitHub. It stays a record branch, never merged (its rtl_433 build is test-only).
+
+### Soak
+
+**Before the swap (agent):** `marvinctl exec-ro` confirms `/usr/local/lib/librtlsdr.so.2.0.3` in the
+local `v2.4.0-v4l-test` image and its digest `b599bf27…`. The baseline is v2.4.0's seven full days
+before the swap, read by the same greps.
+
+**Swap (owner's go):** `marvinctl tag …:v2.4.0-v4l-test …:marvin-live`, `restart weewx.service`. Then
+check the start log: "Found Rafael Micro R820T tuner", no "V4 Lite" line, no `PLL not locked`, and
+the decoder's `dongle:` line naming the v3.
+
+**PASS needs all of:**
+
+| Condition | Bar | Baseline (v2.4.0) |
+|---|---|---|
+| Archive gaps over 90 s (the `Added record` step rule, DEC-0229), the swap itself excluded | 0 | 0, 11-05 to 11-13 |
+| Stall raises (`rtldavis process stalled`) | 0 | 0, 11-04 to 11-15 |
+| `rtldavis exited` | 0 | 0 |
+| `PLL not locked` | 0 | — |
+| Mean per-minute `rxCheckPercent` | ≥ 99.5 | 99.9 |
+
+Every zero count gets a positive control from the same file (a full day's `Added` count), DEC-0045.
+**Reported, not scored:** `Go time gate dropped a frame` and `Go burst gate dropped a frame` counts,
+peak container memory (owner-read), the `crcstats` lines.
+
+**FAIL or any doubt:** roll back (`marvinctl tag …:v2.4.0 …:marvin-live`, restart), report, and the
+bump waits for a new DEC. A failure attributable to something outside the image (an RF-dead episode
+with the decoder emitting, a host event) is reported as such and does not by itself fail the soak;
+the readout says which rows it touched.
+
+**Ordering with DEC-0236.** Prod's image must not change inside that run's burn-in or window, or its
+reference side changes mid-run. The soak runs entirely before DEC-0236's burn-in starts, or after its
+window ends. DEC-0236 has no start date yet; if one is set first, the soak waits.
+
+### Consequences
+
+- Pi and other arm64 users get v2.0.3 without an arm64 soak on a live radio. That gap is already open
+  (`docs/ROADMAP.md`, phase 6's first arm64 run); the diff's v3 path is architecture-neutral C.
+- Hub's `v2.4.0-v4l-test` becomes evidence for a prod run and stays until the next minor image is in
+  prod, then joins the S202 test-tag cleanup in `BACKLOG.md`.
+- The image's apt `rtl-sdr` (2.0.2, no V4L) stays in both stages, unused in the run path. Removing it
+  is the cleanup S201a already named, not part of this.
+
+### Alternatives considered
+
+- **Bump inside the next minor image, no separate soak:** four changes in one release; a regression
+  could not be attributed, and librtlsdr is the one change with no test that runs the real radio.
+- **Stay on v2.0.2+2:** the image keeps failing on a current Blog product, measured; the published
+  tool exists for people who buy these sticks.
+- **The rtlsdrblog fork (V1.4.0):** fork-only PLL tweaks aimed above 1.5 GHz, and it lacks osmocom's
+  newer PLL code (S201a); osmocom is the canonical upstream the image already tracks.
+- **Fetch by `git` at the commit instead of an archive:** the commit hash is a stronger content
+  address, but `git` is not in the build stage. A GitHub archive is not guaranteed byte-stable; if
+  it is ever regenerated, the sha256 check stops the build, loudly. Revisit then.
+- **Soak on the NAS V4L instead:** a different stick, tuner branch, antenna and host; it says nothing
+  about the v3's path, which is what prod runs.
+
+### Amendment (2026-11-25, S212): the scored window moves to 11-27 00:00 to 12-04 00:00 ET
+
+The swap was 11-23 7:58:14 AM ET, and the window first recorded was 11-25 to 12-02. The owner asked
+for about 11-28 to 12-03 and chose 11-27 to 12-04 (owner's menu choice): seven full days, as before,
+bars unchanged. 11-25 and 11-26 stay clear for a possible heartofgold alarm install on marvin
+(ops#487).
+
+Data had been seen when it moved: 11-24 (unscored) and 11-25 to 7:57 AM ET, both meeting every bar.
+So that the move cannot drop a failure, 11-24 to 11-26 are read by the same bars and reported
+separately in the readout, and **any fault in them must be explained before a PASS.** A fault the
+image may have caused there counts as "any doubt". The image stays unchanged, with no
+`marvinctl pull`, until the window ends; DEC-0236 and the next minor image follow it.
+
+### Amendment (2026-11-27, S213): closed early as PASS on 4.4 clean days
+
+The owner paused the soak at about 4:45 PM ET 11-27 ("we are pausing the soak b/c it is gating all of
+our work", ops#440), then chose in chat to close it now as PASS rather than resume later (owner's menu
+choice). This is a shortened soak, not a seven-day one: the evidence is 11-23 7:58 AM to 11-27 4:45
+PM ET, about 4.4 days of prod's v3 on librtlsdr v2.0.3 (`v2.4.0-v4l-test`).
+
+| Day (ET) | Records | Gaps > 90 s | Stalls / exits / PLL | Time-gate drops | Mean `rxCheckPercent` |
+|---|---|---|---|---|---|
+| 11-23 from the swap | 1,437 of the day | 1 (the swap restart, 7:57, 240 s) | 0 / 0 / 0 | 4 | not read |
+| 11-24 | 1,440 | 0 | 0 / 0 / 0 | 2 | 99.96 |
+| 11-25 | 1,440 | 0 | 0 / 0 / 0 | 2 | 99.93 |
+| 11-26 | 1,440 | 0 | 0 / 0 / 0 | 0 | 99.96 |
+| 11-27 to 4:40 PM | 1,021 | 0 | 0 / 0 / 0 | 0 | 99.94 |
+
+Every ERROR in the period is an uploader or the WeatherLink barometer fetch failing outbound (the 106 on
+11-23 cluster at 10:40 AM and 4:09 PM, an internet outage). None comes from the receiver. Two short
+dashboard deploys (11-27 1:36 to 1:42 PM, 4:47 PM) touched nothing of weewx's.
+
+What it does not show: a USB fault or a dongle reset on v2.0.3 (none happened; the NAS USB fault test
+stays proposed), or anything rarer than about once a week. The pre-soak rate of decoder exits and
+stalls on v2.4.0 was already zero for weeks, so seven days would have added little power.
+
+Consequences: the soak image stays in prod as `:marvin-live` (rollback `:v2.4.0` unchanged). The pin
+branch `s212-librtlsdr-pin` gets its PR, and the next minor image, DEC-0242's rollout, DEC-0236's V4L
+run and then confirm-on-reject (DEC-0248) are no longer gated on the soak.
+
+## DEC-0239 — Tier-file caps are gated in this repo's CI (S205)
+
+**Status:** Accepted (owner in chat S205: "let's knock out ops457 for good") · **Date:** 2026-11-16
+(S205, Opus 5.5) · **Answers:** eaglehunt-ops#457 · **Applies:** STANDARD §1 (caps), rule 9 (index
+classes, not instances), DEC-0045 (positive controls).
+
+### Context
+
+eaglehunt-ops' `checks/tier-sweep.sh` measures `BOOT.md` and `MANIFEST.md` on the pushed `dev` and
+files one inbox issue per repo when a cap is crossed. MANIFEST crossed three times: #554 (diet at
+S195), ops#457 at 1006 tok, trimmed at S204 to 3938 characters (984 tok), 16 tok under the line. Every
+crossing was a doc-only regrowth at a session close: a new runbook, design or module named by
+instance. Nothing in this repo measured the file before the merge, so the only signal was the
+after-the-fact filing.
+
+### Decision
+
+1. `tests/test_tier_caps.py` runs in pytest (so in CI on every PR and push): `BOOT.md` ≤ 10,000
+   characters, `MANIFEST.md` ≤ 4,000. Characters are code points (Python `len` on decoded text, equal
+   to `wc -m` under a UTF-8 locale) and the comparison is on characters, as the sweep's
+   `chars -le CHAR_CAP` is. Comparing floored tokens would pass a 4,001-character file the sweep
+   files on (positive-controlled: 4,000 passes, 4,001 fails; a 500-character overrun fails).
+2. MANIFEST trimmed to 3518 characters (879 tok): the reviews row absorbs `*RESEARCH*`; runbooks and
+   migrations become `docs/*RUNBOOK*`, `docs/*-MIGRATION.md`; the contract and image rows drop files
+   already covered by `scripts/*` or `contract/`; the never-loaded table is shortened. Coverage sweep
+   green in fixture mode; an empty MANIFEST positive control reports 58 holes.
+
+### Alternatives
+
+- **Trim only:** what S195 and S204 did; it holds until the next instance row.
+- **A pre-commit hook:** skippable and absent in worktrees and fresh clones; CI is not.
+- **Fetch the caps from eaglehunt-ops at test time:** a private repo must never be a prerequisite of
+  this public one's CI (MANIFEST's never-loaded table).
+
+### Consequences
+
+A close that grows a tier file past its cap is a red PR, fixed in the same PR by rule 9 or
+`ARCHIVE/`. If STANDARD's caps change, this test changes with them; the sweep keeps catching any
+drift between the two.
+
+## DEC-0240 — The starter weewx.conf ships every uploader off (S207a)
+
+**Status:** Accepted (owner in chat S207a, the recommended option) · **Date:** 2026-11-18 (S207a,
+Opus 5.5) · **Answers:** #587 · **Amends:** DEC-0225 (what the seed writes) · **Ships in:** the next
+minor image.
+
+### Context
+
+`seed_config.py` copies `weewx.conf.example` into an empty mount and the entrypoint starts `weewxd`
+in the same step (DEC-0225, DEC-0228), so a new user never gets to edit the starter first. #587
+found eight sections with `enable = true` and `YOUR_*` placeholders. Reading weewx 5.5.2's
+`weewx.restx.get_site_dict` showed three more: a section with no `enable` key is on, and the only
+placeholder it skips is the literal `replace_me`. Run against the starter with real weewx 5.5.2,
+`get_site_dict` returned a site dict for eleven sections: AWEKAS, CWOP, PWSweather, WOW, WOW-BE,
+Wunderground, OWM, Windy, WeatherCloud, Influx, OgoxeUploader. CWOP would open APRS-IS under the
+callsign `YOUR_STATION_ID` and send the seeded coordinates; the rest fail each interval and fill a
+fresh log with errors that read as a broken install. QUICKSTART already told users to "enable"
+each upload.
+
+### Decision
+
+1. Every uploader section in the starter has `enable = false`; OWM, Windy and WeatherCloud gain the
+   line. Placeholders stay `YOUR_*`. A comment at the top of `[StdRESTful]` says how to turn one on
+   and why each section keeps its `enable` line. OgoXe's trailing comment now says `true` to turn it
+   on.
+2. `seed_config.py` prints `every uploader starts off; turn one on in [StdRESTful]` after seeding.
+3. QUICKSTART's "What next" spells out the steps: register, `enable = true`, replace the `YOUR_`
+   values, restart.
+4. `tests/test_starter_uploaders_off.py`: every `restful_services` entry maps to a section that is
+   off (StationRegistry: `register_this_station` false), checked on the starter and on a seeded
+   copy; every `[StdRESTful]` section is off even if unlisted; a new service with no mapped section
+   fails. Positive controls: the old starter fails, and a starter with one `enable` line removed
+   fails. Real weewx 5.5.2 (scratch venv): 11 sections would run before, 0 after.
+
+### Alternatives
+
+- **A warning at every start** for an enabled section still holding a `YOUR_` value: a new
+  per-start step for a state the user creates on purpose, whose uploader already logs the failure.
+- **A `doctor` check:** doctor diagnoses the radio; uploads are out of its scope.
+- **Switch the placeholders to `replace_me`:** weewx would skip only the required keys it is given,
+  sections stay on, and QUICKSTART's wording stays false.
+
+### Consequences
+
+A new install's first start posts nowhere. Existing installs, prod included, keep their own
+config (seeding never overwrites). User-visible only to new installs, so it rides the next minor
+image (DEC-0222).
+
+## DEC-0241 — The RX campaign apparatus is kept, stood down, and labeled (S207c)
+
+**Status:** Accepted (owner in chat S207c, "defer, record it") · **Date:** 2026-11-18 (S207c) ·
+**Answers:** #553 · **Relates:** DEC-0014 (No-Rewrite), DEC-0096, DEC-0117, DEC-0118.
+
+### Context
+
+#553 found the campaign apparatus contradicting itself: `rx_experiment.sh` carried a RETIRED banner
+while a unit still launched it, its header claimed campaign B was loaded and that production always
+uses the default `RX_BASE`, and the unit file had no reference-copy label. Re-verified on `dev`
+`7d054b8`: all still true. Read-only on marvin (`marvinctl --tenant weewx`): the timer is
+`disabled`, the service `inactive (static)`, the script and unit files present under
+`/srv/docker/weewx/ops`; no campaign state beyond an old `rx_experiment.state` and baseline conf.
+
+### Decision
+
+Keep the apparatus for now and make every header truthful (script, unit, timer). Retirement needs
+its own DEC under DEC-0014 and is tied to BOOT's hot-swap/gain-campaign decision (DEC-0117), which
+reuses this script converted. Not decided today: what that campaign looks like.
+
+### Alternative considered
+
+Retire now: delete the script, unit, timer and the 66-test file. Rejected for today because it
+ends the hot-swap option, and because the references are wider than the files: `weewx_monitor.py`
+(campaign inhibit), `ops/tenant_mounts.py`, `ops/freeze_baseline.py`, `ops/campaign_analyze.py`,
+`docs/CAMPAIGN-B-RUNBOOK.md` and five other test files name it, while heartofgold's
+`host/install-weewx-privdrop.sh`, `host/tests/unit-privilege-lint-test.sh` and
+`host/etc/marvin/heartbeat.conf` name the unit.
+
+### Migration plan if retired later
+
+1. File a heartofgold request: remove both unit files from `host/etc/systemd/system/`, drop the unit
+   from the privdrop installer, lint test and heartbeat note, remove the deployed unit.
+2. Then here: delete the script, unit, timer and `test_rx_experiment.py`; strip the monitor's
+   campaign inhibit and the other references; move the runbook to `ARCHIVE/`; new DEC.
+
+### Consequences
+
+17 tests keep skipping while `SCHEDULE=` is empty, by design (DEC-0096), not by neglect.
+
+## DEC-0242 — The NAS-LEASE courtesy yield is removed; `lease_dir` stays accepted and ignored (S207d)
+
+**Status:** Accepted (owner in chat S207d: "Remove, key ignored") · **Date:** 2026-11-18 (S207d,
+Opus 5.5) · **Answers:** #558 (S192a cruft audit, item 9) · **Retires:** DEC-0108's
+`ops/nas_build.py`, DEC-0111's yield · **Applies:** DEC-0014 (No-Rewrite Rule: cause, alternative,
+migration), DEC-0031/0046 (deploy layers), DEC-0045 (positive controls).
+
+### Context
+
+DEC-0111 gave `influx.py` an opt-in `lease_dir`: while another tenant's NAS-LEASE lease was held,
+`post_interval` rose to 1800 s. Its one purpose was to protect NAS-hosted InfluxDB writes from a
+concurrent heavy NAS job. DEC-0141 moved InfluxDB to marvin; since then weewx has no NAS I/O to
+yield, and `/nas-lease` on marvin is an empty local directory (MARVIN-DEC-0063), so the code is a
+permanent no-op. It still ships in the public `extensions/influx` release (`0.20+ws.2`) and in
+prod's mounted `influx.py`. `ops/nas_build.py`, the holder side, carries a RETIRED banner since
+DEC-0118. 26 tests pinned both (14 + 12).
+
+Verified S207d on `dev`@`7d054b8` and on marvin (read-only): prod's mounted `influx.py` has `dev`'s
+sha (`1c5fa931…`); the container bind-mounts the empty `/srv/docker/weewx/nas-lease` at
+`/nas-lease`; the live `weewx.conf` and `weewx.conf.rx-baseline` both set
+`[[Influx]] lease_dir = /nas-lease`.
+
+**The finding that shaped the change:** `Influx.__init__` builds its thread with
+`InfluxThread(queue, **site_dict)`, and `get_site_dict` passes every `[[Influx]]` key through. Deleting
+the `lease_dir` parameter alone would make any config that still sets the key raise `TypeError` at
+startup and stop weewxd. Prod's tenant root is a `dev` checkout and is the mount source, so a later
+`marvinctl pull` plus restart would ship the new file whether or not the config was edited first.
+
+### Decision
+
+1. Remove the yield: `TENANT`, `LEASE_YIELD_POST_INTERVAL_S`, `_foreign_lease_active`, the
+   `skip_this_post` override, the `lease_dir` thread parameter, and the now-unused `json` and
+   `datetime` imports.
+2. `Influx.__init__` pops `lease_dir` from the site dict and, if it was set, logs one INFO line
+   (`lease_dir is no longer used and is ignored; remove it from [[Influx]]`). The key stays accepted
+   and ignored permanently: one `pop`, and no adopter's config can break on it.
+3. Delete `ops/nas_build.py`, `tests/test_nas_build.py`, `tests/test_influx_lease_yield.py` (git
+   history keeps the method). New `tests/test_influx_lease_dir_ignored.py` (5 tests): a config with
+   the key starts and logs one line, one without logs nothing, the thread itself still rejects the key
+   (so the pop is load-bearing), the yield is gone. Positive control: `pop` → `get` fails 2 of 5.
+4. The extension becomes `0.20+ws.3` (a patch on the `+ws.N` counter: no schema change, no consumer
+   sees a difference). Release note: the yield is removed; `lease_dir` is ignored with a log line.
+
+### Alternatives
+
+- **Keep it, documented as on purpose for other adopters:** none are known, the lease protocol is
+  this estate's own, and the code costs 26 tests and a misleading README bullet.
+- **Remove and tolerate the key for one release only:** the later removal would crash any adopter
+  config still setting it, for one saved line.
+- **Remove with no tolerance, edit prod's config first:** depends on rollout order across two layers
+  and owner gestures; any `pull` + restart in the wrong order stops prod.
+
+### Migration (both layers)
+
+- **Extension release:** after merge, tag `influx-v0.20+ws.3`; `.github/workflows/influx.yml`
+  publishes the zip. The image bakes `influx.py` too (it ships with the next image; the mount wins in
+  prod, CONSTANTS' deploy layers).
+- **Prod's mounted `influx.py`:** nothing now (prod waits on DEC-0238's soak). It ships at the first
+  `marvinctl pull` + `restart weewx.service` after the soak. Verify: sha = `dev`'s, the log shows
+  `service version is 0.20+ws.3` and the `lease_dir ... ignored` line, uploads continue.
+- **Prod's config:** then, owner-run, delete `lease_dir` from `[[Influx]]` in both the live
+  `weewx.conf` and `weewx.conf.rx-baseline` (DEC-0080's two-copies hazard), restart; the ignored line
+  is gone. Any order of these steps is safe: the old code with the key removed or the mount gone fails
+  open, the new code ignores the key.
+- **heartofgold (optional, theirs):** drop the `/nas-lease` bind mount from the weewx unit and
+  remove the empty `nas-lease/` directory; a heartofgold CHANGELOG line then.
+
+### Consequences
+
+`influx.py` is about 50 lines shorter and holds no estate-specific protocol. CONSTANTS' `lease_dir`
+row records the key as ignored until the config edit lands, then goes.
+
+## DEC-0243 — The loopjson extension states WeeWX 5.0 and later, and CI proves every 5.x minor (S208)
+
+**Status:** Accepted (owner in chat S208: "Yes, open the PR") · **Date:** 2026-11-20 (S208,
+Fable 5.2) · **Answers:** the dashboard's Ask on ops#465 (the install-package investigation) ·
+**Applies:** DEC-0211 item 6 (the CI proof), DEC-0045 (measure, do not assert).
+
+### Context
+
+`extensions/loopjson/README.md` said the extension works with any WeeWX driver and named no WeeWX
+version. CI proved one combination: WeeWX 5.5.2 on Python 3.14 with the Simulator. An adopter of the
+dashboard attaches to whatever stock WeeWX 5 their distribution carries, so the dashboard side asked
+which versions the extension supports.
+
+Measured S208, locally on macOS, with `scripts/prove_loopjson.sh` (`weectl station create`,
+`weectl extension install` of the released 1.2.0 zip, a 20 s Simulator run, both files checked
+against contract 1.2):
+
+| Python | WeeWX versions, all passing |
+|---|---|
+| 3.12 | 5.0.0, 5.1.0, 5.2.0, 5.3.1, 5.4.0, 5.5.2 |
+| 3.14 | 5.0.0, 5.1.0, 5.2.0, 5.3.0, 5.3.1, 5.4.0 |
+
+### Decision
+
+1. The README states the floor: WeeWX 5.0 or later, and names the versions CI runs.
+2. A second job in `.github/workflows/loopjson.yml`, `weewx-range`, runs the build and the proof
+   script on the first release of each older 5.x minor (5.0.0, 5.1.0, 5.2.0, 5.3.0, 5.4.0), Python
+   3.14, `fail-fast: false`. The existing job keeps 5.5.2, the naming-rule tests, the Python 3.8
+   checker run and the release step, and keeps its name.
+3. No claim is made for WeeWX 4, for a Python older than 3.12, or for a driver other than the
+   Simulator and Rtldavis. `extensions/influx` gets no range statement: it has had no such run.
+
+### Alternatives
+
+- **Turn the existing job into a matrix:** it renames the job, and the release step would run once
+  per row on a tag.
+- **State the range from the local run alone:** an assertion again the day a change lands.
+- **Lowest and highest only:** five rows cost nothing on a public repository's runners, and a
+  regression in a middle minor would otherwise go unseen.
+
+### Consequences
+
+Neither job is a required check (those are `secret-scan`, `lint`, `tests`), so a red row shows on
+the PR without blocking it; read it before merging. A new WeeWX minor means moving the first job to
+it and adding the old one here. The writer is unchanged and stays 1.2.0; the README line reaches
+adopters of the zip at the next `loopjson` release.
+
+## DEC-0244 — The image's starter runs the loop writer and DewpointCacher, the influx extension idles on replace_me, and the mount's bin/user imports (S209)
+
+**Status:** Accepted (owner in chat S209: "Yes, write DEC-0244") · **Date:** 2026-11-20 (S209,
+Opus 5.5) · **Answers:** #596, #597 · **Amends:** DEC-0240 (corrects its source file: the image
+seeds `weectl`'s output, not `weewx.conf.example`; `replace_me` is now the method for `[[Influx]]`)
+and DEC-0225 (what the seed writes) · **Ships in:** the next minor image (DEC-0222).
+
+### Context
+
+S208 measured the released `v2.4.0` image (`/opt/weewx-dist/weewx.conf`, read-only exec). The
+starter a new install gets is written by `weectl station create` at build time, plus the upstream
+rtldavis and this repo's influx extension installs and a few `sed` edits. `weewx.conf.example` is
+never copied, so DEC-0240 fixed a file no image user receives.
+
+- #596: the stock uploaders were already `enable = false`, and OWM, Windy, WeatherCloud and OgoXe
+  are not in `restful_services`. `[[Influx]]` has `YOUR_INFLUX_*` values and no `enable` line, and
+  WeeWX 5.5.2's `get_site_dict` reads a missing `enable` as on, so it ran and failed every interval.
+- #597: `process_services` is the stock four. None of this repo's services runs: no loop feed, no
+  wind filtering. The README and QUICKSTART call the feed half of the data contract.
+- The `user` package: the image makes `user` a package in the venv so the patched driver beats the
+  mount's stock copy (DEC-0031). That package hides the mount's `bin/user`, where
+  `weectl extension install` puts a module, so an extension installed there is listed in
+  `weewx.conf` and then fails to import (measured for `influx.py` at S169, `docs/GOTCHAS.md`).
+
+### Decision
+
+1. **Mount fallback.** The venv's `user/__init__.py` is now `user_init.py`, which appends
+   `/opt/weewx-data/bin/user` to the package's `__path__` when that directory exists. The baked
+   modules are found first, so the driver, services and uploaders keep winning (DEC-0031 holds); a
+   module the image does not bake is found in the mount. One fix for every extension, not one COPY
+   per file.
+2. **Loop writer, on by default.** The build installs the `loopjson` extension the way it installs
+   the influx one: `[LoopJsonWriter]` with the extension's defaults (`feed/loop-data.txt`,
+   `feed/current.json`, relative to the data mount) and the writer last in `process_services`.
+   `loop_json_writer.py` is also copied into the venv. It writes local files only.
+3. **DewpointCacher, on.** Inserted after `StdWXCalculate`, before the writer. It needs no config
+   and carries the wind and rxCheck filters the reference deployment relies on. The build asserts
+   the final `process_services` line exactly, and fails otherwise.
+4. **DavisPressureFetcher, off.** Baked as before but not in the starter: without WeatherLink
+   credentials it logs an error at every start, which reads like a broken install. QUICKSTART says
+   how to add it.
+5. **`[[Influx]]` idles on `replace_me`.** `extensions/influx/install.py` writes `org`, `bucket` and
+   `token` as `replace_me`; `influx.py` passes those three to `get_site_dict`, which skips the
+   service while any is the literal `replace_me`. Not `enable = false`: `weectl` merges only keys a
+   section lacks, so an `enable` line in the installer would land in a working config that has none
+   and silently switch it off on a reinstall. With `replace_me`, a set value is never touched.
+   This rides `0.20+ws.3`, which is not yet tagged; `VERSION` does not change.
+6. **Checks on the file the image seeds.** `scripts/smoke_image.sh` (CI, every PR) seeds an empty
+   directory and asserts with WeeWX's own `get_site_dict` that no `[StdRESTful]` section would post,
+   that `process_services` ends with DewpointCacher and the writer, that a module dropped into the
+   mount's `bin/user` imports while `user.rtldavis` still resolves to the venv, and that the
+   Simulator run writes `feed/loop-data.txt` with no Influx errors. `tests/test_starter_services.py`
+   pins the inputs offline (Dockerfile lines, installer keys, the package fallback with
+   positive controls).
+   `scripts/check_secrets.sh` allows `replace_me` as a whole-word placeholder value; holes 62 and 63
+   in `scripts/test_check_secrets.sh` prove a run-on or prefixed literal is still caught.
+7. **Text corrected.** `seed_config.py`'s message, QUICKSTART's "What next", the influx extension's
+   README, the Dockerfile's HEALTHCHECK comment, and `tests/test_starter_uploaders_off.py`'s
+   docstring, which now says it guards `weewx.conf.example` as the reference users copy from.
+
+### Alternatives
+
+- **Bake `weewx.conf.example` as the starter instead:** it is a full reference with every uploader
+  and prod-shaped sections; a new install would carry config it never uses, and two sources for one
+  starter is the drift #596 found.
+- **A COPY into the venv per extension:** fixes today's two modules, and the next extension a user
+  installs fails the same way.
+- **Remove the venv `user` package and bake into `bin/user`:** an existing mount (prod included)
+  keeps its own `bin/user`, so an upgrade would run the stock driver. DEC-0031 exists to stop that.
+- **The loop writer behind a first-run variable:** the feed is half the contract and needs no
+  credentials; off by default would leave the gap #597 found.
+- **`enable = false` in the influx installer:** the reinstall hazard in item 5.
+
+### Consequences
+
+A new install writes the live feed from its first start and filters wind; nothing posts until
+configured. Existing installs, prod included, keep their own `weewx.conf` (seeding never
+overwrites), so nothing changes for them. Prod's mounts of `loop_json_writer.py`, `influx.py` and
+`ogoxeUploader.py` cover the venv paths and still win. Its mount `bin/user` gains importability
+only for names the venv lacks, and prod's config lists none it could not already import. User-visible to new
+installs: a SemVer minor, ridden by the next minor image with DEC-0232/0235/0237/0240/0238. A Pi on
+an SD card writes `feed/` on every loop packet; remove the writer from `process_services` to stop.
+
+## DEC-0245 — #584: the driver nulls an ISS 10-minute gust that received wind cannot support (S211)
+
+**Status:** Accepted design, not built (owner's menu choice in chat S211: "B: driver cross-check";
+re-measure after a 25 mph wind event) · **Date:** 2026-11-21 (S211, Sonnet 5.5) · **Answers:** #584
+· **Extends:** DEC-0224 (bounds only on `wind_gust_10`), DEC-0029 · **Ships in:** the next minor
+image (DEC-0222) once built. Design and measurement: `docs/WINDGUST-PLAUSIBILITY-DESIGN.md`.
+
+### Decision
+
+Add option B of the design: the driver keeps a rolling maximum of **accepted** `wind_speed` over
+11 minutes and, on a Type 9 frame whose `wind_gust_10` exceeds that maximum by more than
+`max(10 mph, 50% of the gust)` with at least about 90% reception coverage, sets `wind_gust_10` to
+None (honest null, DEC-0006) and logs a `rejecting implausible` line. It fails open: no judgment
+until the window holds about 10 minutes of samples, and a low-coverage window passes the value. It
+nulls `wind_gust_10` only; it is not frame-level proof (DEC-0054 stays as is). Config
+`qc_wind_gust_10_margin`; `sensor_qc = false` turns it off with the rest. Baked driver change, so a
+banner bump on the next minor image.
+
+### Why
+
+#584 is a bad ISS reading (Type 9 echoed 58 mph for ten minutes) while every received sample read
+about 0; `windGust10` had bounds checks only. Measured on 24 days of the live archive, B's largest
+real difference between `windGust10` and the rolling received maximum is +2 mph against #584's
+about +58.
+
+### Not decided
+
+Option C (nulling our received gust when it beats `windGust10`, ERR-0012's class) is not chosen: it
+reverses the owner's S187 call, and its margin is thinner (+26 for ERR-0012 against +8 for the next
+case). The owner may revisit it.
+
+### Conditions before the build
+
+Re-run the design's §6 readout after the first wind event over 25 mph (the 24-day window tops out at
+14 mph, so a squall's false-positive rate is unmeasured), and set the margin from it. Tests replay
+#584's sequence and the 10-31 minute as positive controls, with a mutation check on the margin.
+
+### Alternatives
+
+Document only (A); B plus C; a dashboard-only guard (already covers ERR-0012's class, DEC-0427,
+nothing for the feed, InfluxDB or other consumers).
+
+---
+
+## DEC-0246 — The estate versioning rule is adopted as DEC-0222 plus two additions (S211)
+
+Date: 2026-11-23 (S211, Sonnet 5.5). Status: accepted; the owner accepted the estate rule on 2026-11-23, and this records weewx's adoption of it. Docs only.
+
+### Decision
+
+1. **DEC-0222 stands unchanged**: image tags are SemVer against what consumers read (the loop-JSON contract, the InfluxDB schema, the archive's column meanings, the documented run and mount layout). The estate rule (major: a consumer must act or something they rely on breaks; minor: a consumer gains something or a value's meaning changes; patch: everything else; the highest bump in a release wins; when unsure between minor and patch, minor) says the same.
+2. **Added: a major release needs the owner's explicit yes to that number.** Patch and minor ride the owner's ordinary release approval. A 1.0.0-style promise ("strangers may rely on this; later breaks cost a major") is the owner's declaration, never reached by counting. This repo is already past 1.0, so the rule bites at the next major.
+3. **Added: every release carries a one-line reason for its number**, in the release notes or the CHANGELOG entry.
+4. **Unchanged from DEC-0222**: the driver (`0.20+ws.N`), the data contract (SemVer, DEC-0211) and the extension tags number separately, and a contract change sets the image's number only through its effect on the image's consumers. No past tag is renumbered; a published number is never reused.
+
+### Why
+
+The owner accepted one rule for the estate's releasing repos (ops#476); DEC-0222 already matched it, so this adds only the two missing gates. This repo is public, so the rule is stated here in full and needs no pointer elsewhere to be read.
+
+## DEC-0247 — A failed thermistor decode is no reading, and message 9's gust is published only from the wind channel (S211)
+
+Date: 2026-11-24 (S211, side session of an outside review, Sonnet 5.5). Status: accepted; the owner chose C2, C5 and C6 from the triage in chat. Driver only, no prod change; ships with the next minor image. Prod runs a digital outside sensor and an ISS that carries its own wind, so neither value change reaches it.
+
+### Context
+
+An unverified outside review of the public repo was triaged and reproduced (`BOOT.md` S211 notes). Three code findings were confirmed and built; the rest (burst-gate carry-over, rain cap vs elapsed time, the wall-clock time gate) were not.
+
+### Decision
+
+1. **C6, thermistor.** `calculate_thermistor_temp` returns None when the decode fails (raw 0 divides by zero; a 10-bit raw over 1001 takes the log of a negative resistance). It returned `DEFAULT_SOIL_TEMP` (24 C), and the analog outside-temperature path published that as `temperature` (`outTemp`), `temp_1` or `temp_2`, inside the QC bounds so nothing rejected it. The #221 guard (2026-08-19, `CHANGES-FROM-UPSTREAM.md` row 21) chose "log and degrade" to stop a crash; no DEC chose 24 C, and this amends that row: the no-crash property stays, the invented value goes. Rule, from DEC-0233 §0: omit rather than null or zero, and a published temperature is never a default. Every caller was traced:
+   - Analog outside temperature (message 8): a None is skipped, so no key.
+   - Soil temperature (message F, subtype 1): a None is skipped.
+   - Soil moisture, which is compensated by that temperature (`lookup_potential`, factor 0.009): **no reading** when the thermistor is present but failed, rather than a moisture corrected for a guessed 24 C. A soil sensor with no thermistor (`pkt[3] == 0xFF`) is unchanged: the compensation temperature stays at the 24 C reference, as before, since there is no failure to hide.
+   - Leaf temperature (subtype 2): a None is skipped.
+   - Leaf wetness: **kept**. Its factor is 0.0, so the temperature drops out of the arithmetic; the 24 C reference stands in for the unused argument, and a failed thermistor costs only the temperature.
+2. **C5, message 9.** `wind_gust_10` is set only when `data['channel'] == self.channels['wind_channel']`, the gate message 1's wind already has (#222). With the ISS carrying the wind (prod, `anemometer = 0`) nothing changes. With a separate anemometer the ISS's own message 9 is no longer published, and no other channel's can be. This is orthogonal to DEC-0245 (#584): that check runs on `wind_gust_10` after parsing and is neither built nor pre-empted here.
+3. **C2, process sweep (a fix, not a choice).** `startup()` and `shutdown()` guard `os.kill` per PID (`OSError`), so a PID that exits between `pidof` and the kill no longer skips the rest or, in `shutdown()`, the owned child's kill, wait and reap.
+
+### Emitted values by user type
+
+- Digital outside sensor, ISS-only wind (prod and almost every user): no change.
+- Analog outside sensor (older ISS), on a frame whose thermistor fails to decode: no `outTemp` instead of 24 C.
+- Leaf/Soil station, failed thermistor: no soil or leaf temperature; no soil moisture (soil only); leaf wetness unchanged.
+- ISS plus a separate anemometer transmitter: no `windGust10` from the ISS's message 9.
+
+### Why
+
+A weather value that is not a measurement must not reach a consumer looking like one. The tests (`tests/test_dec0247_c2_c5_c6.py`, `tests/test_crash_guards.py`) fail on the old driver and pass on this one.
+
+## DEC-0248 — The rain cap stays at 16 with DEC-0056's evidence corrected; confirm-on-reject is the direction (S211)
+
+Date: 2026-11-24 (S211, Opus 5.5). Status: accepted (owner's menu choice: "A now, then C"). **Amends DEC-0056.** No code and no emitted value changes. Design and measurements: `docs/RAIN-CAP-DESIGN.md`.
+
+### Context
+
+An outside review (finding C3) showed that the cap ignores elapsed time: counts 20, 40, 41 book 1 tip, and a reset from 112 to 0 books 16. Both reproduce.
+
+### Decision
+
+1. **`MAX_PLAUSIBLE_TIPS` stays 16.** DEC-0056's claim that 16 is safe at every gap length the station has shown is withdrawn. Over 2026-05-19 to 11-24 (266,201 records, 23.64 in) the wettest minute held 10 tips (DEC-0056: 7), two minutes 19 (12), three 26 (16) and four 34 (23), and 25 archive gaps over 90 s had rain within 15 minutes. The claim is now: a loss needs a storm like 08-05's to meet a live gap of about two minutes or more, which is rare, logged at ERROR, emailed, and repairable from the console.
+2. DEC-0056's tripwire and revisit trigger stand: a rejection on a wet day reopens this.
+3. **The direction is confirm-on-reject with an elapsed-time check** (design §6), not the time-aware cap, which raises what one corrupt reading can book from 0.16 to 0.30 in. It ships in its own minor after the post-soak image, so its effect on rain can be judged alone. The build, and the catch-up cap with its `[StdQC]` consequence, need the owner's yes.
+
+### Why
+
+No rain loss is shown: 31 days of logs hold no counter rejection. That is weak, since little of that time had heavy rain and the summer logs are gone, so the cap's safety cannot be claimed from it either way. Confirmation uses what a real counter move has and a random corruption almost never has: it persists.
+
+## DEC-0250 — The RX campaign apparatus is retired; the driver's hot-swap stays (S213)
+
+**Status:** Accepted (owner's menu choice, S213) · **Date:** 2026-11-26 (S213) · **Answers:** #553 ·
+**Supersedes:** DEC-0241 · **Applies:** DEC-0014 (No-Rewrite).
+
+### Context
+
+DEC-0241 kept the apparatus because a gain campaign might reuse the script with the hot-swap. Gain
+has been settled at 372 since DEC-0125, no campaign has run since DEC-0096, and the next radio
+experiments (DEC-0236's run, then #586) use a second receiver, not prod restarts. On marvin (read
+S213 with `marvinctl --tenant weewx`) the deployed unit is disabled and its `ExecStart` target,
+`/srv/docker/weewx/rx_experiment.sh`, does not exist, so the unit could not run if started.
+
+### Decision
+
+Move verbatim to `ARCHIVE/rx-campaign/`: `ops/rx_experiment.sh`, `ops/weewx-rx-experiment.service`,
+`ops/weewx-rx-experiment.timer`, `tests/test_rx_experiment.py` and `docs/CAMPAIGN-B-RUNBOOK.md`.
+`tests/test_smtp_tls_verification.py` loses the script's starttls test and its positive control;
+the monitor's checks stay. Kept: the driver's hot-swap (DEC-0117, off unless configured, useful
+on a dev receiver), `weewx_monitor.py`'s `campaign.inhibit` (a generic deliberate-restart
+inhibit), and `ops/freeze_baseline.py` and `ops/campaign_analyze.py`, which read old logs.
+
+### Alternatives considered
+
+- Retire the hot-swap too: changes the baked driver for no consumer gain, and #586 can use it.
+- Keep (DEC-0241): leaves 17 permanent skips and a reference unit for a script that is gone.
+
+### Migration and order
+
+DEC-0241 planned heartofgold first. This repo moves first because nothing here reaches marvin
+until a `marvinctl pull`, and none is allowed before the soak ends (DEC-0238, 12-04). Then:
+
+1. heartofgold (ops issue): remove both unit files from `host/etc/systemd/system/`, the deployed
+   unit and timer, and the entries in `install-weewx-privdrop.sh`, the privilege-lint test and
+   `heartbeat.conf`. The root-owned `monitor.env` symlink kept for this script can go with them.
+2. Here, after step 1: drop `weewx-rx-experiment.service` from `ops/tenant_mounts.py`'s `OWN_UNITS`.
+3. Owner, any time after the soak: delete `weewx.conf.rx-baseline` and `rx_experiment.state` from the
+   tenant root, and `CONSTANTS.md`'s "+ baseline" notes go (the two-copies hazard, DEC-0080, ends).
+
+### Consequences
+
+The test count drops by 68 (66 + 2); the 17 permanent skips are gone. Rollback is `git mv` back.
+
+## DEC-0251 — Message 9's 10-minute gust goes through the Envoy speed correction (S214)
+
+**Status:** Accepted (owner's menu choice, S214: fold into v2.5.0); built S214 · **Date:** 2026-11-30
+(S214, Opus 5.5) · **Answers:** #620 (dashboard S470) · **Ships in:** v2.5.0 (baked driver layer,
+DEC-0031) · **Applies:** DEC-0224 (`windGust10`), DEC-0247 (the wind-channel gate) · **Records:**
+ERR-0013 · **Touches prod:** nothing until v2.5.0 is released.
+
+### Context
+
+Every wind speed the driver publishes goes through `calc_wind_speed_ec(raw_mph, raw_angle)`, the
+Envoy's correction table. Message 9's gust did not: `data['wind_gust_10'] = gust_raw * MPH_TO_MPS`.
+The table adds +1 mph at almost every angle from raw 6 to 19 mph and 2 to 5 mph at some angles above
+that, so the archive's per-minute `windGust` sat about 1 mph above the ISS's own 10-minute maximum,
+which a true 10-minute maximum cannot do. The dashboard measured it over 1,440 rows (24 h to
+2026-11-26 11:38 ET): exact agreement 14 % as stored, 79 % with +1 above raw 7, and a mean excess of
+about +1.0 mph in every bin from raw 6 to 20. An offset at the table's boundary, not a ratio.
+
+### Decision
+
+1. The gust is stored as `round(calc_wind_speed_ec(gust_raw, pkt[2])) * MPH_TO_MPS`, the same form
+   as message 1's `wind_speed_ec`.
+2. The angle is `pkt[2]`, the packet's current raw direction (every Davis packet carries it). The
+   gust has no angle of its own; between raw 7 and 19 the table is +1 at almost every angle, so the
+   input matters only above that.
+3. The DEC-0247 channel gate and the (0, 0) no-sensor frame are unchanged.
+4. Archived and InfluxDB values from 2026-10-28 (DEC-0224) to v2.5.0's prod start stay raw for now
+   (ERR-0013). Whether to backfill is a separate decision after the release: the archive has only a
+   1-minute vector-mean `windDir`, not the packet's raw angle, so a backfill would be exact below raw
+   20 mph and approximate above it, and InfluxDB would need the same pass.
+
+### Consequences
+
+- One raw value, one corrected value: the gust and the speed agree for the same raw bytes (tested
+  across a speed × angle grid).
+- `windGust10` reads about 1 mph higher from v2.5.0 on, a step in the series that ERR-0013 dates.
+- #584's design (DEC-0245, check B: `windGust10` against received wind) loses a 1 mph systematic bias
+  between its two inputs; its readout should use post-release data or add the table to older rows.
+
+### Alternatives considered
+
+- **A flat +1 mph above raw 6:** matches the dashboard's bins but drops the angle dependence above
+  raw 19, where the table is +2 to +5 at some angles.
+- **Fix it in the dashboard:** the dashboard is Davis-agnostic (dash DEC-0435), and the archive,
+  InfluxDB and every other reader would still carry the raw value.
+- **Correct with the last message-1 angle:** state across packets for no gain; `pkt[2]` is the same
+  quantity from the same packet.

@@ -31,7 +31,10 @@ from conftest import DEFAULT_CHANNELS, make_driver
 
 # Changed once, deliberately, in S180b: dropping parse_raw's dead windBatteryStatus line
 # (audit 24c) removes a None-valued key from 36 DEBUG dict reprs; nothing else moved.
-EXPECTED_SHA256 = "2d45e308a9083bf8bcf5f16386ca52b3dffa58e6e94fa76a9ae807da3842fa27"
+# Changed again in S214 (DEC-0251, #620): message 9's gust takes calc_wind_speed_ec, so
+# the wind_gust_10/windGust10 values and their QC baseline move, and the table's
+# interpolation adds 60 DEBUG lines (dbg_parse "rx0=..."); nothing else moved.
+EXPECTED_SHA256 = "37b6043fca972cd8e0fa597f2cabd9cb545d3a6c87f2c2df1848f7a52ac26695"
 
 T0 = 1_800_000_000.0
 MSG_TYPES = [0x8, 0x8, 0xA, 0xA, 0xE, 0xE, 0x5, 0x4, 0x6, 0x9, 0x2, 0x7, 0x3, 0xC,
