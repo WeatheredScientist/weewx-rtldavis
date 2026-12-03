@@ -11,7 +11,7 @@ not any one consumer. The dashboard is a **separate repo** — no dashboard chan
 
 ---
 
-## ▶ Resume here (S214)
+## ▶ Resume here (S215)
 
 ### What's settled (do not re-derive)
 
@@ -34,12 +34,12 @@ Rollback: owner-run `git -C /srv/docker/weewx checkout 694938f -- loop_json_writ
 **DEC-0232 migrated on prod S210** (11-21, backfilled; the runbook says what's left).
 **Baked on `dev`, not in prod until the next minor image:** DEC-0235 (devsel: `RTLSDR_DEVICE`,
 `doctor` listing) DEC-0232's starter schema (new installs) and DEC-0237 (#579: the driver raises `RtldavisDecoderFatal`
-after `RTLDAVIS_EXIT_AFTER` = 3 consecutive decoder exits; CI proves it) and DEC-0240 (#587; DEC-0244 corrects its file) and **DEC-0247** (#610, outside review: failed thermistor = no reading, message-9 gust only from the wind channel). **DEC-0238's pin** (librtlsdr v2.0.3) is on `dev` (#623) with `docs/RELEASE-NOTES-NEXT.md` (v2.5.0, checklist). **DEC-0244** (#596/#597, `dev`): the starter runs the loop writer and DewpointCacher, `[[Influx]]` idles on `replace_me`, mount `bin/user` imports. **DEC-0242** (#558): `influx.py` `0.20+ws.3`, the
+after `RTLDAVIS_EXIT_AFTER` = 3 consecutive decoder exits; CI proves it) and DEC-0240 (#587; DEC-0244 corrects its file) and **DEC-0247** (#610, outside review: failed thermistor = no reading, message-9 gust only from the wind channel) and **DEC-0251** (#620, S214: message 9's gust takes the Envoy correction; ERR-0013 dates the step). **DEC-0238's pin** (librtlsdr v2.0.3) is on `dev` (#623) with `docs/RELEASE-NOTES-NEXT.md` (v2.5.0, checklist). **DEC-0244** (#596/#597, `dev`): the starter runs the loop writer and DewpointCacher, `[[Influx]]` idles on `replace_me`, mount `bin/user` imports. **DEC-0242** (#558): `influx.py` `0.20+ws.3`, the
 dead NAS-LEASE yield removed, `lease_dir` ignored with one INFO line; on `dev`, so it ships to prod
 at the next `marvinctl pull` + restart (tenant root's `dev` checkout).
 Rollout after it: pull, restart, verify sha + `service version is 0.20+ws.3`; owner deletes
 `lease_dir` from the live conf and `weewx.conf.rx-baseline`; heartofgold may drop `/nas-lease`.
-Tag `influx-v0.20+ws.3` (the workflow publishes the zip) is the owner's go. **Next DEC: DEC-0251.**
+Tag `influx-v0.20+ws.3` (the workflow publishes the zip) is the owner's go. **Next DEC: DEC-0252.**
 
 **DEC-0238's soak PASSED** (closed early 11-27 4:45 PM ET on 4.4 clean days, owner's call; amendment
 in `DECISIONS-FULL.md`). Prod still runs it: `v2.4.0-v4l-test` (`b599bf27…`) as `:marvin-live`.
@@ -64,15 +64,14 @@ Standing facts: images are multi-arch (DEC-0214/0215); SemVer per DEC-0222; the 
 image is not. `marvinctl push` publishes a versioned tag (Class B, never `latest`). The v3's grant is
 narrowed to its port: **tell marvin before moving its jack.**
 
-### ▶▶ S214 JOB LIST
+### ▶▶ S215 JOB LIST
 
-00. **Owner first.** (a) DEC-0232 step 7 done 11-24 (rebuilt 11-21, step 5's check read back);
-   after 11-28, step 8 deletes `weewx.sdb.pre-dec0232`. (b) After a NAS reboot, re-read `weewx-v4ltest`'s USB node. (c) **#584:**
+00. **Owner first.** (a) DEC-0232 is complete (step 8 deleted `weewx.sdb.pre-dec0232` S214). (b) After a NAS reboot, re-read `weewx-v4ltest`'s USB node. (c) **#584:**
    DEC-0245 (S211): B, a driver check of `windGust10` against received wind, accepted, not built;
    re-run the design's readout after a 25 mph event first (`docs/WINDGUST-PLAUSIBILITY-DESIGN.md`).
 0. **Soak done.** The NAS USB fault test stays proposed (`docs/RTLSDR-V4-AND-PINNING.md`).
 1. **The next minor image (v2.5.0), now unblocked:** DEC-0235 + DEC-0232 + DEC-0237 + DEC-0240 + DEC-0244 + DEC-0247 +
-   DEC-0238's pin; build, prove, release by the notes file's checklist; DEC-0242's rollout
+   DEC-0251 + DEC-0238's pin; after it, decide #620's backfill (ERR-0013); build, prove, release by the notes file's checklist; DEC-0242's rollout
    rides the same window; then prod's `RTLSDR_DEVICE` = the v3's serial (owner-run unit edit).
 2. **DEC-0236's run**, after the image: prod's two logging edits inside the burn-in (in place, never
    copied off the box), restart, check `data:` lines; after the window, one `ops/ab_frames.py`
@@ -93,7 +92,7 @@ narrowed to its port: **tell marvin before moving its jack.**
    gate dropped a frame` (last 11-08) · first `unhealthy` · `rejecting implausible`, `unknown message
    type`, loopjson `not finite`. ops#440 cleanup at the end (`BACKLOG.md`). Carry-forwards: `BACKLOG.md`.
 
-## Current state (S214)
+## Current state (S215)
 
 | Thing | State |
 |---|---|
@@ -112,11 +111,11 @@ unexplained, 2 RF-dead root cause (DEC-0081), 3 ERR-0005, 4 the 6-hourly email w
 
 ## Model tier
 
-S213: Opus 5.5. S214: Sonnet.
+S214: Opus 5.5. S215: Sonnet (the v2.5.0 build is a locked design).
 
 ## Gotchas — `docs/GOTCHAS.md`
 
 §1 any tool's zero/green · §2 any PR, merge or handoff write · §3 NAS, marvin or campaign · §4
 judging live, dead or shipped.
 
-_Last updated: 2026-11-26 (S213)._
+_Last updated: 2026-11-30 (S214)._

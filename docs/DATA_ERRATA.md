@@ -657,6 +657,24 @@ per-minute peak beat the ISS's own gust by more than 8 mph.
   (DEC-0427, a delta over 25 mph dropped) hides it on its charts.
 - **external:** ⛔ immutable. Published to every configured sink within the minute.
 
+## ERR-0013 — 2026-10-28 → v2.5.0's prod start, `windGust10` stored without the speed correction (~1 mph low)
+
+| Field | Value |
+|---|---|
+| **Observed (bad)** | `windGust10` (message 9) stored as the raw ISS value, while every published speed goes through the Envoy correction table. Raw 6 to 19 mph reads 1 mph low at almost every angle; above raw 19, 1 to 5 mph low depending on the angle. |
+| **Corrected** | Not yet. Fixed in the driver by DEC-0251 (v2.5.0, prod start date TODO on release day). A backfill is a separate decision after the release. |
+| **Actual weather** | The table's value: `round(calc_wind_speed_ec(raw, angle))`. Below raw 20 mph that is raw + 1 from raw 6 up, so a rule on the stored value alone corrects it; above that it needs the angle, which the archive holds only as a 1-minute vector mean. |
+| **Root cause** | DEC-0224 (#481) began storing message 9's gust as `gust_raw * MPH_TO_MPS`, skipping the correction message 1's speed has always had. Found by the dashboard (S470, #620): over 1,440 rows to 2026-11-26 11:38 ET, the 10-minute max of `windGust` beat `windGust10` in 83 % of minutes, by about +1.0 mph in every bin from raw 6 to 20. |
+| **Why the filter didn't catch it** | A constant offset inside the sensor's range; no bound or delta check can see it. |
+
+**Propagation & correction status:**
+
+- **local-archive:** ⛔ not corrected (the `windGust10` column, DEC-0232, backfilled from InfluxDB from
+  2026-10-28).
+- **influxdb:** ⛔ not corrected (`windGust10_mph` from 2026-10-28).
+- **loop feed:** ⛔ immutable (`windGust10_mph`, DEC-0224).
+- **external:** no uploader in this repo sends `windGust10`.
+
 ---
 
 ## DISC-0001 — `rxCheckPercent` steps ~73% → ~99% at the DEC-0135 deploy (not an error)
