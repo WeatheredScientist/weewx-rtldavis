@@ -39,15 +39,14 @@ Rollback: owner-run `git -C /srv/docker/weewx checkout 694938f -- loop_json_writ
 the live conf and its rx-baseline copy; heartofgold may drop `/nas-lease`. Tag
 `influx-v0.20+ws.3` (the workflow publishes the zip) is the owner's go. **Next DEC: DEC-0252.**
 
-**DEC-0236 is RUNNING (S216).** NAS `weewx-v4lab` started **2026-12-04 00:46:26 ET** (V4L,
-`:v2.4.0-v4l-test`, gain 372, 60 s, `--restart no`, `/volume1/docker/weewx-v4lab`, set up by
-`ops/dec0236_nas_start.sh` at `ef727be`); prod's `debug_rtld = 2` + `[[[user.rtldavis]]]` logger
+**DEC-0236 is RUNNING (S216).** NAS `weewx-v4lab` (V4L, `:v2.4.0-v4l-test`, **gain 0 = automatic**,
+60 s, `--restart no`, `/volume1/docker/weewx-v4lab`) last started **2026-12-04 03:19:14 ET**; prod's `debug_rtld = 2` + `[[[user.rtldavis]]]` logger
 since the **00:49:53 ET** restart (`ops/dec0236_logging.py prod-on`). Both log ` data:` frames.
 **Amended S216:** at gain 372 the V4L caught ~18% of frames vs prod's ~92%, so
-`ops/dec0236_gain_sweep.sh` (detached, ~95 min) picks the NAS gain by a pre-registered rule (arms
-0/207/297/372/445, median of three, ties to 372) and restarts `weewx-v4lab` at the winner;
-results in `/volume1/docker/weewx-v4lab/sweep.log` and `sweep/scores.tsv`. The restart resets the
-burn-in; **scored window stays 12-06 00:00 → 12-13 00:00 ET**; one `ops/ab_frames.py`
+`ops/dec0236_gain_sweep.sh` (#633/#634) swept 0/207/297/372/445 by a pre-registered rule; medians
+60/0/0/15/36 scored frames, **automatic gain won**; at it the V4L logs 16–18 frames a minute vs
+prod's 21–22 (~79%). Scores in `/volume1/docker/weewx-v4lab/sweep/scores.tsv`. Burn-in ends 12-05
+03:19; **scored window stays 12-06 00:00 → 12-13 00:00 ET**; one `ops/ab_frames.py`
 readout after it (pre-registered on ops#440; it judges a reference receiver, never the V4L against
 the v3). **Void if:** antenna move, NAS reboot, any listen on the V4L, prod outage over 1 h, a
 kill/restart of `weewx-v4lab`. **No prod image swap or restart until 12-13.** Revert after: the same
@@ -80,10 +79,9 @@ narrowed to its port: **tell marvin before moving its jack.**
 1. **#620's backfill** (ERR-0013): the archive and InfluxDB `windGust10` from 10-28 to 12-02 23:03 ET;
    exact below raw 20 mph, approximate above (no raw angle archived). A DEC if done. #620 closes
    with a comment now that the fix is in prod.
-2. **DEC-0236's run is live** (above). **First: confirm the sweep finished** (`SWEEP DONE` in
-   `sweep.log`), the winner, the restart time, and ` data:` lines at the new gain; if the sweep
-   was posted on ops#440 already, just check it. Then touch neither receiver; one status poll per session at most
-   (frame counts by `nasctl grep data:` / `marvinctl grep data:`). On/after 12-13: readout with the
+2. **DEC-0236's run is live** (above): touch neither receiver; one status poll per session at most
+   (frame counts by `nasctl grep data:` / `marvinctl grep data:`; **`nasctl grep` prefixes line
+   numbers**, so strip `^[0-9]*:` before matching the date, or it reads a false zero). On/after 12-13: readout with the
    NAS peak memory, then prod-off + restart, then kill `weewx-v4lab`. **Then #586** (Zaphod receiver, proposed)
    takes the V4L the day after the window ends, on the owner's yes.
 3. **Decisions and design:** ops#488 (dash fixing, hlf#724); ops#449 closes when the sweep reads
