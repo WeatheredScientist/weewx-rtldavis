@@ -34,7 +34,18 @@ if [ "${DEC0236_DETACHED:-}" != 1 ]; then
     # Detach so a closed laptop or a dropped ssh cannot cut the sweep off half-way.
     mkdir -p "$OUT"
     DEC0236_DETACHED=1 setsid nohup bash "$0" "$@" > "$LOG" 2>&1 < /dev/null &
-    echo "sweep running detached (pid $!); log $LOG; about 95 min"
+    pid=$!
+    # Stay until the child has written its first line: by then it is in its own session. Exiting
+    # at once let sudo's teardown kill it before setsid ran (S216, first attempt: empty log).
+    for _ in $(seq 1 30); do [ -s "$LOG" ] && break; sleep 1; done
+    sleep 2
+    cat "$LOG"
+    # $pid may be setsid's own pid if it had to fork, so the log decides, not kill -0 alone.
+    if ! grep -q 'SWEEP FAILED' "$LOG" && { kill -0 "$pid" 2>/dev/null || grep -q preflight "$LOG"; }; then
+        echo "sweep running detached (pid $pid); log $LOG; about 95 min"
+    else
+        echo "SWEEP DID NOT START: the detached process is gone (log above)"; exit 1
+    fi
     exit 0
 fi
 
