@@ -27,7 +27,7 @@ the next restart) by #636's one command. **DEC-0252 / ERR-0013 applied 12:03 PM 
 `windGust10` backfilled, 10,669 of 33,788 rows, both stores read back; originals in
 `weewx-data/corrections/err0013/`. **ERR-0014** (#638): the 12-03 08:37 ET bad 28 mph ISS sample
 nulled, its eight `windGust10` cells stay NULL. #639 refreshed `docs/UPSTREAM-THREADS.md`. Dashboard:
-dash#1488 / PR #1490 (DEC-0474) guards the 10-minute gust line; dash#1487 is a duplicate.
+dash#1488 / PR #1490 (DEC-0474) guards the 10-minute gust line; dash#1487 closed as its duplicate. #620 and #536 are closed.
 
 **DEC-0229 in one line:** a CRC-valid noise frame re-anchored the hop clock (2 to 5 min loss); the
 gate drops a frame over 100 ms off schedule. ERR-0012's on-schedule frames are out of its reach.
@@ -73,9 +73,8 @@ does not release a commit or merge: the owner answers in that session's own wind
    12-13** (the start log's `dongle:` line names it). (b) A NAS reboot voids DEC-0236; after one,
    re-read the V4L's USB node. (c) **#584:** DEC-0245 (B, accepted, not built); re-run its readout
    after a 25 mph event, on post-v2.5.0 data; `windGust10` is now continuous across the boundary.
-   (d) Closes only on your words: #620 (comment: DEC-0252 applied), #536 (comment: the 30-day rerun
-   cut garbage-then-gap events from 13 of 16 to 1 of 4), dash#1487 (duplicate of #1488).
-   (e) **#625** (weewx 5.6.0): reviewed S217, verdict merge to `dev`, ship to prod only after 12-13.
+   (d) **#625** (weewx 5.6.0): reviewed and merged to `dev` in S217; it reaches prod only with the
+   first image built after 12-13 (a prod image swap is blocked until then).
 1. **DEC-0236's run is live** (above): touch neither receiver; one status poll per session at most
    (frame counts by `nasctl grep data:` / `marvinctl grep data:`; **`nasctl grep` prefixes line
    numbers**, so strip `^[0-9]*:` before matching the date, or it reads a false zero). On/after 12-13:
@@ -108,7 +107,7 @@ does not release a commit or merge: the owner answers in that session's own wind
 | Reception | 99.9% mean at USB `5-1` |
 | `main`/`dev` | `main` = v2.5.0 (`0282509`, `prod-baseline-20261202`, tag `v2.5.0`); `dev` = `main` plus S216/S217 docs, scripts and ERR/DEC rows |
 | Docker Hub | `:latest` = `:v2.5.0` = multi-arch `5b884cfa…` (since 12-04); `:v2.5.0-amd64` = prod (`099c1dbe…`); plus the two V4L test tags |
-| Trackers | repo: #620 (applied, awaiting close), #625, #536 (awaiting close), #475 parked, #380, #514, #586, #584 · ops: #500, #498, #465, #440, #449, #488, #110 |
+| Trackers | repo: #625 (merged to `dev`, not in prod), #475 parked, #380, #514, #586, #584 · ops: #500, #498, #465, #440, #449, #488, #110 |
 
 ## Blockers
 
