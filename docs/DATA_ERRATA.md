@@ -662,16 +662,21 @@ per-minute peak beat the ISS's own gust by more than 8 mph.
 | Field | Value |
 |---|---|
 | **Observed (bad)** | `windGust10` (message 9) stored as the raw ISS value, while every published speed goes through the Envoy correction table. Raw 6 to 19 mph reads 1 mph low at almost every angle; above raw 19, 1 to 5 mph low depending on the angle. |
-| **Corrected** | Not yet. Fixed in the driver by DEC-0251 (v2.5.0, prod start date TODO on release day). A backfill is a separate decision after the release. |
+| **Corrected** | **Yes, 2026-12-04 12:03 PM ET (S217, DEC-0252).** Each stored value is now the estimate of what v2.5.0 would have stored: `round(table(raw, angle))`, the angle taken from the strongest gust's direction in the ten minutes up to the record. Within 1 mph for 98% of rows and within 2 mph for all but one. 10,669 of 33,788 rows changed (+1 on 10,286, +2 on 382, +3 on 1); 23,119 needed no change (raw under 6 mph, or an angle where the table adds 0). The eight `windGust10` cells ERR-0014 nulled stay NULL. Originals: `weewx-data/corrections/err0013/` on the box (`archive_windgust10_original.csv` and `weewx.sdb.pre-err0013`, a full archive copy). |
 | **Actual weather** | The table's value: `round(calc_wind_speed_ec(raw, angle))`. Below raw 20 mph that is raw + 1 from raw 6 up, so a rule on the stored value alone corrects it; above that it needs the angle, which the archive holds only as a 1-minute vector mean. |
 | **Root cause** | DEC-0224 (#481) began storing message 9's gust as `gust_raw * MPH_TO_MPS`, skipping the correction message 1's speed has always had. Found by the dashboard (S470, #620): over 1,440 rows to 2026-11-26 11:38 ET, the 10-minute max of `windGust` beat `windGust10` in 83 % of minutes, by about +1.0 mph in every bin from raw 6 to 20. |
 | **Why the filter didn't catch it** | A constant offset inside the sensor's range; no bound or delta check can see it. |
 
 **Propagation & correction status:**
 
-- **local-archive:** ⛔ not corrected (the `windGust10` column, DEC-0232, backfilled from InfluxDB from
-  2026-10-28).
-- **influxdb:** ⛔ not corrected (`windGust10_mph` from 2026-10-28).
+- **local-archive:** ✅ corrected 2026-12-04 (`windGust10`, 10,669 of 33,788 rows; `archive_day_windGust10`
+  rebuilt for 2026-10-28 to 2026-12-02). Read back: all 33,788 at target, 36 day maximums equal to the
+  archive's.
+- **influxdb:** ✅ corrected 2026-12-04 (`windGust10_mph`, the same 10,669 points, written with a float
+  `windGust10_ec_qc = 1`). Read back in full through the dashboard proxy: all 33,786 points present at
+  target (2 unchanged archive rows were never in InfluxDB). Not read back: the `windGust10_ec_qc` flag
+  itself, and whether a failed attempt left integer `windGust10_qc = 1` points (the proxy serves
+  canonical fields only).
 - **loop feed:** ⛔ immutable (`windGust10_mph`, DEC-0224).
 - **external:** no uploader in this repo sends `windGust10`.
 

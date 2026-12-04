@@ -125,7 +125,8 @@ S210c; their full text, with every PR and issue number, is `docs/ROADMAP-ARCHIVE
       DEC-0229's time gate) and **v2.5.0 (S215, in prod since 2026-12-02 23:03 ET)**: DEC-0235 (device
       pinning), DEC-0232's starter schema, DEC-0237 (#579), DEC-0240/0244 (starter conf), DEC-0247,
       DEC-0251 (#620) and DEC-0238's librtlsdr v2.0.3 pin; DEC-0242's `influx.py` rode the same
-      restart. `:latest` = `:v2.4.0` until the owner moves it. Left: the first arm64 run against a
+      restart. DEC-0252 (S217) backfilled the stored `windGust10`. `:latest` = `:v2.5.0` since
+      2026-12-04 (S217). Left: the first arm64 run against a
       live radio (README says smoke-tested until then). **Next, in its own minor:**
       confirm-on-reject (DEC-0248), on the owner's yes and cap choice. Each release carries a one-line
       reason for its number; a major needs the owner's explicit yes (DEC-0246). DEC-0242 (`influx.py` `0.20+ws.3`) rides
