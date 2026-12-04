@@ -1,7 +1,11 @@
 # ERR-0013 backfill: design (S217, #620)
 
-Status: **proposed, not run.** The script is `ops/err0013_gust10_backfill.py`; its tests are
-`tests/test_err0013_backfill.py`. Nothing here touches prod until the owner runs the apply line.
+Status: **applied 2026-12-04 about noon ET, RESULT: PASS** (fifth run; the four before it stopped
+with the archive untouched, below). 10,669 of 33,788 rows changed in the archive and InfluxDB;
+`archive_day_windGust10` rebuilt for 36 days. Confirmed outside the script: archive 33,788 of
+33,788 at target, integrity ok, 38 day rows all on Eastern midnights and equal to the archive max;
+InfluxDB read back in full through the dashboard proxy, 10,669 of 10,669 changed points at target.
+The script is `ops/err0013_gust10_backfill.py`; its tests are `tests/test_err0013_backfill.py`.
 DEC-0236's window (no restart, no image swap, no receiver touch until 2026-12-13) is unaffected:
 the run restarts nothing and does not touch the receiver.
 
@@ -82,7 +86,7 @@ v2.5.0 would have stored for 98% of rows, within 2 mph for all but one.** The of
   with `weectl database rebuild-daily windGust10 --from --to`: that one type only, local dates, never
   today, safe while weewxd runs.
 - InfluxDB: `windGust10_mph` at the same series key and nanosecond timestamp (a write merges into
-  the existing point, leaving every other field), plus a sparse int field `windGust10_qc = 1` on
+  the existing point, leaving every other field), plus a sparse float field `windGust10_ec_qc = 1` (float, as every existing `*_qc`: an integer write is refused 422) on
   changed points only, like `rain_qc` (DEC-0032). Only changed points are written.
 - Loop feed and external uploaders: untouched (the feed is immutable; no uploader sends `windGust10`).
 - The #584 readout (DEC-0245's check B) can use the whole history after this, not only post-v2.5.0.
@@ -129,7 +133,7 @@ Apply (one command, no sudo, no password; the process runs as `t-weewx` inside t
     cat ops/err0013_gust10_backfill.py | marvinctl --tenant weewx exec weewx-rtldavis-v2 -- /opt/weewx-venv/bin/python3 - --apply
 
 Revert, if ever wanted: the same line with `--apply --revert` (originals back in both stores; the
-`windGust10_qc` flag stays as a record that the point was touched). Last resort: stop
+`windGust10_ec_qc` flag stays as a record that the point was touched). Last resort: stop
 `weewx.service`, copy `weewx.sdb.pre-err0013` over the archive as `t-weewx`, start it; every record
 since the snapshot is lost from the archive (InfluxDB keeps them).
 
@@ -140,6 +144,52 @@ Not testable read-only and so unproven until the apply: the live `weectl rebuild
 and InfluxDB write permission of the conf token (`ops/backfill_container.py` writes with the same
 conf token, the DEC-0155 precedent, but this session could not reach InfluxDB). A failure at either leaves the stores consistent and the run
 re-runnable.
+
+## First apply attempt (2026-12-04): stopped at InfluxDB's read check, nothing written
+
+The dry-run section, snapshot and archive were never reached: InfluxDB answered the script's Flux
+query 404. The conf token is the weewx writer's, and InfluxDB answers 404 (not 403) to a query a
+token has no read permission for, so the likeliest cause is a write-only token. The script now
+prints InfluxDB's reason with the status, and takes `--influx-write-only`: skip the InfluxDB read
+check and readback, write anyway (the writer's own token and series key `record,binding=archive`).
+The archive original stands in for the equality check; a readback of InfluxDB then needs a read
+token (the dashboard proxy path), outside this script.
+
+Second attempt (`--apply --influx-write-only`): the snapshot was written (kept on re-run), then
+InfluxDB refused the first batch, 422 field type conflict: `windGust10_qc` already exists as a float
+(the sibling cleanup's flag) and the script sent an integer. Fixed to a float.
+
+Third attempt: refused again, now float against an existing integer. InfluxDB types a field per shard
+and the first attempt's integer `windGust10_qc` had landed in the older shards while the sibling's
+float sits in the newest: no single type fits every shard. The flag is now `windGust10_ec_qc`
+(float), a name nothing has written. The stray integer `windGust10_qc = 1` on the points that first
+attempt wrote is harmless and marks corrected points all the same. The archive had not
+been touched, since InfluxDB is written first; a partial InfluxDB write is harmless because the
+run is idempotent.
+
+Fourth attempt: InfluxDB took all 10,669 points; the archive step stopped at its first row and
+rolled back. 7,531 stored `windGust10` cells are not exact integers (up to 3.6e-15 off, unit
+conversion residue, e.g. `3.0000000000000004`), and the UPDATE matched the original exactly. Every
+archive comparison now allows 1e-6.
+
+## Validated before the fifth run (2026-12-04, measured, not inferred)
+
+- Live archive, read-only: all 33,788 rows still at the CSV original, none at the target, none
+  other; every cell within 1e-6 of an integer.
+- InfluxDB, read back in full through the dashboard proxy (DEC-0440 `agg: none`): of 33,786 points
+  at the CSV's timestamps, 33,786 hold the target, all 10,669 changed points included; the other 2
+  CSV rows (unchanged values) were never in InfluxDB; no point in the range lacks a CSV row.
+- The live container runs as `996:986` (the snapshot files are owned by it), with
+  `/var/log/weewx` a rw bind that user owns, and `TZ` set (unit: `America/New_York`; the live day
+  rows sit on Eastern midnights).
+- Rehearsal of the whole apply on an SQLite backup of the live archive inside `exec-ro`, with the
+  real `weectl`, InfluxDB stubbed: apply PASS, re-run PASS (0 cells set), `--revert` PASS (all
+  33,788 back to the original), re-apply PASS. Other columns, rows outside the range and every
+  other day table unchanged; `archive_day_windGust10` keeps its 38 rows.
+- The rehearsal found one more fault: in a container with no `TZ`, `weectl rebuild-daily` cut days
+  at UTC midnight and added 36 stray day rows. The script now runs weectl with
+  `TZ=America/New_York`, refuses to start if the day table is not cut on Eastern midnights, and its
+  readback fails on any day row off one.
 
 ## The 2026-12-03 spike is not part of this
 

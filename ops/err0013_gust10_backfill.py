@@ -75,7 +75,9 @@ CUTOFF_TS = 1796270583
 WINDOW_S = 540            # the record's own minute plus the 9 before it: ten records
 ANGLE_SPREAD = 12         # raw-angle units either side, for the error bound (about 17 degrees)
 MAX_RAW_MPH = 150
-QC_FIELD = 'windGust10_qc'   # sparse flag on corrected InfluxDB points, like rain_qc (DEC-0032)
+QC_FIELD = 'windGust10_ec_qc'   # sparse flag on corrected InfluxDB points, like rain_qc (DEC-0032); a FLOAT, as every
+# existing *_qc is. A NEW name: InfluxDB types fields per shard, and windGust10_qc is a float in
+# the sibling cleanup's shard but an integer in the shards my first attempt reached (422 each way)
 FIELD = 'windGust10_mph'
 SERIES = 'record,binding=archive'
 BATCH = 500
@@ -321,7 +323,11 @@ class Influx:
             with urllib.request.urlopen(req, timeout=timeout) as r:
                 return r.read()
         except urllib.error.HTTPError as e:
-            raise Fatal('InfluxDB %s answered %d' % (path.split('?')[0], e.code))
+            try:
+                why = e.read().decode('utf-8', 'replace').strip()[:200]   # InfluxDB's reason, never the token
+            except Exception:
+                why = ''
+            raise Fatal('InfluxDB %s answered %d %s' % (path.split('?')[0], e.code, why))
         except urllib.error.URLError as e:
             raise Fatal('InfluxDB unreachable: %s' % type(e.reason).__name__)
 
@@ -361,7 +367,7 @@ class Influx:
 def influx_lines(plans: list[Plan]) -> list[str]:
     """Same series key and timestamp: InfluxDB merges the fields into the existing point, so the
     other fields stay and windGust10_mph is overwritten. Only changed points are written."""
-    return ['%s %s=%s,%s=1i %d' % (SERIES, FIELD, fmt_num(p.target), QC_FIELD, p.ts * 10**9)
+    return ['%s %s=%s,%s=1 %d' % (SERIES, FIELD, fmt_num(p.target), QC_FIELD, p.ts * 10**9)
             for p in plans if p.target != p.raw]
 
 
@@ -422,12 +428,16 @@ def check_influx(inf: Influx, plans: list[Plan], originals: Optional[dict[int, i
     return vals
 
 
+def _near(a: Optional[float], b: float) -> bool:
+    return a is not None and abs(a - b) < 1e-6
+
+
 def readback(db: sqlite3.Connection, plans: list[Plan], inf: Optional[Influx]) -> bool:
     ok = True
     now = dict(db.execute('SELECT dateTime, windGust10 FROM archive WHERE dateTime >= ? AND dateTime < ? '
                           'AND windGust10 IS NOT NULL', (START_TS, CUTOFF_TS)))
-    at_target = sum(1 for p in plans if now.get(p.ts) == p.target)
-    stuck = [p for p in plans if now.get(p.ts) != p.target]
+    at_target = sum(1 for p in plans if _near(now.get(p.ts), p.target))
+    stuck = [p for p in plans if not _near(now.get(p.ts), p.target)]
     print('readback archive: %d of %d rows hold the target; %d do not' % (at_target, len(plans), len(stuck)))
     ok &= not stuck
     # the daily summary against the archive, per local day
@@ -444,6 +454,14 @@ def readback(db: sqlite3.Connection, plans: list[Plan], inf: Optional[Influx]) -
             print('  day %s: archive max %r, daily summary %r' % (d, want, None if got is None else got[0]))
     print('readback daily summary: %d of %d days match the archive max' % (len(days) - bad_days, len(days)))
     ok &= bad_days == 0
+    # every day row in the span must sit on a local midnight: a rebuild in the wrong zone adds rows
+    span = (day_start(days[0]), day_start(days[-1] + dt.timedelta(days=1)))
+    rows_in = [t for (t,) in db.execute('SELECT dateTime FROM archive_day_windGust10 WHERE dateTime >= ? '
+                                        'AND dateTime < ?', span)]
+    want_starts = {day_start(d) for d in days}
+    stray = [t for t in rows_in if t not in want_starts]
+    print('readback day rows: %d in the span, %d off a local midnight' % (len(rows_in), len(stray)))
+    ok &= not stray
     if inf is not None:
         vals, _ = inf.read_gust10()
         bad = [p for p in plans if vals.get(p.ts) != float(p.target) and p.ts in vals]
@@ -471,6 +489,9 @@ def main(argv: Optional[list[str]] = None) -> int:
     ap.add_argument('--conf', default=CONF_PATH)
     ap.add_argument('--out-dir', default=OUT_DIR)
     ap.add_argument('--no-influx', action='store_true')
+    ap.add_argument('--influx-write-only', action='store_true',
+                    help='the conf token may write but not read (InfluxDB answers 404 to its queries): '
+                         'skip the InfluxDB read check and readback, write anyway')
     ap.add_argument('--revert', action='store_true',
                     help='with --apply: put the originals from the snapshot CSV back in both stores')
     args = ap.parse_args(argv)
@@ -504,11 +525,21 @@ def main(argv: Optional[list[str]] = None) -> int:
     if not plans:
         raise Fatal('no windGust10 rows in range: wrong database?')
     report_plan(plans)
+    # the day table must already be cut at the station's midnights, or the rebuild's zone is not its
+    off = [t for (t,) in ro.execute('SELECT dateTime FROM archive_day_windGust10')
+           if day_start(local_day(t)) != t]
+    print('archive_day_windGust10: %d rows off a %s midnight' % (len(off), TZ_NAME))
+    if off:
+        raise Fatal('the day table is not cut at %s midnights: stop' % TZ_NAME)
 
     inf = None
     if not args.no_influx:
         inf = Influx(args.conf)
-        check_influx(inf, plans, originals)
+        if args.influx_write_only:
+            print('InfluxDB: read check and readback skipped (--influx-write-only); the archive original '
+                  'stands in for it, and the series key record,binding=archive is the writer\'s own')
+        else:
+            check_influx(inf, plans, originals)
     else:
         print('InfluxDB: skipped (--no-influx)')
 
@@ -540,12 +571,12 @@ def main(argv: Optional[list[str]] = None) -> int:
             if p.target == p.raw:
                 continue
             cur = db.execute('UPDATE archive SET windGust10 = ? WHERE dateTime = ? AND usUnits = 1 '
-                             'AND windGust10 = ?', (float(p.target), p.ts, float(p.raw)))
+                             'AND ABS(windGust10 - ?) < 1e-6', (float(p.target), p.ts, float(p.raw)))
             if cur.rowcount == 1:
                 n += 1
                 continue
             have = db.execute('SELECT windGust10 FROM archive WHERE dateTime = ?', (p.ts,)).fetchone()
-            if have is not None and have[0] == float(p.target):
+            if have is not None and abs(have[0] - float(p.target)) < 1e-6:
                 continue                      # an earlier run already set it
             raise Fatal('row %d holds %r, neither the original %d nor the target %d' % (
                 p.ts, None if have is None else have[0], p.raw, p.target))
@@ -560,7 +591,9 @@ def main(argv: Optional[list[str]] = None) -> int:
     days = sorted({local_day(p.ts) for p in plans})
     cmd = [WEECTL, 'database', 'rebuild-daily', 'windGust10', '--config=' + args.conf,
            '--from=%s' % days[0], '--to=%s' % days[-1], '-y']
-    r = subprocess.run(cmd, capture_output=True, text=True, timeout=1800)
+    # weectl cuts days at the process's local midnight: name the station's zone, never inherit it
+    # (a rehearsal in a container with no TZ wrote a second set of day rows at UTC midnight)
+    r = subprocess.run(cmd, capture_output=True, text=True, timeout=1800, env=dict(os.environ, TZ=TZ_NAME))
     tail = [ln for ln in (r.stdout + r.stderr).splitlines() if ln.strip()
             and 'Logging error' not in ln and '/dev/log' not in ln][-3:]
     print('rebuild-daily %s to %s: exit %d  %s' % (days[0], days[-1], r.returncode, ' | '.join(tail)[:300]))
@@ -569,7 +602,7 @@ def main(argv: Optional[list[str]] = None) -> int:
 
     # 5. readback decides
     ro = open_db(args.db, rw=False)
-    good = readback(ro, plans, inf)
+    good = readback(ro, plans, None if args.influx_write_only else inf)
     print('RESULT: %s' % ('PASS' if good else 'FAIL'))
     return 0 if good else 1
 

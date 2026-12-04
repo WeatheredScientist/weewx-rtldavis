@@ -104,7 +104,7 @@ class FakeInflux:
             head, fields, ns = ln.rsplit(' ', 2)
             assert head == 'record,binding=archive'
             self.points[int(ns) // 10**9] = float(fields.split(',')[0].split('=')[1])
-            assert fields.endswith('windGust10_qc=1i')
+            assert fields.endswith(',windGust10_ec_qc=1')   # a float, and a name no earlier write used
 
 
 @pytest.fixture
@@ -217,3 +217,44 @@ def test_apply_without_influx_is_refused(world):
     _, args, _ = world
     with pytest.raises(SystemExit, match='both stores'):
         M.main(args + ['--apply', '--no-influx'])
+
+
+def test_write_only_token_applies_without_reading_influx(world, monkeypatch):
+    db, args, _ = world
+
+    def refuse(self):
+        raise SystemExit('FATAL: InfluxDB /api/v2/query answered 404')
+
+    monkeypatch.setattr(FakeInflux, 'read_gust10', refuse)
+    with pytest.raises(SystemExit, match='404'):
+        M.main(args + ['--apply'])
+    assert M.main(args + ['--apply', '--influx-write-only']) == 0
+    assert values(db)[T0] == 16.0 and FakeInflux.store[T0] == 16.0
+
+
+def test_float_noise_in_a_stored_cell_still_matches(world):
+    db, args, _ = world
+    c = sqlite3.connect(db)
+    c.execute('UPDATE archive SET windGust10 = 13.000000000000002 WHERE dateTime = ?', (T0,))   # unit-conversion residue
+    c.commit()
+    c.close()
+    assert M.main(args + ['--apply']) == 0
+    assert values(db)[T0] == 16.0
+
+
+def test_a_rebuild_in_the_wrong_zone_fails_the_readback(world, monkeypatch, capsys):
+    db, args, _ = world
+    seen = {}
+
+    def utc_rebuild(cmd, **kw):                  # what weectl did in a container with no TZ
+        seen['tz'] = kw['env']['TZ']
+        c = sqlite3.connect(db)
+        c.execute('INSERT INTO archive_day_windGust10 VALUES (?,?,?)', (M.day_start(M.local_day(T0)) - 4 * 3600, 0.0, 16.0))
+        c.commit()
+        c.close()
+        return types.SimpleNamespace(returncode=0, stdout='', stderr='')
+
+    monkeypatch.setattr(M.subprocess, 'run', utc_rebuild)
+    assert M.main(args + ['--apply']) == 1
+    assert seen['tz'] == 'America/New_York'
+    assert 'RESULT: FAIL' in capsys.readouterr().out
