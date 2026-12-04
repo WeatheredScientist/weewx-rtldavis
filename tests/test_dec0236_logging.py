@@ -121,3 +121,23 @@ def test_check_reads_without_writing(conf, capsys):
     assert conf.read_text() == before
     out = capsys.readouterr().out
     assert 'debug_rtld = 1' in out and 'logger user.rtldavis: absent' in out
+
+
+def test_nas_takes_a_gain(conf):
+    assert D.main(['dec0236_logging.py', 'nas', str(conf), '0']) == 0
+    assert '    cmd = /usr/local/bin/rtldavis -gain 0 -v -fc 0 -ppm 0' in conf.read_text().splitlines()
+    assert D.main(['dec0236_logging.py', 'nas', str(conf), '445']) == 0
+    assert '    cmd = /usr/local/bin/rtldavis -gain 445 -v -fc 0 -ppm 0' in conf.read_text().splitlines()
+
+
+@pytest.mark.parametrize('bad', ['371', 'x', '-1', '500'])
+def test_nas_refuses_a_gain_off_the_table(conf, bad):
+    before = conf.read_text()
+    assert D.main(['dec0236_logging.py', 'nas', str(conf), bad]) == 2
+    assert conf.read_text() == before
+
+
+def test_only_nas_takes_a_gain(conf):
+    before = conf.read_text()
+    assert D.main(['dec0236_logging.py', 'prod-on', str(conf), '372']) == 2
+    assert conf.read_text() == before

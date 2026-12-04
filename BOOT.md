@@ -43,7 +43,11 @@ the live conf and its rx-baseline copy; heartofgold may drop `/nas-lease`. Tag
 `:v2.4.0-v4l-test`, gain 372, 60 s, `--restart no`, `/volume1/docker/weewx-v4lab`, set up by
 `ops/dec0236_nas_start.sh` at `ef727be`); prod's `debug_rtld = 2` + `[[[user.rtldavis]]]` logger
 since the **00:49:53 ET** restart (`ops/dec0236_logging.py prod-on`). Both log ` data:` frames.
-Burn-in ends 12-05 00:46; **scored window 12-06 00:00 → 12-13 00:00 ET**; one `ops/ab_frames.py`
+**Amended S216:** at gain 372 the V4L caught ~18% of frames vs prod's ~92%, so
+`ops/dec0236_gain_sweep.sh` (detached, ~95 min) picks the NAS gain by a pre-registered rule (arms
+0/207/297/372/445, median of three, ties to 372) and restarts `weewx-v4lab` at the winner;
+results in `/volume1/docker/weewx-v4lab/sweep.log` and `sweep/scores.tsv`. The restart resets the
+burn-in; **scored window stays 12-06 00:00 → 12-13 00:00 ET**; one `ops/ab_frames.py`
 readout after it (pre-registered on ops#440; it judges a reference receiver, never the V4L against
 the v3). **Void if:** antenna move, NAS reboot, any listen on the V4L, prod outage over 1 h, a
 kill/restart of `weewx-v4lab`. **No prod image swap or restart until 12-13.** Revert after: the same
@@ -76,7 +80,9 @@ narrowed to its port: **tell marvin before moving its jack.**
 1. **#620's backfill** (ERR-0013): the archive and InfluxDB `windGust10` from 10-28 to 12-02 23:03 ET;
    exact below raw 20 mph, approximate above (no raw angle archived). A DEC if done. #620 closes
    with a comment now that the fix is in prod.
-2. **DEC-0236's run is live** (above): touch neither receiver; one status poll per session at most
+2. **DEC-0236's run is live** (above). **First: confirm the sweep finished** (`SWEEP DONE` in
+   `sweep.log`), the winner, the restart time, and ` data:` lines at the new gain; if the sweep
+   was posted on ops#440 already, just check it. Then touch neither receiver; one status poll per session at most
    (frame counts by `nasctl grep data:` / `marvinctl grep data:`). On/after 12-13: readout with the
    NAS peak memory, then prod-off + restart, then kill `weewx-v4lab`. **Then #586** (Zaphod receiver, proposed)
    takes the V4L the day after the window ends, on the owner's yes.

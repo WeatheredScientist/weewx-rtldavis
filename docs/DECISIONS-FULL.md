@@ -13517,6 +13517,20 @@ image's Python in a throwaway confined container, fetched from a pinned commit.
 the window rule as written: the burn-in ends 12-05 00:46, so the scored window is **12-06 00:00 to
 12-13 00:00 ET**, readout 12-13. No other term changes.
 
+**Amendment (S216, owner's menu choice, written before any sweep data): the NAS gain is picked by a
+sweep inside the burn-in.** At gain 372 the V4L decoded ~18% of frames (3 to 5 a minute, flat over
+15 min) against prod's ~92% (21 to 22 a minute of a possible ~23.4), with the same ~250 CRC
+failures a minute on both, so the misses are real packets. The shakedown had run at automatic gain
+(the seed's bare `cmd`); 372 was pinned to match prod, but this run judges the NAS stream as a
+reference receiver, so the NAS arm may use its own best gain. **Rule:** arms 0 (automatic), 207, 297,
+372, 445; three rounds (forward, reverse, forward); each block runs the bare decoder 360 s and
+scores frames from 150 s on; per arm the median of three; highest median wins, any arm within 5% of
+it ties, and a tie goes to the gain nearest 372. The winner is used whatever its rate. Mechanism:
+`ops/dec0236_gain_sweep.sh` (detached, one owner command), which then restarts `weewx-v4lab` at
+the winner. The restart resets the 24 h burn-in; it lands before 12-05 00:00, so the window stays
+**12-06 00:00 to 12-13 00:00 ET**. Prod's arm is unchanged (gain 372). The readout also reports
+the sweep's scores. Nothing else changes.
+
 ### What voids or ends the run
 
 - **Void, restart the clock:** any AcuRite or other listen on the V4L, any antenna move, any human
