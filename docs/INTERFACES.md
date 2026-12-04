@@ -58,7 +58,7 @@ unit suffix or none):
 | `windSpeed` | Mean speed for the sample or record. Calm is 0, written, not omitted |
 | `windDir` | Direction the wind blows from, degrees. Omitted while calm: no direction exists without wind (loop: see §1's cache rule) |
 | `windGust` | Peak of the loop samples within the record |
-| `windGust10` | The sensor's own 10-minute gust, when it reports one. Never an alias for `windGust` and never derived from it |
+| `windGust10` | The sensor's own 10-minute gust, when it reports one, with the same speed correction a driver applies to `windSpeed` (this driver: the Envoy table, DEC-0251). Never an alias for `windGust` and never derived from it |
 | `heatindex`, `windchill` | Equal to the air temperature outside their formula's range, not omitted |
 | `radiation` | Global solar irradiance, W/m². Lux is a different quantity: a lux sensor uses `luminosity` or `illuminance`, never this name |
 | `UV` | UV index |
@@ -234,8 +234,9 @@ ships placeholders.
 - **Absent, never zero.** A record without a value has no field. `interval` is not written
   (`OBS_TO_SKIP`); §0's fixed-interval rule stands in for it.
 - **QC flags, sparse.** `<field>_qc` = 1 at the same timestamp and series means "this value was
-  corrected; see `docs/DATA_ERRATA.md`". Today `rain_qc` and `rainRate_qc` exist, and they are
-  independent (two ISS messages). Optional: absence, the common case, means "not corrected." The
+  corrected; see `docs/DATA_ERRATA.md`". Today `rain_qc`, `rainRate_qc`, `windGust_qc`,
+  `windSpeed_qc` (ERR-0006, ERR-0014) and `windGust10_qc` (ERR-0014) exist, all floats, and each is
+  independent (`rain`/`rainRate` and `windGust`/`windGust10` come from different ISS messages). Optional: absence, the common case, means "not corrected." The
   flag is a pointer to the errata log, not a substitute for it.
 - **Repair:** `ops/backfill_influx.py` and `ops/backfill_container.py` write missing points from the
   SQLite archive with this schema, to fill gaps, never to duplicate.

@@ -13507,6 +13507,36 @@ that `data:` lines appear. About a minute's gap; about 31,000 frames a day, a fe
 the same way after the window. The live conf is secret-bearing: edit it in place, never copy it off
 the box.
 
+**Mechanism (S216):** setup step 4 and prod's two edits (and their revert) are made by
+`ops/dec0236_logging.py` (`nas`, `prod-on`, `prod-off`), a line-level editor that leaves every
+other line byte-for-byte and prints only the keys it touches. On the NAS it runs under the
+image's Python in a throwaway confined container, fetched from a pinned commit.
+
+**Started (S216):** NAS `weewx-v4lab` 2026-12-04 00:46:26 ET (`ops/dec0236_nas_start.sh` at
+`ef727be`, logging editor at `5d2fcd3`); prod's edits live with the 00:49:53 ET restart. Applying
+the window rule as written: the burn-in ends 12-05 00:46, so the scored window is **12-06 00:00 to
+12-13 00:00 ET**, readout 12-13. No other term changes.
+
+**Amendment (S216, owner's menu choice, written before any sweep data): the NAS gain is picked by a
+sweep inside the burn-in.** At gain 372 the V4L decoded ~18% of frames (3 to 5 a minute, flat over
+15 min) against prod's ~92% (21 to 22 a minute of a possible ~23.4), with the same ~250 CRC
+failures a minute on both, so the misses are real packets. The shakedown had run at automatic gain
+(the seed's bare `cmd`); 372 was pinned to match prod, but this run judges the NAS stream as a
+reference receiver, so the NAS arm may use its own best gain. **Rule:** arms 0 (automatic), 207, 297,
+372, 445; three rounds (forward, reverse, forward); each block runs the bare decoder 360 s and
+scores frames from 150 s on; per arm the median of three; highest median wins, any arm within 5% of
+it ties, and a tie goes to the gain nearest 372. The winner is used whatever its rate. Mechanism:
+`ops/dec0236_gain_sweep.sh` (detached, one owner command), which then restarts `weewx-v4lab` at
+the winner. The restart resets the 24 h burn-in; it lands before 12-05 00:00, so the window stays
+**12-06 00:00 to 12-13 00:00 ET**. Prod's arm is unchanged (gain 372). The readout also reports
+the sweep's scores. Nothing else changes.
+
+**Sweep result (S216):** 01:46 to 03:19 ET 12-04. Scored frames per 210 s, rounds 1/2/3: gain 0
+60/64/57, 207 0/0/0, 297 5/0/0, 372 15/16/15, 445 36/36/34; medians 60, 0, 0, 15, 36. **Automatic
+gain won outright** (445 is outside the 5% band). 207 and 297 mostly never locked on (no packet in
+two 149 s init windows). `weewx-v4lab` restarted at gain 0 at 03:19:14 ET; its first ten minutes
+logged 16–18 frames a minute against prod's 21–22. Burn-in ends 12-05 03:19; window unchanged.
+
 ### What voids or ends the run
 
 - **Void, restart the clock:** any AcuRite or other listen on the V4L, any antenna move, any human
@@ -14275,3 +14305,82 @@ until a `marvinctl pull`, and none is allowed before the soak ends (DEC-0238, 12
 ### Consequences
 
 The test count drops by 68 (66 + 2); the 17 permanent skips are gone. Rollback is `git mv` back.
+
+## DEC-0251 — Message 9's 10-minute gust goes through the Envoy speed correction (S214)
+
+**Status:** Accepted (owner's menu choice, S214: fold into v2.5.0); built S214 · **Date:** 2026-11-30
+(S214, Opus 5.5) · **Answers:** #620 (dashboard S470) · **Ships in:** v2.5.0 (baked driver layer,
+DEC-0031) · **Applies:** DEC-0224 (`windGust10`), DEC-0247 (the wind-channel gate) · **Records:**
+ERR-0013 · **Touches prod:** nothing until v2.5.0 is released.
+
+### Context
+
+Every wind speed the driver publishes goes through `calc_wind_speed_ec(raw_mph, raw_angle)`, the
+Envoy's correction table. Message 9's gust did not: `data['wind_gust_10'] = gust_raw * MPH_TO_MPS`.
+The table adds +1 mph at almost every angle from raw 6 to 19 mph and 2 to 5 mph at some angles above
+that, so the archive's per-minute `windGust` sat about 1 mph above the ISS's own 10-minute maximum,
+which a true 10-minute maximum cannot do. The dashboard measured it over 1,440 rows (24 h to
+2026-11-26 11:38 ET): exact agreement 14 % as stored, 79 % with +1 above raw 7, and a mean excess of
+about +1.0 mph in every bin from raw 6 to 20. An offset at the table's boundary, not a ratio.
+
+### Decision
+
+1. The gust is stored as `round(calc_wind_speed_ec(gust_raw, pkt[2])) * MPH_TO_MPS`, the same form
+   as message 1's `wind_speed_ec`.
+2. The angle is `pkt[2]`, the packet's current raw direction (every Davis packet carries it). The
+   gust has no angle of its own; between raw 7 and 19 the table is +1 at almost every angle, so the
+   input matters only above that.
+3. The DEC-0247 channel gate and the (0, 0) no-sensor frame are unchanged.
+4. Archived and InfluxDB values from 2026-10-28 (DEC-0224) to v2.5.0's prod start stay raw for now
+   (ERR-0013). Whether to backfill is a separate decision after the release: the archive has only a
+   1-minute vector-mean `windDir`, not the packet's raw angle, so a backfill would be exact below raw
+   20 mph and approximate above it, and InfluxDB would need the same pass.
+
+### Consequences
+
+- One raw value, one corrected value: the gust and the speed agree for the same raw bytes (tested
+  across a speed × angle grid).
+- `windGust10` reads about 1 mph higher from v2.5.0 on, a step in the series that ERR-0013 dates.
+- #584's design (DEC-0245, check B: `windGust10` against received wind) loses a 1 mph systematic bias
+  between its two inputs; its readout should use post-release data or add the table to older rows.
+
+### Alternatives considered
+
+- **A flat +1 mph above raw 6:** matches the dashboard's bins but drops the angle dependence above
+  raw 19, where the table is +2 to +5 at some angles.
+- **Fix it in the dashboard:** the dashboard is Davis-agnostic (dash DEC-0435), and the archive,
+  InfluxDB and every other reader would still carry the raw value.
+- **Correct with the last message-1 angle:** state across packets for no gain; `pkt[2]` is the same
+  quantity from the same packet.
+
+## DEC-0252 — Backfill message 9's Envoy correction into stored `windGust10` (S217)
+
+**Status:** Accepted (owner's go, S217); built S217 (#637); applied 2026-12-04 at 12:03 PM ET, 10,669 rows changed in both stores, PASS, both stores read back independently · **Date:** 2026-12-04 (S217) · **Answers:** #620 · **Applies:** DEC-0251, DEC-0224, DEC-0232, DEC-0032, DEC-0025 · **Records:** ERR-0013 · **Touches prod:** the archive and InfluxDB on marvin, no restart, no image change (DEC-0236's window is untouched).
+
+### Context
+
+DEC-0251 left the stored values raw and made the backfill a separate decision. The archive holds 33,788 `windGust10` rows from 2026-10-28 12:30 to 2026-12-02 22:08 ET (the last before v2.5.0's start), whole-mph, US units; InfluxDB holds the same values as `windGust10_mph`. DEC-0251 said a rule on the value alone is exact below raw 20 mph. That holds only where the angle does not matter: raw 7 to 19 mph is +1 at about 87% of angles and +2 to +4 near the table's south corner.
+
+### Decision
+
+1. Each row's target is `round(calc_wind_speed_ec(raw, raw_angle(angle)))`, using the driver's function imported in the container, never a copy; a three-probe self-check refuses a stand-in. The angle is the `windGustDir` of the strongest per-minute `windGust` among the record and the nine before it (the ten minutes the ISS maximum covers); else the record's `windDir`; else, with no direction at all (272 calm rows), raw plus the table's most common offset for that raw.
+2. The rule was chosen by measurement, not argument. Against the largest `windGust` in each window (windGust is already corrected), over 13,015 rows with a window gust of 5 mph or more, equal / below / above: raw 24/72/4%, flat +1 from raw 6 66/18/16%, table at `windDir` 57/27/16%, **table at the gust's direction 70/18/12%**. Post-v2.5.0 rows, the real thing, score 57/26/16% (228 rows).
+3. Error bound: the table's spread over the chosen angle plus or minus 12 raw-angle units (about 17 degrees) is 0 for 79% of rows, 1 mph for 19%, 2 mph for 1.6%, 3 mph for one row.
+4. Only `windGust10` changes in the archive (no column derives from it); `archive_day_windGust10` is rebuilt for 2026-10-28 to 2026-12-02, with weectl given `TZ=America/New_York`. InfluxDB gets the same field at the same series key and timestamp, plus a sparse float `windGust10_ec_qc = 1` on changed points (DEC-0032's `rain_qc` shape). It is a new name because InfluxDB types a field per shard and an earlier attempt's integer `windGust10_qc` collided with the float one.
+5. Snapshot before any write: an integrity-checked SQLite online backup and a CSV of every affected row's original and target, under `weewx-data/corrections/err0013/`, never overwritten. Targets always derive from the saved originals, so the script is safe to re-run, and `--revert` restores them. InfluxDB is written before the archive. Archive cells match their original within 1e-6 (7,531 stored cells carry unit-conversion residue); a cell holding neither original nor target rolls back the whole transaction.
+6. Validate before the run that counts: the whole apply, re-run, revert and re-apply were rehearsed on an SQLite backup of the live archive with the real weectl (all PASS). That rehearsal found the time-zone fault in item 4 before prod did.
+
+### Consequences
+
+- `windGust10` is continuous across the v2.5.0 boundary within the stated bound; #584's readout can use the whole history.
+- A corrected value is an estimate of what v2.5.0 would have stored, not the ISS's raw packet; the raw values live in the snapshot CSV and ERR-0013.
+- The loop feed (immutable) and external uploaders are untouched; no uploader sent `windGust10`.
+- Four apply attempts failed before the fifth passed (InfluxDB 404 read, two field-type 422s, float residue in the archive match). None moved the archive. The lesson, kept in the design note: rehearse a prod data write on a copy of the real data first.
+- Not read back: the `windGust10_ec_qc` flag, and whether the second attempt left integer `windGust10_qc = 1` points in InfluxDB (the dashboard proxy serves canonical fields only).
+
+### Alternatives considered
+
+- **Flat +1 from raw 6:** 66% agreement against 70%, and wrong by up to 3 mph at the south corner.
+- **The table at the record's `windDir`:** the vector mean of a minute; 57%, worse than flat.
+- **Leave it, date the step (ERR-0013 as written):** cheap, but every `windGust10` chart and the #584 readout carry a 1 mph step for five weeks.
+- **Rewrite from message-1 data:** no raw message 9 was archived; nothing to rewrite from.

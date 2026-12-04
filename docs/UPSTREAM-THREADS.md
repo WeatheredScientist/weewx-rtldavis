@@ -1,11 +1,12 @@
 # Upstream — open contribution threads
 
-**Last updated:** 2026-11-21 (S210d: every row re-read with `gh`; times US Eastern)
+**Last updated:** 2026-12-04 (S217: every row re-read with `gh`; weewx-packages#15, #18 and #19 moved; times US Eastern)
 
-**Needs a reply from us today: none owed.** One optional: jbonzey's 2026-11-19 suggestion on
+**Needs a reply from us today: none owed.** The jbonzey suggestion on
 [weewx-packages#15](https://github.com/weewx-packages/weewx-rtldavis/issues/15) (reject early frames
-relative to the expected arrival time) is what our Go gate already does; a draft with our figures is
-in `docs/upstream/weewx-packages-15-relative-gate.md`, the owner's call to post.
+relative to the expected arrival time) got our reply on 2026-11-21 at 12:32 PM ET, posted from the
+drafted text in `docs/upstream/weewx-packages-15-relative-gate.md`. The 2026-11-24 threads ask
+nothing of us. The devsel patch is not posted and needs the owner's go (see "Ready, not posted").
 
 **Tier 2 — pull by name from `MANIFEST.md`.** Live state for our contributions back to the projects
 this fork descends from. `BOOT.md` carries only the one-line "four open threads" reminder; the
@@ -13,8 +14,9 @@ detail lives here so it doesn't cost a session start.
 
 **Watch for replies.** `lheijst` has not commented on any of our threads (last seen 2026-07-09; no
 reply to the 2026-11-18 close offer on #15). `weewx-influx2` has been quiet since 2023, so that one
-may simply sit. As of 2026-11-21 the open PRs below show no lheijst or david-lutz activity at all;
-the only movement upstream is hilman2's 2026-10-21 comments and the weewx-packages test threads.
+may simply sit. As of 2026-12-04 the open PRs below show no lheijst or david-lutz activity at all;
+the only movement upstream is hilman2's 2026-10-21 comments and the weewx-packages threads
+(#15, #18 and #19), which moved 2026-11-19 through 2026-11-24.
 
 **Etiquette (DEC-0034, and the S38 litmus test):** state the fork honestly — modification notices,
 the `+ws` version suffix, `CHANGES-FROM-UPSTREAM.md`. Drafts are owner-reviewed before posting and
@@ -110,8 +112,33 @@ conflate them, and don't commit the drafts.
   [#19](https://github.com/weewx-packages/weewx-rtldavis/issues/19) (a failed tune is never
   retried), both open; weewx-packages v0.23.0 released 2026-11-17 (adds fractional wind speed). This
   is the same mechanism as our DEC-0229 gate (100 ms off schedule, three drops in prod, none with a
-  gap), so we have figures they lack: **optional reply, draft ready**, owner's call. Relevant to the
-  December A/B: the Python arm should be tested with and without an early-frame guard.
+  gap). Our reply posted 2026-11-21 at 12:32 PM ET (comment on the thread, from the owner's
+  account): the gate relative to expected arrival, the seven drops since 11-04, the one CRC-valid
+  noise frame that got past it on 11-20, and the on-schedule phantom gust it cannot catch.
+  Since then (read 2026-12-04): cdavis289's Phase C2 ran 2026-11-19 to 11-24 with the 300 ms
+  early-arrival guard (commit `eb9306c`; testing used Python commit `d018260`) against Go. Python logged
+  zero synchronization losses over 143+ hours, 1,713 matched five-minute intervals, average
+  reception 99.912% Python against 99.852% Go. He says he cannot attribute the stability to the
+  guard (no suppression count was recorded), and the root cause of the earlier losses is still
+  unconfirmed. He is moving his production station to Python (posted 2026-11-24 at 6:39 PM ET) and
+  plans to take in v0.23.0 and drop the A/B scaffolding. Nothing in it asks us for anything. Our
+  December A/B is still ours to run: the Python arm should be tested with and without an
+  early-frame guard.
+  - #18 (jbonzey, final comparison posted 2026-11-24 at 7:05 AM ET): on one antenna through a
+    splitter for about a week, Python 0.22.2 with his retry patch missed fewer than half as many
+    packets as Go rtldavis 0.15 in both antenna locations. He is moving his production station to
+    Python. Still OPEN.
+  - #19 (jbonzey): a failed tune was never retried, so each one cost a packet. His two-line
+    retry patch held about a week at 99.97% reception with no re-syncs. He says it is the only
+    change he would ask for. Still OPEN. Relevant to our December A/B: the Python arm should run
+    with this retry in place, or the comparison is against a known bug.
+
+## Ready, not posted
+
+- Devsel patch (`patch/rtldavis-devsel.patch`, DEC-0235): `-d` device selection and the `doctor`
+  device listing in the Go decoder. `CHANGES-FROM-UPSTREAM.md` marks it as belonging upstream. Not
+  posted, no thread yet, no draft filed in `docs/upstream/`. Posting needs the owner's explicit go
+  first, and the target repo is still open.
 
 ## Posted / closed
 

@@ -143,6 +143,9 @@
 #   2026-11-24  DEC-0247 (no version bump until the next release): the process sweep guards each
 #               PID; message 9's gust is published only from the wind channel; a failed
 #               thermistor decode is no reading, not 24 C.
+#   2026-11-30  #620: message 9's gust takes the Envoy speed correction with pkt[2] as the
+#               angle, like message 1's speed (DEC-0251).
+#   2026-12-02  ws.10 -> ws.11 for the v2.5.0 release.
 #
 #   Full narrative, rationale and upstreaming status: CHANGES-FROM-UPSTREAM.md.
 #   Some of these fixes are offered upstream; this fork ships them in the meantime.
@@ -247,7 +250,7 @@ DRIVER_NAME = 'Rtldavis'
 # up with every behavior change to this file (README rule 1, #406). Never
 # report a bare '0.20' from this file -- it is not stock upstream and must not
 # claim to be (see the modification notice above and CHANGES-FROM-UPSTREAM.md).
-DRIVER_VERSION = '0.20+ws.10'
+DRIVER_VERSION = '0.20+ws.11'
 DRIVER_UPSTREAM = 'lheijst 0.20'
 
 weewx.units.obs_group_dict['frequency'] = 'group_frequency'
@@ -2646,7 +2649,13 @@ class RtldavisDriver(weewx.drivers.AbstractDevice, weewx.engine.StdService):
                               (gust_raw, gust_index_raw))
                     # A 10-minute maximum, so it goes to windGust10 and never to
                     # windGust (#481, DEC-0224). The index has no WeeWX field.
-                    data['wind_gust_10'] = gust_raw * MPH_TO_MPS
+                    # Corrected by the same Envoy table as message 1's speed
+                    # (DEC-0251, #620): stored raw it read ~1 mph below windGust.
+                    # The gust has no angle of its own; pkt[2] is this packet's
+                    # current raw direction, the nearest input. Raw 7 to 19 mph
+                    # is +1 at almost every angle, so it matters only above that.
+                    gust_ec = round(calc_wind_speed_ec(gust_raw, pkt[2]))
+                    data['wind_gust_10'] = gust_ec * MPH_TO_MPS
             elif message_type == 0xA:
                 # outside humidity
                 # message examples:
