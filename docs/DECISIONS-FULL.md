@@ -14352,3 +14352,35 @@ about +1.0 mph in every bin from raw 6 to 20. An offset at the table's boundary,
   InfluxDB and every other reader would still carry the raw value.
 - **Correct with the last message-1 angle:** state across packets for no gain; `pkt[2]` is the same
   quantity from the same packet.
+
+## DEC-0252 — Backfill message 9's Envoy correction into stored `windGust10` (S217)
+
+**Status:** Accepted (owner's go, S217); built S217 (#637); applied 2026-12-04 at 12:03 PM ET, 10,669 rows changed in both stores, PASS, both stores read back independently · **Date:** 2026-12-04 (S217) · **Answers:** #620 · **Applies:** DEC-0251, DEC-0224, DEC-0232, DEC-0032, DEC-0025 · **Records:** ERR-0013 · **Touches prod:** the archive and InfluxDB on marvin, no restart, no image change (DEC-0236's window is untouched).
+
+### Context
+
+DEC-0251 left the stored values raw and made the backfill a separate decision. The archive holds 33,788 `windGust10` rows from 2026-10-28 12:30 to 2026-12-02 22:08 ET (the last before v2.5.0's start), whole-mph, US units; InfluxDB holds the same values as `windGust10_mph`. DEC-0251 said a rule on the value alone is exact below raw 20 mph. That holds only where the angle does not matter: raw 7 to 19 mph is +1 at about 87% of angles and +2 to +4 near the table's south corner.
+
+### Decision
+
+1. Each row's target is `round(calc_wind_speed_ec(raw, raw_angle(angle)))`, using the driver's function imported in the container, never a copy; a three-probe self-check refuses a stand-in. The angle is the `windGustDir` of the strongest per-minute `windGust` among the record and the nine before it (the ten minutes the ISS maximum covers); else the record's `windDir`; else, with no direction at all (272 calm rows), raw plus the table's most common offset for that raw.
+2. The rule was chosen by measurement, not argument. Against the largest `windGust` in each window (windGust is already corrected), over 13,015 rows with a window gust of 5 mph or more, equal / below / above: raw 24/72/4%, flat +1 from raw 6 66/18/16%, table at `windDir` 57/27/16%, **table at the gust's direction 70/18/12%**. Post-v2.5.0 rows, the real thing, score 57/26/16% (228 rows).
+3. Error bound: the table's spread over the chosen angle plus or minus 12 raw-angle units (about 17 degrees) is 0 for 79% of rows, 1 mph for 19%, 2 mph for 1.6%, 3 mph for one row.
+4. Only `windGust10` changes in the archive (no column derives from it); `archive_day_windGust10` is rebuilt for 2026-10-28 to 2026-12-02, with weectl given `TZ=America/New_York`. InfluxDB gets the same field at the same series key and timestamp, plus a sparse float `windGust10_ec_qc = 1` on changed points (DEC-0032's `rain_qc` shape). It is a new name because InfluxDB types a field per shard and an earlier attempt's integer `windGust10_qc` collided with the float one.
+5. Snapshot before any write: an integrity-checked SQLite online backup and a CSV of every affected row's original and target, under `weewx-data/corrections/err0013/`, never overwritten. Targets always derive from the saved originals, so the script is safe to re-run, and `--revert` restores them. InfluxDB is written before the archive. Archive cells match their original within 1e-6 (7,531 stored cells carry unit-conversion residue); a cell holding neither original nor target rolls back the whole transaction.
+6. Validate before the run that counts: the whole apply, re-run, revert and re-apply were rehearsed on an SQLite backup of the live archive with the real weectl (all PASS). That rehearsal found the time-zone fault in item 4 before prod did.
+
+### Consequences
+
+- `windGust10` is continuous across the v2.5.0 boundary within the stated bound; #584's readout can use the whole history.
+- A corrected value is an estimate of what v2.5.0 would have stored, not the ISS's raw packet; the raw values live in the snapshot CSV and ERR-0013.
+- The loop feed (immutable) and external uploaders are untouched; no uploader sent `windGust10`.
+- Four apply attempts failed before the fifth passed (InfluxDB 404 read, two field-type 422s, float residue in the archive match). None moved the archive. The lesson, kept in the design note: rehearse a prod data write on a copy of the real data first.
+- Not read back: the `windGust10_ec_qc` flag, and whether the second attempt left integer `windGust10_qc = 1` points in InfluxDB (the dashboard proxy serves canonical fields only).
+
+### Alternatives considered
+
+- **Flat +1 from raw 6:** 66% agreement against 70%, and wrong by up to 3 mph at the south corner.
+- **The table at the record's `windDir`:** the vector mean of a minute; 57%, worse than flat.
+- **Leave it, date the step (ERR-0013 as written):** cheap, but every `windGust10` chart and the #584 readout carry a 1 mph step for five weeks.
+- **Rewrite from message-1 data:** no raw message 9 was archived; nothing to rewrite from.
