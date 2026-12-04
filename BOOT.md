@@ -85,8 +85,10 @@ does not release a commit or merge: the owner answers in that session's own wind
    `eh_rollup` row (should say 9 mph, not 28); nobody has checked it yet. dash#1490's proxy deploy is
    the dashboard's own.
 3. **Decisions and design:** ops#488 (dash fixing, hlf#724); ops#449 closes when the sweep reads
-   `dev`; optional Go patch (exit when `ReadAsync` returns, its own DEC). C3: confirm-on-reject on
-   held `claude/c3-rain-confirm-a9f413` (`454f638`, DEC-0249, cap 45), its own minor.
+   `dev`; optional Go patch (exit when `ReadAsync` returns, its own DEC). **DEC-0249 (C3) is on
+   `dev` since S218**: its own minor image after 12-13, with prod's live `[StdQC]` rain 0.3 → 0.6
+   owner-run at the same restart (`docs/RAIN-CAP-DESIGN.md` §7). The held branch and its worktree
+   can go once that PR merges.
 4. **Upstream:** `docs/UPSTREAM-THREADS.md` refreshed S217 (#639); owner replies and the devsel
    patch on the owner's go.
 5. The owner's shell sets `CHECK_SECRETS_REQUIRE_IDENTIFIERS=1`: a worktree needs
@@ -125,4 +127,4 @@ design call arises.
 §1 any tool's zero/green · §2 any PR, merge or handoff write · §3 NAS, marvin or campaign · §4
 judging live, dead or shipped.
 
-_Last updated: 2026-12-04 (S217)._
+_Last updated: 2026-12-04 (S218)._
