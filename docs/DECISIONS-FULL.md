@@ -13531,6 +13531,12 @@ the winner. The restart resets the 24 h burn-in; it lands before 12-05 00:00, so
 **12-06 00:00 to 12-13 00:00 ET**. Prod's arm is unchanged (gain 372). The readout also reports
 the sweep's scores. Nothing else changes.
 
+**Sweep result (S216):** 01:46 to 03:19 ET 12-04. Scored frames per 210 s, rounds 1/2/3: gain 0
+60/64/57, 207 0/0/0, 297 5/0/0, 372 15/16/15, 445 36/36/34; medians 60, 0, 0, 15, 36. **Automatic
+gain won outright** (445 is outside the 5% band). 207 and 297 mostly never locked on (no packet in
+two 149 s init windows). `weewx-v4lab` restarted at gain 0 at 03:19:14 ET; its first ten minutes
+logged 16–18 frames a minute against prod's 21–22. Burn-in ends 12-05 03:19; window unchanged.
+
 ### What voids or ends the run
 
 - **Void, restart the clock:** any AcuRite or other listen on the V4L, any antenna move, any human
