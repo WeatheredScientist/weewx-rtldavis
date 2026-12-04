@@ -18,6 +18,7 @@ USAGE (run as the config's owner, in place; no copy)
 
     python3 ops/dec0236_logging.py check    CONF   # print the touched keys' current values
     python3 ops/dec0236_logging.py nas      CONF   # archive_interval 60, gain 372, debug 2, logger
+    python3 ops/dec0236_logging.py nas      CONF GAIN  # the same at another tuner gain (S216 sweep)
     python3 ops/dec0236_logging.py prod-on  CONF   # debug_rtld 2 + the logger
     python3 ops/dec0236_logging.py prod-off CONF   # debug_rtld 1, logger removed (the revert)
 
@@ -32,7 +33,11 @@ The image's Python runs it in a throwaway container with the data directory moun
 import re
 import sys
 
-NAS_CMD = '/usr/local/bin/rtldavis -gain 372 -v -fc 0 -ppm 0'
+NAS_CMD = '/usr/local/bin/rtldavis -gain %d -v -fc 0 -ppm 0'
+NAS_GAIN = 372
+# The R820T/R828D gain table in tenths of a dB, plus 0 (rtldavis: automatic gain).
+GAINS = (0, 9, 14, 27, 37, 77, 87, 125, 144, 157, 166, 197, 207, 229, 254, 280, 297, 328, 338,
+         364, 372, 386, 402, 421, 434, 439, 445, 480, 496)
 LOGGER_HEAD = '        [[[user.rtldavis]]]'
 LOGGER = [LOGGER_HEAD,
           '            level = DEBUG',
@@ -136,7 +141,7 @@ def report(lines, mode):
     return out
 
 
-def apply(lines, mode):
+def apply(lines, mode, gain=NAS_GAIN):
     """Edit `lines` (no newlines) in place for `mode`; return the change lines to print."""
     changes = []
 
@@ -147,7 +152,7 @@ def apply(lines, mode):
 
     if mode == 'nas':
         setk('StdArchive', 'archive_interval', '60')
-        setk('Rtldavis', 'cmd', NAS_CMD)
+        setk('Rtldavis', 'cmd', NAS_CMD % gain)
     if mode in ('nas', 'prod-on'):
         setk('Rtldavis', 'debug_rtld', '2')
         if add_logger(lines):
@@ -160,7 +165,16 @@ def apply(lines, mode):
 
 
 def main(argv):
-    if len(argv) != 3 or argv[1] not in ('check', 'nas', 'prod-on', 'prod-off'):
+    modes = ('check', 'nas', 'prod-on', 'prod-off')
+    ok = (len(argv) == 3 and argv[1] in modes) or (len(argv) == 4 and argv[1] == 'nas')
+    gain = NAS_GAIN
+    if ok and len(argv) == 4:
+        try:
+            gain = int(argv[3])
+        except ValueError:
+            gain = -1
+        ok = gain in GAINS
+    if not ok:
         print(__doc__.split('USAGE')[1].split('Each mode')[0].strip())
         return 2
     mode, path = argv[1], argv[2]
@@ -174,7 +188,7 @@ def main(argv):
         if mode == 'check':
             print('\n'.join(report(lines, mode)))
             return 0
-        changes = apply(lines, mode)
+        changes = apply(lines, mode, gain)
     except ShapeError as e:
         print('dec0236_logging: %s; nothing written' % e)
         return 2
