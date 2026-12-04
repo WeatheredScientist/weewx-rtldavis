@@ -13512,6 +13512,11 @@ the box.
 other line byte-for-byte and prints only the keys it touches. On the NAS it runs under the
 image's Python in a throwaway confined container, fetched from a pinned commit.
 
+**Started (S216):** NAS `weewx-v4lab` 2026-12-04 00:46:26 ET (`ops/dec0236_nas_start.sh` at
+`ef727be`, logging editor at `5d2fcd3`); prod's edits live with the 00:49:53 ET restart. Applying
+the window rule as written: the burn-in ends 12-05 00:46, so the scored window is **12-06 00:00 to
+12-13 00:00 ET**, readout 12-13. No other term changes.
+
 ### What voids or ends the run
 
 - **Void, restart the clock:** any AcuRite or other listen on the V4L, any antenna move, any human
