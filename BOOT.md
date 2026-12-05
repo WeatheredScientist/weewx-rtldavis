@@ -80,9 +80,9 @@ does not release a commit or merge: the owner answers in that session's own wind
    numbers**, so strip `^[0-9]*:` before matching the date, or it reads a false zero). **12-13:**
    readout with the NAS peak memory, once marvin is back from HoG's UPS plug-pull that day. **Mon
    12-14:** prod-off + restart (ops#440, S220; also loads the `lease_dir` conf and the
-   unit's `RTLSDR_DEVICE`), then kill `weewx-v4lab`. HoG's schedule inside the window: marvin reboot
-   12-05 (no weewx deploys, pulls or restarts on marvin that day), Eddie update 12-07 (~45 s gap),
-   marvin reboot 12-12; none voids DEC-0236 unless prod is out over 1 h. **Then #586** (Zaphod receiver, proposed)
+   unit's `RTLSDR_DEVICE`), then kill `weewx-v4lab`. marvin rebooted 12-05 2:06 PM ET (4 records lost, prod
+   confirmed back). Still due from HoG: Eddie update 12-07 (~45 s gap), marvin reboot 12-12; none
+   voids DEC-0236 unless prod is out over 1 h. **Then #586** (Zaphod receiver, proposed)
    takes the V4L the day after the window ends, on the owner's yes.
 2. **`s202-v4l-test` retires to a tag** (owner, S220). It is one Dockerfile commit (`3834fb2`):
    librtlsdr v2.0.3 (on `dev` since #623, in prod) plus rtl_433 25.12 (branch-only). It stays while
