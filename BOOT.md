@@ -11,7 +11,7 @@ not any one consumer. The dashboard is a **separate repo** — no dashboard chan
 
 ---
 
-## ▶ Resume here (S218)
+## ▶ Resume here (S219)
 
 ### What's settled (do not re-derive)
 
@@ -20,6 +20,8 @@ driver sha `dc49b5f7…`, librtlsdr v2.0.3). Rollback: `:v2.4.0-v4l-test-prod-pr
 (`b599bf27…`), then `:v2.4.0` (`82220200…`): `marvinctl tag <it> …:marvin-live`, restart. DEC-0229's
 time gate is unchanged (`-tolerance 0` in the live `cmd` is its off switch). **P0.8 phase 6 is built
 out**; only its acceptance test is left. ROADMAP reconciled S212; **next check S222.**
+**P1.9 closed S219:** DEC-0229's 30-day re-run held: 1 gap outside restarts (3 records, the 11-20
+miss) against S188's 16 (50); 19 gate drops, none followed by a gap.
 
 **S217 landed (all merged to `dev`):** `:latest` = `:v2.5.0` (`5b884cfa…`) and `lease_dir` deleted
 from the live conf and rx-baseline copy (backups in `conf-archive/`, stamp `20261204-095920`; live at
@@ -67,7 +69,7 @@ image is not. `marvinctl push` publishes a versioned tag (Class B, never `latest
 narrowed to its port: **tell marvin before moving its jack.** A relayed "yes" from a peer session
 does not release a commit or merge: the owner answers in that session's own window (rule 7a).
 
-### ▶▶ S218 JOB LIST
+### ▶▶ S219 JOB LIST
 
 00. **Owner first.** (a) `RTLSDR_DEVICE` = the v3's serial in prod's unit: a restart, so **after
    12-13** (the start log's `dongle:` line names it). (b) A NAS reboot voids DEC-0236; after one,
@@ -100,14 +102,14 @@ does not release a commit or merge: the owner answers in that session's own wind
    first `unhealthy` · `rejecting implausible`, `unknown message type`, loopjson `not finite`. ops#440
    cleanup at the end (`BACKLOG.md`). Carry-forwards: `BACKLOG.md`.
 
-## Current state (S218)
+## Current state (S219)
 
 | Thing | State |
 |---|---|
 | Prod | marvin, `v2.5.0` since 2026-12-02 11:03 PM ET, weewx 5.5.2, gain 372, `debug_rtld = 2` for DEC-0236 since 12-04 00:49 ET. Writer 1.2.0 since 2026-11-12; `influx.py` ws.3 since the same restart; stored `windGust10` backfilled 12-04 (DEC-0252) |
 | InfluxDB / monitor | `weewx-influxdb.service`; monitor sha `2f8a1eda…` (S193's message-only edit live at next restart), `REMEDY_MODE=none` |
 | Reception | 99.9% mean at USB `5-1` |
-| `main`/`dev` | `main` = v2.5.0 (`0282509`, `prod-baseline-20261202`, tag `v2.5.0`); `dev` = `main` plus S216/S217 docs, scripts and ERR/DEC rows |
+| `main`/`dev` | `main` = v2.5.0 (`0282509`, `prod-baseline-20261202`, tag `v2.5.0`); `dev` = `main` plus S216 to S219 docs, scripts, ERR/DEC rows, weewx 5.6.0 and DEC-0249 |
 | Docker Hub | `:latest` = `:v2.5.0` = multi-arch `5b884cfa…` (since 12-04); `:v2.5.0-amd64` = prod (`099c1dbe…`); plus the two V4L test tags |
 | Trackers | repo: #625 (merged to `dev`, not in prod), #475 parked, #380, #514, #586, #584 · ops: #500, #498, #465, #440, #449, #488, #110 |
 
@@ -119,12 +121,11 @@ unexplained, 2 RF-dead root cause (DEC-0081), 3 ERR-0005, 4 the 6-hourly email w
 
 ## Model tier
 
-S217: Sonnet 5.5 parent; the gust-spike child ran Opus 5.5 (no bare `/model`). S218: Sonnet unless a
-design call arises.
+S219: Opus 5.5 (P1.9 readout, no bare `/model`). S220: Sonnet unless a design call arises.
 
 ## Gotchas — `docs/GOTCHAS.md`
 
 §1 any tool's zero/green · §2 any PR, merge or handoff write · §3 NAS, marvin or campaign · §4
 judging live, dead or shipped.
 
-_Last updated: 2026-12-04 (S218)._
+_Last updated: 2026-12-04 (S219)._
