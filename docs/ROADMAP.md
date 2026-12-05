@@ -221,7 +221,7 @@ tar deletion, ops#260 step 4) closed S126. Checklist, times and the S125 details
 
 # MEDIUM TERM (P2–P3) — after v2.0.11
 
-## P1.9 — Fix corruption at the decoder (Go), not only downstream (S156–) — 🔶 REOPENED S188: steps 1–3 done, step 4 in prod since S190 (v2.4.0, DEC-0229), its 30-day re-run due about 2026-12-04
+## P1.9 — Fix corruption at the decoder (Go), not only downstream (S156–) — ✅ CLOSED (S219): steps 1–4 done; DEC-0229's 30-day re-run held (1 gap outside restarts, 3 records, against S188's 16 and 50)
 P1 closed every corruption class with filters in the Python driver; the source is in the Go decoder
 and is still there. What the Go side has shown, and where each stands:
 
@@ -257,7 +257,12 @@ Steps, in order:
 - [x] **Offer upstream** *(S180, 2026-10-29, owner's go: the mechanism posted as a comment on
       lheijst/rtldavis#2, pointing at `patch/rtldavis-burstgate.patch`; no PR, the repo is quiet
       since 2023 and the continuation has its own gate)*.
-- [ ] #536 **Time gate.** *(measured and designed S188; DEC-0229 accepted and built S189; in prod
+- [x] #536 **Time gate.** *(**30-day re-run S219, closed:** 11-04 18:36 to 12-04 18:36 ET by
+      `ops/garbage_gap_corr.py`, the S188 script: outside the five restarts and deploys, 1 gap and 3
+      records missing, against S188's 16 and 50; no silent gap, against 4; the gate dropped 19 frames,
+      none followed by a gap, and passed 1 (11-20, 83.6 mph), 5% against the 7% a 100 ms window
+      admits; the post-soak burst of drops subsided to the 0.4 a day base rate by 11-25. A tighter
+      tolerance would save about one 3-record gap a month: its own DEC, not planned.)* *(measured and designed S188; DEC-0229 accepted and built S189; in prod
       since 2026-11-04 18:36:38 ET as v2.4.0, S190; fifteen live drops to 11-25 07:57 ET (three to
       11-14, four 11-18 to 11-21, eight 11-23 to 11-25, read S212), none followed by a gap (seven of them in the 48 h after the
       11-23 soak swap, against eight in the 18.6 days before it, with CRC failures per minute unchanged:
