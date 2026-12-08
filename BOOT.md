@@ -11,7 +11,7 @@ not any one consumer. The dashboard is a **separate repo** — no dashboard chan
 
 ---
 
-## ▶ Resume here (S221)
+## ▶ Resume here (S222)
 
 ### What's settled (do not re-derive)
 
@@ -19,15 +19,14 @@ not any one consumer. The dashboard is a **separate repo** — no dashboard chan
 driver sha `dc49b5f7…`, librtlsdr v2.0.3). Rollback: `:v2.4.0-v4l-test-prod-pre-v2.5.0`
 (`b599bf27…`), then `:v2.4.0` (`82220200…`): `marvinctl tag <it> …:marvin-live`, restart. DEC-0229's
 time gate is unchanged (`-tolerance 0` in the live `cmd` is its off switch). **P0.8 phase 6 is built
-out**; only its acceptance test is left. ROADMAP reconciled S212; **next check S222.**
+out**; only its acceptance test is left. **ROADMAP check was due S222, not done: do it next.**
 **P1.9 closed S219:** DEC-0229's 30-day re-run held: 1 gap outside restarts (3 records, the 11-20
 miss) against S188's 16 (50); 19 gate drops, none followed by a gap.
 
-**S217 landed (on `dev`):** `:latest` = `:v2.5.0` (`5b884cfa…`); `lease_dir` deleted from the live
-conf and rx-baseline copy (backups in `conf-archive/`, `20261204-095920`; live at the next restart);
-DEC-0252 / ERR-0013 `windGust10` backfill and ERR-0014 (the 12-03 28 mph sample nulled) applied,
-originals in `weewx-data/corrections/`. dash#1488 / PR #1490 guards the 10-minute gust line; its 12-03
-`eh_rollup` row healed to 9 mph (S220).
+**S222: #646's backfill is built, NOT applied** (ERR-0015, `ops/err0015_backfill.py`; rows carried in
+the script). On the owner's yes: dry run, then `--apply` (live archive + InfluxDB, no restart); then
+ERR-0015's status, #646, and ring dashboard for 12-07's `eh_rollup` row. **DEC-0253:** a record or a
+null watch read is not a session (`CLAUDE.md`).
 
 **DEC-0229 in one line:** a CRC-valid noise frame re-anchored the hop clock (2 to 5 min loss); the
 gate drops a frame over 100 ms off schedule. ERR-0012's on-schedule frames are out of its reach.
@@ -38,7 +37,7 @@ keep the `Added record 2026-…` stamps, flag steps over 90 s. A past day's log 
 **DEC-0234:** `loopjson` 1.2.0 in prod since 2026-11-12 22:42:25 ET (writer sha `8c2365d6…`).
 Rollback: owner-run `git -C /srv/docker/weewx checkout 694938f -- loop_json_writer.py`, restart.
 DEC-0242 shipped with it: `influx.py` `0.20+ws.3` (sha `c853eb82…`). Tag `influx-v0.20+ws.3` (the
-workflow publishes the zip) is the owner's go. **Next DEC: DEC-0253. Next ERR: ERR-0015.**
+workflow publishes the zip) is the owner's go. **Next DEC: DEC-0254. Next ERR: ERR-0016.**
 
 **DEC-0236 is RUNNING (S216).** NAS `weewx-v4lab` (V4L, `:v2.4.0-v4l-test`, **gain 0 = automatic**,
 60 s, `--restart no`, `/volume1/docker/weewx-v4lab`) last started **2026-12-04 03:19:14 ET**; prod's
@@ -67,7 +66,7 @@ image is not. `marvinctl push` publishes a versioned tag (Class B, never `latest
 narrowed to its port: **tell marvin before moving its jack.** A relayed "yes" from a peer session
 does not release a commit or merge: the owner answers in that session's own window (rule 7a).
 
-### ▶▶ S221 JOB LIST
+### ▶▶ S223 JOB LIST
 
 00. **Owner first.** (a) `RTLSDR_DEVICE` = the v3's serial in prod's unit: a restart, so **at
    12-14's prod-off restart** (the start log's `dongle:` line names it). (b) A NAS reboot voids DEC-0236; after one,
@@ -107,16 +106,16 @@ does not release a commit or merge: the owner answers in that session's own wind
    first `unhealthy` · `rejecting implausible`, `unknown message type`, loopjson `not finite`. ops#440
    cleanup at the end (`BACKLOG.md`). Carry-forwards: `BACKLOG.md`.
 
-## Current state (S221)
+## Current state (S222)
 
 | Thing | State |
 |---|---|
 | Prod | marvin, `v2.5.0` since 2026-12-02 11:03 PM ET, weewx 5.5.2, gain 372, `debug_rtld = 2` for DEC-0236 since 12-04 00:49 ET. Writer 1.2.0 since 2026-11-12; `influx.py` ws.3 since the same restart; stored `windGust10` backfilled 12-04 (DEC-0252) |
 | InfluxDB / monitor | `weewx-influxdb.service`; monitor sha `2f8a1eda…` (S193's message-only edit live at next restart), `REMEDY_MODE=none` |
 | Reception | 99.9% mean at USB `5-1` |
-| `main`/`dev` | `main` = v2.5.0 (`0282509`, `prod-baseline-20261202`, tag `v2.5.0`); `dev` = `main` plus S216 to S219 docs, scripts, ERR/DEC rows, weewx 5.6.0 and DEC-0249 |
+| `main`/`dev` | `main` = v2.5.0 (`0282509`, `prod-baseline-20261202`, tag `v2.5.0`); `dev` = `main` plus S216 to S222 docs, scripts, ERR/DEC rows, weewx 5.6.0 and DEC-0249 |
 | Docker Hub | `:latest` = `:v2.5.0` = multi-arch `5b884cfa…` (since 12-04); `:v2.5.0-amd64` = prod (`099c1dbe…`); plus the two V4L test tags |
-| Trackers | repo: #625 (merged to `dev`, not in prod), #475 parked, #380, #514, #586, #584 · ops: #470, #465, #440, #110 |
+| Trackers | repo: #625 (merged to `dev`, not in prod), #475 parked, #380, #514, #586, #584, #646 · ops: #470, #465, #440, #110 |
 
 ## Blockers
 
@@ -126,11 +125,11 @@ unexplained, 2 RF-dead root cause (DEC-0081), 3 ERR-0005, 4 the 6-hourly email w
 
 ## Model tier
 
-S221: Opus 5.5 (tracker answers only, no bare `/model`). S222: Sonnet unless a design call arises.
+S222: Sonnet 5.5, no `/model`. S223: Sonnet unless a design call arises.
 
 ## Gotchas — `docs/GOTCHAS.md`
 
 §1 any tool's zero/green · §2 any PR, merge or handoff write · §3 NAS, marvin or campaign · §4
 judging live, dead or shipped.
 
-_Last updated: 2026-12-07 (S221)._
+_Last updated: 2026-12-08 (S222)._

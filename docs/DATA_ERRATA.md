@@ -816,3 +816,18 @@ the measurement.
   `eaglehunt-ops#357`). Nothing re-keys.
 - **Correction status:** ⛔ not corrected, deliberately. Pre-boundary rows are honest records of what
   weewx computed at the time; no measured value exists for them.
+
+## ERR-0015 — 2026-12-07 00:30 to 01:04 ET: 35 missing records (host outage), backfill from a second receiver
+
+| Field | Value |
+|---|---|
+| **Observed (bad)** | No archive record or InfluxDB point for the 35 minutes **2026-12-07 00:30 to 01:04 EST** (epochs `1796621400` to `1796623440`). **0.11 in** of rain fell in them and was never booked: after the restart prod had no earlier bucket count to compare with. The day reads 0.19 in; InfluxDB's `dayRain_in`, `rain24_in` and `hourRain_in` on later points are short by the same rain. |
+| **Corrected** | **Not applied yet.** `ops/err0015_backfill.py` (owner's request, #646) inserts the 35 records from `weewx-v4lab`, a second receiver of the same ISS, into the archive and InfluxDB (flag `err0015_backfill_qc = 1`), and raises the running totals on the later points. 12-07 then reads **0.30 in**. |
+| **Filled** | What the ISS transmits and what derives from it alone. Prod's radiation and UV floors (DEC-0080, DEC-0200) are applied in the script. |
+| **Left NULL** | `barometer`, `pressure`, `altimeter`, `inTemp`, `windGust10` (the second receiver has none); `ET`, `maxSolarRad`, `cloudbase` (it runs with placeholder coordinates); `rxCheckPercent` (its reception, not prod's). |
+| **Evidence it is the same station** | 6,413 shared minutes from 12-04 to 12-08: mean outdoor temperature difference 0.03 °F, mean wind speed difference 0.02 mph, rain totals 0.98 in and 0.98 in. |
+| **Root cause** | The host's NVMe drive dropped off the bus and the box needed a power cycle. Not a receiver or driver fault. |
+| **Limits** | The values are a second receiver's, with its own sampling minute by minute. Copies already sent to external networks have the gap and stay that way. |
+
+**Provenance:** reported by the host's maintainer in #646 on 2026-12-07; measured in S222 from copies
+of both archives. Prod's archive passed `PRAGMA integrity_check`.

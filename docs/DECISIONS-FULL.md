@@ -14417,3 +14417,26 @@ DEC-0251 left the stored values raw and made the backfill a separate decision. T
 - **The table at the record's `windDir`:** the vector mean of a minute; 57%, worse than flat.
 - **Leave it, date the step (ERR-0013 as written):** cheap, but every `windGust10` chart and the #584 readout carry a 1 mph step for five weeks.
 - **Rewrite from message-1 data:** no raw message 9 was archived; nothing to rewrite from.
+
+---
+
+## DEC-0253 — When no session is owed: records, null watch reads and the session number (ops#510)
+
+**Status:** Accepted (owner's yes, 2026-12-08) · **Date:** 2026-12-08 (S222) · **Amends:** DEC-0052, DEC-0112 · **Adopts:** OPS-DEC-0275, OPS-DEC-0276
+
+### Context
+
+HLF measured that most of its sessions only recorded facts, and ops counted 48% of weewx's `S<n>` commits over 30 days as docs-only (an upper bound: design documents count). `CLOSEOUT-TEMPLATE.md` §When no session is owed offers each repo three rules (ops#510).
+
+### Decision
+
+Adopt all three as written, with OPS-DEC-0276: `dev` is PR-protected, so after a merge a record is an issue comment and the `BOOT.md` line rides the next PR. The rules' text is in `CLAUDE.md` §Session ritual. A watch with no issue logs its dated line in `BACKLOG.md`.
+
+### Consequences
+
+- Fewer numbered sessions and fewer closeout PRs. `BOOT.md` can trail a recorded fact until the next PR; the issue comment is the record meanwhile.
+- Unchanged: the green gate, pause-before-commit, the second read, the append-only decision log and BOOT's cap.
+
+### Alternatives considered
+
+- **Decline:** keeps one pointer that never trails, at the cost of a session and a PR for each recorded fact.

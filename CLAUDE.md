@@ -91,6 +91,17 @@ gone stale on two values: the reception baseline and the driver-vs-config layer 
   artifact (commit, PR, lock, tracker comment) means post the state and stop, one status poll per
   item per session, never message a ✓, stale, unattended or ~200K+ party; never edit another
   repo's checkout.
+- **When no session is owed (DEC-0253, adopted from `CLOSEOUT-TEMPLATE.md` / OPS-DEC-0275/0276):**
+  - **A record is not a session** (an acceptance, a deploy, an arming, a release digest, an outside
+    event about finished work). While that work's PR is open, it is a commit there, with the `BOOT.md`
+    line it changes. After the merge, it is a comment on the work's issue and the `BOOT.md` line rides
+    the next PR, never a second PR. No number, no closeout; a closed session keeps its `✓`.
+  - **A watch read that finds nothing is one dated line** on the watch's issue, or in `BACKLOG.md`
+    with the next PR. A read that finds something is a session.
+  - **A session number is claimed by changed code, a DEC row or a prod change**, at the latest in the
+    close commit. With none of these, title the window `weewx · <slug>`.
+  - A record that turns into a judgment is a session, and so is a cutover, an incident or anything
+    Class C.
 - **End (closeout skeleton — DEC-0052, adapted from eaglehunt-ops OPS-DEC-0016):**
   0. **Closeout rides the merge, never follows it** (OPS-DEC-0195, ops#218 — adopted S125). When
      this session's own work IS a merge or a prod promotion, the `BOOT.md` pointer, the
