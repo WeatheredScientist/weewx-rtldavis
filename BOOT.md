@@ -11,7 +11,7 @@ not any one consumer. The dashboard is a **separate repo** — no dashboard chan
 
 ---
 
-## ▶ Resume here (S220)
+## ▶ Resume here (S221)
 
 ### What's settled (do not re-derive)
 
@@ -67,7 +67,7 @@ image is not. `marvinctl push` publishes a versioned tag (Class B, never `latest
 narrowed to its port: **tell marvin before moving its jack.** A relayed "yes" from a peer session
 does not release a commit or merge: the owner answers in that session's own window (rule 7a).
 
-### ▶▶ S220 JOB LIST
+### ▶▶ S221 JOB LIST
 
 00. **Owner first.** (a) `RTLSDR_DEVICE` = the v3's serial in prod's unit: a restart, so **at
    12-14's prod-off restart** (the start log's `dongle:` line names it). (b) A NAS reboot voids DEC-0236; after one,
@@ -80,9 +80,9 @@ does not release a commit or merge: the owner answers in that session's own wind
    numbers**, so strip `^[0-9]*:` before matching the date, or it reads a false zero). **12-13:**
    readout with the NAS peak memory, once marvin is back from HoG's UPS plug-pull that day. **Mon
    12-14:** prod-off + restart (ops#440, S220; also loads the `lease_dir` conf and the
-   unit's `RTLSDR_DEVICE`), then kill `weewx-v4lab`. marvin rebooted 12-05 2:06 PM ET (4 records lost, prod
-   confirmed back). Still due from HoG: Eddie update 12-07 (~45 s gap), marvin reboot 12-12; none
-   voids DEC-0236 unless prod is out over 1 h. **Then #586** (Zaphod receiver, proposed)
+   unit's `RTLSDR_DEVICE`), then kill `weewx-v4lab`. **In-window gap:** 12-07 00:29 to 01:05 ET
+   (36 min, marvin NVMe power cycle), under 1 h: the window stands; the readout notes it. Due from
+   HoG: firmware flash (MARVIN-DEC-0269, 24 h notice), reboot 12-12; void only if prod is out over 1 h. **Then #586** (Zaphod receiver, proposed)
    takes the V4L the day after the window ends, on the owner's yes.
 2. **`s202-v4l-test` retires to a tag** (owner, S220). It is one Dockerfile commit (`3834fb2`):
    librtlsdr v2.0.3 (on `dev` since #623, in prod) plus rtl_433 25.12 (branch-only). It stays while
@@ -92,8 +92,7 @@ does not release a commit or merge: the owner answers in that session's own wind
    `record/s202-v4l-test` on `3834fb2`, delete the branch on origin and locally, drop that image from
    CONSTANTS' rollback chain. The rtl_433 change, if the 433 MHz work starts, is cherry-picked into
    a normal PR.
-3. **Decisions and design:** ops#488 (dash fixing, hlf#724); ops#449 closes when the sweep reads
-   `dev`; optional Go patch (exit when `ReadAsync` returns, its own DEC). **DEC-0249 (C3) is on
+3. **Decisions and design:** optional Go patch (exit when `ReadAsync` returns, its own DEC). **DEC-0249 (C3) is on
    `dev` since S218**: its own minor image after 12-13, with prod's live `[StdQC]` rain 0.3 → 0.6
    owner-run at the same restart (`docs/RAIN-CAP-DESIGN.md` §7). The held branch and its worktree
    can go once that PR merges.
@@ -108,7 +107,7 @@ does not release a commit or merge: the owner answers in that session's own wind
    first `unhealthy` · `rejecting implausible`, `unknown message type`, loopjson `not finite`. ops#440
    cleanup at the end (`BACKLOG.md`). Carry-forwards: `BACKLOG.md`.
 
-## Current state (S220)
+## Current state (S221)
 
 | Thing | State |
 |---|---|
@@ -117,7 +116,7 @@ does not release a commit or merge: the owner answers in that session's own wind
 | Reception | 99.9% mean at USB `5-1` |
 | `main`/`dev` | `main` = v2.5.0 (`0282509`, `prod-baseline-20261202`, tag `v2.5.0`); `dev` = `main` plus S216 to S219 docs, scripts, ERR/DEC rows, weewx 5.6.0 and DEC-0249 |
 | Docker Hub | `:latest` = `:v2.5.0` = multi-arch `5b884cfa…` (since 12-04); `:v2.5.0-amd64` = prod (`099c1dbe…`); plus the two V4L test tags |
-| Trackers | repo: #625 (merged to `dev`, not in prod), #475 parked, #380, #514, #586, #584 · ops: #500, #498, #465, #440, #449, #488, #110 |
+| Trackers | repo: #625 (merged to `dev`, not in prod), #475 parked, #380, #514, #586, #584 · ops: #470, #465, #440, #110 |
 
 ## Blockers
 
@@ -127,11 +126,11 @@ unexplained, 2 RF-dead root cause (DEC-0081), 3 ERR-0005, 4 the 6-hourly email w
 
 ## Model tier
 
-S220: Opus 5.5 (tracker answers only, no bare `/model`). S221: Sonnet unless a design call arises.
+S221: Opus 5.5 (tracker answers only, no bare `/model`). S222: Sonnet unless a design call arises.
 
 ## Gotchas — `docs/GOTCHAS.md`
 
 §1 any tool's zero/green · §2 any PR, merge or handoff write · §3 NAS, marvin or campaign · §4
 judging live, dead or shipped.
 
-_Last updated: 2026-12-05 (S220)._
+_Last updated: 2026-12-07 (S221)._

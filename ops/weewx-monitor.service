@@ -56,9 +56,8 @@ ExecStopPost=+/usr/local/bin/marvin-notify --stop-post %n
 # enough -- directory write permission governs unlink/rename, so the tenant could still
 # replace it. Hence /etc/marvin/env.d/weewx (dir 0750 root:t-weewx, file 0640 root:t-weewx;
 # group-read gives t-weewx no new reach, the monitor already holds these values). The old
-# tenant path /srv/docker/weewx/monitor.env is now a root-owned symlink to this file so
-# rx_experiment.sh, which sources the old path for campaign mail, keeps working; a tenant
-# may delete that link (harmless), not write through it. Rotating the Gmail app password
+# tenant-path symlink to this file, kept for the retired rx_experiment.sh, was removed on
+# 2026-12-06 (ops#489); nothing reads the tenant path now. Rotating the Gmail app password
 # is therefore an owner root gesture now, not a tenant edit.
 EnvironmentFile=/etc/marvin/env.d/weewx/monitor.env
 
