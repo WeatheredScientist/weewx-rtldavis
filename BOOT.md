@@ -11,7 +11,7 @@ not any one consumer. The dashboard is a **separate repo** — no dashboard chan
 
 ---
 
-## ▶ Resume here (S222)
+## ▶ Resume here (S223)
 
 ### What's settled (do not re-derive)
 
@@ -72,17 +72,16 @@ does not release a commit or merge: the owner answers in that session's own wind
    re-read the V4L's USB node. (c) **#584:** DEC-0245 (B, accepted, not built); re-run its readout
    after a 25 mph event, on post-v2.5.0 data; `windGust10` is now continuous across the boundary.
    (d) **#625** (weewx 5.6.0): reviewed and merged to `dev` in S217; it reaches prod only with the
-   first image built after 12-13 (a prod image swap is blocked until then). (e) **#650:** agreed
-   `--memory 1536m --memory-reservation 768m` on `weewx-influxdb` (S223); one recreate on/after 12-14, then
-   revisit after a week of `memory.peak` and record the figure in CONSTANTS.
+   first image built after 12-13 (a prod image swap is blocked until then). (e) **#650:** cap `1536m/768m` agreed; rides the 12-14 restart, then a week of `memory.peak`.
 1. **DEC-0236's run is live** (above): touch neither receiver; one status poll per session at most
    (frame counts by `nasctl grep data:` / `marvinctl grep data:`; **`nasctl grep` prefixes line
    numbers**, so strip `^[0-9]*:` before matching the date, or it reads a false zero). **12-13:**
    readout with the NAS peak memory, once marvin is back from HoG's UPS plug-pull that day. **Mon
-   12-14:** prod-off + restart (ops#440, S220; also loads the `lease_dir` conf and the
-   unit's `RTLSDR_DEVICE`), then kill `weewx-v4lab`. **In-window gap:** 12-07 00:29 to 01:05 ET
-   (36 min, marvin NVMe power cycle), under 1 h: the window stands; the readout notes it. Due from
-   HoG: firmware flash (MARVIN-DEC-0269, 24 h notice), reboot 12-12; void only if prod is out over 1 h. **Then #586** (Zaphod receiver, proposed)
+   12-14:** one command, `bash ops/restart_1214.sh vX.Y.Z --check` then `--go` (S223, built, never run
+   on marvin; `docs/RESTART-1214-RUNBOOK.md`): build, prod-off, rain 0.6, units, restarts, verify. **It refuses until the release PR
+   (version bump) and heartofgold's unit PR (`RTLSDR_DEVICE`, influx cap) are both merged.** Then kill `weewx-v4lab`. **In-window gap:** 12-07 00:29 to 01:05 ET
+   (36 min), under 1 h: the window stands; the readout notes it. HoG's firmware flash and 12-12 reboot
+   void it only if prod is out over 1 h. **Then #586** (Zaphod receiver, proposed)
    takes the V4L the day after the window ends, on the owner's yes.
 2. **`s202-v4l-test` retires to a tag** (owner, S220). It is one Dockerfile commit (`3834fb2`):
    librtlsdr v2.0.3 (on `dev` since #623, in prod) plus rtl_433 25.12 (branch-only). It stays while
@@ -107,7 +106,7 @@ does not release a commit or merge: the owner answers in that session's own wind
    first `unhealthy` · `rejecting implausible`, `unknown message type`, loopjson `not finite`. ops#440
    cleanup at the end (`BACKLOG.md`). Carry-forwards: `BACKLOG.md`.
 
-## Current state (S222)
+## Current state (S223)
 
 | Thing | State |
 |---|---|
@@ -126,11 +125,11 @@ unexplained, 2 RF-dead root cause (DEC-0081), 3 ERR-0005, 4 the 6-hourly email w
 
 ## Model tier
 
-S222: Sonnet 5.5, no `/model`. S223: Sonnet unless a design call arises.
+S223: Sonnet 5.5, no `/model`. S224: Sonnet unless a design call arises (#579 wants Opus 5.5).
 
 ## Gotchas — `docs/GOTCHAS.md`
 
 §1 any tool's zero/green · §2 any PR, merge or handoff write · §3 NAS, marvin or campaign · §4
 judging live, dead or shipped.
 
-_Last updated: 2026-12-08 (S222)._
+_Last updated: 2026-12-09 (S223)._
