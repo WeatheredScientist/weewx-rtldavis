@@ -19,7 +19,7 @@ not any one consumer. The dashboard is a **separate repo** — no dashboard chan
 driver sha `dc49b5f7…`, librtlsdr v2.0.3). Rollback: `:v2.4.0-v4l-test-prod-pre-v2.5.0`
 (`b599bf27…`), then `:v2.4.0` (`82220200…`): `marvinctl tag <it> …:marvin-live`, restart. DEC-0229's
 time gate is unchanged (`-tolerance 0` in the live `cmd` is its off switch). **P0.8 phase 6 is built
-out**; only its acceptance test is left. **ROADMAP check was due S222, not done: do it next.**
+out**; only its acceptance test is left. **ROADMAP reconciled S222; next check S232.**
 **P1.9 closed S219:** DEC-0229's 30-day re-run held: 1 gap outside restarts (3 records, the 11-20
 miss) against S188's 16 (50); 19 gate drops, none followed by a gap.
 
