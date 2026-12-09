@@ -72,7 +72,9 @@ does not release a commit or merge: the owner answers in that session's own wind
    re-read the V4L's USB node. (c) **#584:** DEC-0245 (B, accepted, not built); re-run its readout
    after a 25 mph event, on post-v2.5.0 data; `windGust10` is now continuous across the boundary.
    (d) **#625** (weewx 5.6.0): reviewed and merged to `dev` in S217; it reaches prod only with the
-   first image built after 12-13 (a prod image swap is blocked until then).
+   first image built after 12-13 (a prod image swap is blocked until then). (e) **#650:** agreed
+   `--memory 1536m --memory-reservation 768m` on `weewx-influxdb` (S223); one recreate on/after 12-14, then
+   revisit after a week of `memory.peak` and record the figure in CONSTANTS.
 1. **DEC-0236's run is live** (above): touch neither receiver; one status poll per session at most
    (frame counts by `nasctl grep data:` / `marvinctl grep data:`; **`nasctl grep` prefixes line
    numbers**, so strip `^[0-9]*:` before matching the date, or it reads a false zero). **12-13:**
@@ -114,7 +116,7 @@ does not release a commit or merge: the owner answers in that session's own wind
 | Reception | 99.9% mean at USB `5-1` |
 | `main`/`dev` | `main` = v2.5.0 (`0282509`, `prod-baseline-20261202`, tag `v2.5.0`); `dev` = `main` plus S216 to S222 docs, scripts, ERR/DEC rows, weewx 5.6.0 and DEC-0249 |
 | Docker Hub | `:latest` = `:v2.5.0` = multi-arch `5b884cfa…` (since 12-04); `:v2.5.0-amd64` = prod (`099c1dbe…`); plus the two V4L test tags |
-| Trackers | repo: #625 (merged to `dev`, not in prod), #475 parked, #380, #514, #586, #584, #646 · ops: #470, #465, #440, #110 |
+| Trackers | repo: #625 (merged to `dev`, not in prod), #475 parked, #380, #514, #586, #584, #650 · ops: #470, #465, #440, #110 |
 
 ## Blockers
 
