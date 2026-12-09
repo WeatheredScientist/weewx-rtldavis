@@ -79,7 +79,7 @@ does not release a commit or merge: the owner answers in that session's own wind
    readout with the NAS peak memory, once marvin is back from HoG's UPS plug-pull that day. **Mon
    12-14:** one command, `bash ops/restart_1214.sh vX.Y.Z --check` then `--go` (S223, built, never run
    on marvin; `docs/RESTART-1214-RUNBOOK.md`): build, prod-off, rain 0.6, units, restarts, verify. **It refuses until the release PR
-   (version bump) and heartofgold's unit PR (`RTLSDR_DEVICE`, influx cap) are both merged.** Then kill `weewx-v4lab`. **In-window gap:** 12-07 00:29 to 01:05 ET
+   (#653, version bump) and heartofgold's unit PR (`RTLSDR_DEVICE`, influx cap) are both merged.** Then kill `weewx-v4lab`. **In-window gap:** 12-07 00:29 to 01:05 ET
    (36 min), under 1 h: the window stands; the readout notes it. HoG's firmware flash and 12-12 reboot
    void it only if prod is out over 1 h. **Then #586** (Zaphod receiver, proposed)
    takes the V4L the day after the window ends, on the owner's yes.
