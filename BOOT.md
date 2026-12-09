@@ -23,9 +23,8 @@ out**; only its acceptance test is left. **ROADMAP check was due S222, not done:
 **P1.9 closed S219:** DEC-0229's 30-day re-run held: 1 gap outside restarts (3 records, the 11-20
 miss) against S188's 16 (50); 19 gate drops, none followed by a gap.
 
-**S222: #646's backfill is built, NOT applied** (ERR-0015, `ops/err0015_backfill.py`; rows carried in
-the script). On the owner's yes: dry run, then `--apply` (live archive + InfluxDB, no restart); then
-ERR-0015's status, #646, and ring dashboard for 12-07's `eh_rollup` row. **DEC-0253:** a record or a
+**S222: #646's backfill is applied (12-08)**, ERR-0015: 12-07 reads 0.30 in, 1440 records; its
+`eh_rollup` row rewrites 12-09 00:15 ET (dashboard reads it back). **DEC-0253:** a record or a
 null watch read is not a session (`CLAUDE.md`).
 
 **DEC-0229 in one line:** a CRC-valid noise frame re-anchored the hop clock (2 to 5 min loss); the
