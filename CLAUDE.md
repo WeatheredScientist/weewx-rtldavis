@@ -117,7 +117,9 @@ gone stale on two values: the reception baseline and the driver-vs-config layer 
      clean; a later session picks up the confirmation as its own step, not as a dangling closeout.
   1. **Green gate** — run the commands **exactly as `docs/CONVENTIONS.md` spells them** (they need
      the repo venv and, for mypy, explicit arguments; three of the four previously documented here
-     did not work as written — S59b). If skipped, state why.
+     did not work as written — S59b). If skipped, state why. The gate includes the tier-cap test
+     (`tests/test_tier_caps.py`, DEC-0239): `BOOT.md` over ~2,500 or `MANIFEST.md` over ~1,000
+     tokens fails it, so trim before the close commit, not after the sweep files it (ops#519).
   2. **`BOOT.md` rewrite** — update the `▶ Resume here` block (session #, active work, next
      actions). **Rewritten in place, never appended** (STANDARD rule 1): resolved items are
      deleted, a conclusion survives as one line. Over the ~2,500-token cap means content belongs in
