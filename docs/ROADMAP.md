@@ -3,9 +3,9 @@
 **Status:** Direction (what next, in what order). For *why* see DECISIONS.md; for *how* see
 ARCHITECTURE.md; for *what's on the bench right now* see `BOOT.md` (the single source of truth for
 the current session + active thread).
-**Last updated:** 2026-11-25 (S212 — **scheduled full reconciliation, on time**: seven lines moved, detail
-in the guardrail section. Next check: S222.)
-Earlier banner entries (S56 to S210c, one per targeted or full pass) are in `docs/ROADMAP-ARCHIVE.md`, Blocks 1 and 7.
+**Last updated:** 2026-12-08 (S222 — **scheduled full reconciliation, on time**: six lines moved, detail
+in the guardrail section. Next check: S232.)
+Earlier banner entries (S56 to S212, one per targeted or full pass) are in `docs/ROADMAP-ARCHIVE.md`, Blocks 1, 7 and 8.
 
 `BOOT.md` holds what's *in motion right now*; this holds the ordered, actively-sequenced plan
 (P0–P3 only, per DEC-0058). BACKLOG.md holds unordered near-term ideas **and** long-term/
@@ -19,21 +19,24 @@ a user-asked audit found it, not anything structural. Two rules to not repeat th
 - **When a DEC lands that ships, closes, or reprioritizes a line item here, update that line in
   the same session** — the same discipline CLAUDE.md already requires for DECISIONS.md ("same
   session, not deferred"). Don't wait for a docs-diet pass or an audit to notice.
-- **Next scheduled reconciliation check: by S222** (~10 sessions out). If the session counter is
-  at or past S222 and this line still says S222, that itself is the signal it's overdue — run the
-  same pass as S56, S66, S76, S86, S96, S106, S116, S126, S136, S146, S156, S172, S183, S192, S202 and S212 did (diff every
+- **Next scheduled reconciliation check: by S232** (~10 sessions out). If the session counter is
+  at or past S232 and this line still says S232, that itself is the signal it's overdue — run the
+  same pass as S56, S66, S76, S86, S96, S106, S116, S126, S136, S146, S156, S172, S183, S192, S202, S212 and S222 did (diff every
   open/pending item here against DECISIONS.md, CHANGELOG.md and `BOOT.md`).
-- Last full reconciliation: **S212, 2026-11-25** — **on time** (due S212). Every open line was read
-  against DEC-0230 to DEC-0248, `CHANGELOG.md`, `BOOT.md` and the open issues. **Seven lines moved:**
-  P0.8 phase 2 (DEC-0238's soak is running, DEC-0247 joins the owed image, confirm-on-reject follows in
-  its own minor, DEC-0246's release gate); P1's header, its cap-16 line (DEC-0248 withdraws DEC-0056's
-  safety claim) and its "Still open" list (DEC-0245 and DEC-0248 accepted, not built; DEC-0247 on
-  `dev`); P1.9's #536 item (fifteen live drops, and the 11-20 gap the gate missed); the P0 freeze row
-  (the same gap); P2's closing sentence (it did not name the apparatus decision left open). Classed, no
-  line: DEC-0230, DEC-0231, DEC-0239 (CI and tier gates), DEC-0236 and #586 (`BOOT.md` job 2), C1
-  (held) and C4 (accepted, DEC-0229) of the outside review. Not added: #475 (parked), #514 and #380
-  (watches), ops#465 (weewx's part is done: DEC-0243, DEC-0244).
-- Earlier full reconciliations (S56 to S202) are in `docs/ROADMAP-ARCHIVE.md`, Blocks 2 and 7,
+- Last full reconciliation: **S222, 2026-12-08** — **on time** (due S222). Every open line was read
+  against DEC-0249 to DEC-0253, `CHANGELOG.md` S213 to S222, `BOOT.md` and the open issues. **Six
+  lines moved:** P0.8 phase 2 (it still said confirm-on-reject was owed on the owner's yes and cap
+  choice: DEC-0249 built it with a cap of 45, on `dev` since S218, its own minor after DEC-0236's
+  window); phase 4 (pointed at `BOOT.md` job 5 for the upstream watch, now job 4); P1's header (said
+  two designs were unbuilt; one is, DEC-0245); P2's opening (called the apparatus decision deferred
+  and open; DEC-0250 retired it in S213); P3's `influx.py` line (said `0.20+ws.3` reaches prod at the
+  next restart; it has run since 2026-12-02, S215); P3's ops-issue line (filed as ops#488 on 11-26 and
+  closed 11-30, so no owner's go is owed). Classed, no line: DEC-0251 and DEC-0252 (already on P1's and
+  phase 2's lines), DEC-0253 (a process rule, `CLAUDE.md`), ERR-0013 to ERR-0015 (`docs/DATA_ERRATA.md`),
+  DEC-0236, #586 and `s202-v4l-test`'s retirement (`BOOT.md` jobs 1 and 2), #625 (weewx 5.6.0, on
+  `dev`). Not added: #475 (parked), #514 and #380 (watches), #584 (DEC-0245 is on P1's line). Verified
+  current: P0.7, P1.8, P1.9 (closed S219), phases 1, 3, 5, 6, the P0 freeze row and the P0 DB-lock row.
+- Earlier full reconciliations (S56 to S212) are in `docs/ROADMAP-ARCHIVE.md`, Blocks 2, 7 and 8,
   verbatim, S210c's targeted pass with them. The pattern they record: a status carried past the DEC that changed it, found by diffing
   every open line against `DECISIONS.md`, `CHANGELOG.md` and `BOOT.md`.
 - Earlier: full pass **S56, 2026-07-28**; targeted DEC-0057 passes at **S63** and **S66**.
@@ -128,7 +131,8 @@ S210c; their full text, with every PR and issue number, is `docs/ROADMAP-ARCHIVE
       restart. DEC-0252 (S217) backfilled the stored `windGust10`. `:latest` = `:v2.5.0` since
       2026-12-04 (S217). Left: the first arm64 run against a
       live radio (README says smoke-tested until then). **Next, in its own minor:**
-      confirm-on-reject (DEC-0248), on the owner's yes and cap choice. Each release carries a one-line
+      confirm-on-reject, built as DEC-0249 (cap 45) and on `dev` since S218; it ships after DEC-0236's
+      window (12-13), with `[StdQC]` rain 0.6 at the restart. Each release carries a one-line
       reason for its number; a major needs the owner's explicit yes (DEC-0246). DEC-0242 (`influx.py` `0.20+ws.3`) rides
       the mounted checkout, not the image. **V4L (ops#440):** the NAS stick is a Blog V4L, which the
       image's librtlsdr (osmocom v2.0.2+2) does not support and v2.0.3 does
@@ -138,7 +142,7 @@ S210c; their full text, with every PR and issue number, is `docs/ROADMAP-ARCHIVE
       240 s init grace rode v2.0.21, audit 20 fixed in the mounted `influx.py`).
 - [x] **Phase 4 — upstream, in the owner's voice** (S180/S181: weewx-contrib#2, weewx-packages#6, a
       comment on lheijst/rtldavis#2, the weewx-influx2#1 reply). Nothing left but watching for
-      answers: `BOOT.md` job 5 and `docs/UPSTREAM-THREADS.md`. `weewx-packages/weewx-rtldavis` is the
+      answers: `BOOT.md` job 4 and `docs/UPSTREAM-THREADS.md`. `weewx-packages/weewx-rtldavis` is the
       live continuation; the lheijst repos have been quiet since 2023.
 - [x] **Phase 5 — cleanup, no user-visible change** (audit 13 to 14, 18, 21 to 28, 30 to 31, 37, 39;
       S178 to S181; DEC-0226 settled the license tags). Nothing left.
@@ -159,7 +163,7 @@ S210c; their full text, with every PR and issue number, is `docs/ROADMAP-ARCHIVE
 Errors in the Go decoder itself are their own track, P1.9 below; its image changes ride phase 2's
 release or the one after.
 
-## P1 — Data integrity & Sensor-QC hardening (S18–S55c) — ✅ DONE; two follow-on designs accepted, not built
+## P1 — Data integrity & Sensor-QC hardening (S18–S55c) — ✅ DONE; one follow-on design accepted, not built (DEC-0245), one built on `dev` (DEC-0249)
 One continuous arc, not several separate efforts: RF/decode corruption that passes CRC has produced
 impossible values (rain, wind, humidity, temperature) since S18, and each release below closed one
 corruption class. Full decision trail in DEC-0021/0022/0024/0026/0029/0033/0037/0042/0044/0049/
@@ -295,7 +299,7 @@ or a capture do, it gets a step here.
 > re-run — see the closing note under Campaign D for the headroom arithmetic that settles it.
 DEC-0048 (S41) deferred this into one designed experiment; the apparatus (`ops/rx_experiment.sh` +
 `tests/test_rx_experiment.py`) was deployed and ran campaigns A to D. **Nothing here is open except the
-two P0 rows at the end of this section and the apparatus decision (DEC-0241, deferred).** Every closed item below is one line; the full text of each, with
+two P0 rows at the end of this section; the apparatus was retired by DEC-0250 (S213).** Every closed item below is one line; the full text of each, with
 every figure and S-number, is `docs/ROADMAP-ARCHIVE.md` Block 5 (verbatim).
 
 - [x] **Phase 0: `FreqError` telemetry exists** (S57, DEC-0060); rebuilding for it was moot.
@@ -380,8 +384,8 @@ every figure and S-number, is `docs/ROADMAP-ARCHIVE.md` Block 5 (verbatim).
       the writer by tests; release `loopjson-v1.2.0`, in prod since 2026-11-12 22:42 ET.
       **S208 (DEC-0243):** the extension states its floor, WeeWX 5.0 or later; CI's `weewx-range` job
       proves every 5.x minor. **S209 (DEC-0244):** the image's starter conf runs the writer (next image).
-- [ ] One ops issue for the cross-repo drift `docs/INTERFACES-AUDIT-S197.md` lists (draft in S201b's
-      notes; owner's go to post). CumulusMX stays out until someone wants it.
+- [x] One ops issue for the cross-repo drift `docs/INTERFACES-AUDIT-S197.md` lists — **filed as
+      ops#488 (2026-11-26), closed 2026-11-30.** CumulusMX stays out until someone wants it.
 - [x] Ship `loop_json_writer.py` as an installable WeeWX extension (`weewx#440`, the dashboard's
       DEC-0348 ask) — **designed S153, shipped S155 (DEC-0211)**: release `loopjson-v1.0.0` of this
       repo, proved on a clean WeeWX 5.5.2; prod writes `writer: loop_json_writer/1.0.0`. The
@@ -390,8 +394,8 @@ every figure and S-number, is `docs/ROADMAP-ARCHIVE.md` Block 5 (verbatim).
       S165 (DEC-0219)**: release `influx-v0.20+ws.2`, proved in CI on WeeWX 5.5.2 with the
       Simulator; the image installs it from this repo since v2.0.21. Upstream had not moved since
       2021 (`distutils`, TLS verification off). **S207d (DEC-0242, #558):** `0.20+ws.3` drops the dead
-      NAS-LEASE yield; `lease_dir` stays accepted and ignored with one INFO line. On `dev`; it reaches
-      prod at the next pull and restart, and the tag `influx-v0.20+ws.3` is the owner's go. **S209
+      NAS-LEASE yield; `lease_dir` stays accepted and ignored with one INFO line. In prod since
+      2026-12-02 (S215, with v2.5.0's restart); the tag `influx-v0.20+ws.3` is the owner's go. **S209
       (DEC-0244):** the extension's installer idles `[[Influx]]` on `replace_me`.
 - [x] Opt-in extra fields and `loop_interval_s` in the loop-JSON feed (#473) — **designed S166/S168
       (DEC-0220, DEC-0221), built S170, shipped S171**: release `loopjson-v1.1.0`, in prod since
