@@ -58,6 +58,16 @@ trigger below is plainly satisfied.
   day. Records are simply not published; check after the next restart whether WOW repeats the
   6-hour pattern before considering a `post_interval` change.
 - **Humidity-spike watch** — unfired. **Method and arithmetic are in DEC-0044 — do not re-derive.**
+- **RH ceiling, fog trigger (ops#513, owner decision 2026-12-09)** — unfired. The ISS humidity caps
+  at about 94.5% in rain (raw packets, and the console's 7-day graph tops out at 94%); the
+  receiving side is cleared (no driver, filter or archive gap). No sensor swap: the station is under
+  warranty and the reading may be in spec. **Fires on** a nearby ASOS (KMQS, KLOM or KPTW)
+  reporting `FG` with visibility at or under 1/4 mi for an hour or more while the station stays at
+  or below about 94% and flat (spec is ±2%, so true 100% should read 98% or higher). **Then:** that
+  is the warranty case. Keep the console's humidity-curve and daily-high screenshots plus the
+  METARs for those hours, and the console's rain dropouts ("--" while other sensors report) as a
+  second symptom. HLF's DEC-0270 §1 scoping stays in force. The owner catches it by eye unless HLF
+  adds its optional read-only flag.
 - **DEC-0049 phantom-rainRate** — unfired, and **already instrumented**: `soak_check.sh` computes
   `rainRate>0 while rain=0` every run, so this watch needs no manual check. The next calm,
   saturated, cooling night is still the free test.
