@@ -11,7 +11,7 @@ not any one consumer. The dashboard is a **separate repo** — no dashboard chan
 
 ---
 
-## ▶ Resume here (S223)
+## ▶ Resume here (S224)
 
 ### What's settled (do not re-derive)
 
@@ -20,12 +20,12 @@ driver sha `dc49b5f7…`, librtlsdr v2.0.3). Rollback: `:v2.4.0-v4l-test-prod-pr
 (`b599bf27…`), then `:v2.4.0` (`82220200…`): `marvinctl tag <it> …:marvin-live`, restart. DEC-0229's
 time gate is unchanged (`-tolerance 0` in the live `cmd` is its off switch). **P0.8 phase 6 is built
 out**; only its acceptance test is left. **ROADMAP reconciled S222; next check S232.**
-**P1.9 closed S219:** DEC-0229's 30-day re-run held: 1 gap outside restarts (3 records, the 11-20
-miss) against S188's 16 (50); 19 gate drops, none followed by a gap.
+**P1.9 closed S219:** DEC-0229's 30-day re-run held (1 gap outside restarts, S188 had 16).
 
 **S222: #646's backfill is applied (12-08)**, ERR-0015: 12-07 reads 0.30 in, 1440 records; its
 `eh_rollup` row rewrites 12-09 00:15 ET (dashboard reads it back). **DEC-0253:** a record or a
 null watch read is not a session (`CLAUDE.md`).
+**S224:** ops#513 and #519 answered (comments carry the findings); #654 merged to `dev`.
 
 **DEC-0229 in one line:** a CRC-valid noise frame re-anchored the hop clock (2 to 5 min loss); the
 gate drops a frame over 100 ms off schedule. ERR-0012's on-schedule frames are out of its reach.
@@ -65,7 +65,7 @@ image is not. `marvinctl push` publishes a versioned tag (Class B, never `latest
 narrowed to its port: **tell marvin before moving its jack.** A relayed "yes" from a peer session
 does not release a commit or merge: the owner answers in that session's own window (rule 7a).
 
-### ▶▶ S223 JOB LIST
+### ▶▶ S224 JOB LIST
 
 00. **Owner first.** (a) `RTLSDR_DEVICE` = the v3's serial in prod's unit: a restart, so **at
    12-14's prod-off restart** (the start log's `dongle:` line names it). (b) A NAS reboot voids DEC-0236; after one,
@@ -106,7 +106,7 @@ does not release a commit or merge: the owner answers in that session's own wind
    first `unhealthy` · `rejecting implausible`, `unknown message type`, loopjson `not finite`. ops#440
    cleanup at the end (`BACKLOG.md`). Carry-forwards: `BACKLOG.md`.
 
-## Current state (S223)
+## Current state (S224)
 
 | Thing | State |
 |---|---|
@@ -125,11 +125,11 @@ unexplained, 2 RF-dead root cause (DEC-0081), 3 ERR-0005, 4 the 6-hourly email w
 
 ## Model tier
 
-S223: Sonnet 5.5, no `/model`. S224: Sonnet unless a design call arises (#579 wants Opus 5.5).
+S224: Sonnet 5.5, no `/model`. S225: Sonnet unless a design call arises (#579 wants Opus 5.5).
 
 ## Gotchas — `docs/GOTCHAS.md`
 
 §1 any tool's zero/green · §2 any PR, merge or handoff write · §3 NAS, marvin or campaign · §4
 judging live, dead or shipped.
 
-_Last updated: 2026-12-09 (S223)._
+_Last updated: 2026-12-09 (S224)._
