@@ -11,9 +11,9 @@ not any one consumer. The dashboard is a **separate repo** — no dashboard chan
 
 ---
 
-## ▶ Resume here (S224)
+## ▶ Resume here (S225)
 
-### ▶▶ NEXT: Mon 2026-12-14, the prod restart to v2.6.0
+### ▶▶ NEXT (S226): Mon 2026-12-14, the prod restart to v2.6.0
 
 Preconditions are met: release PR #653 on `dev` (stamp v2.6.0, driver `0.20+ws.12`) and heartofgold's
 unit PR on its `main` (`b5f099d`: `RTLSDR_DEVICE` pin, influx cap `1536m/768m`). The script's date
@@ -41,7 +41,7 @@ out** (acceptance test left, job 6). **ROADMAP reconciled S222; next check S232.
 **S222: #646's backfill is applied (12-08)**, ERR-0015: 12-07 reads 0.30 in, 1440 records; its
 `eh_rollup` row rewrites 12-09 00:15 ET (dashboard reads it back). **DEC-0253:** a record or a
 null watch read is not a session (`CLAUDE.md`).
-**S224:** ops#513 closed, #519 answered; the fog watch is in `BACKLOG.md`.
+**S225:** ops#513 closed, #519 answered; fog watch in `BACKLOG.md`.
 
 **DEC-0229 in one line:** a CRC-valid noise frame re-anchored the hop clock (2 to 5 min loss); the
 gate drops a frame over 100 ms off schedule. ERR-0012's on-schedule frames are out of its reach.
@@ -78,7 +78,7 @@ image is not. `marvinctl push` publishes a versioned tag (Class B, never `latest
 narrowed to its port: **tell marvin before moving its jack.** A relayed "yes" from a peer session
 does not release a commit or merge: the owner answers in that session's own window (rule 7a).
 
-### ▶▶ S224 JOB LIST
+### ▶▶ S225 JOB LIST
 
 00. **Owner first.** (a) A NAS reboot voids DEC-0236; after one, re-read the V4L's USB node.
    (b) **#584:** DEC-0245 (B, accepted, not built); re-run its readout after a 25 mph event, on
@@ -111,7 +111,7 @@ does not release a commit or merge: the owner answers in that session's own wind
    first `unhealthy` · RH fog trigger (`BACKLOG.md`) · `rejecting implausible`, `unknown message type`, loopjson `not finite`. ops#440
    cleanup at the end (`BACKLOG.md`). Carry-forwards: `BACKLOG.md`.
 
-## Current state (S224)
+## Current state (S225)
 
 | Thing | State |
 |---|---|
@@ -130,11 +130,11 @@ unexplained, 2 RF-dead root cause (DEC-0081), 3 ERR-0005, 4 the 6-hourly email w
 
 ## Model tier
 
-S224: Sonnet 5.5, no `/model`. S225: Sonnet unless a design call arises (#579 wants Opus 5.5).
+S225: Sonnet 5.5, no `/model`. S226: Sonnet unless a design call arises (#579 wants Opus 5.5).
 
 ## Gotchas — `docs/GOTCHAS.md`
 
 §1 any tool's zero/green · §2 any PR, merge or handoff write · §3 NAS, marvin or campaign · §4
 judging live, dead or shipped.
 
-_Last updated: 2026-12-09 (S224)._
+_Last updated: 2026-12-09 (S225)._
