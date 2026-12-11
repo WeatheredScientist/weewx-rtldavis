@@ -11,15 +11,16 @@ not any one consumer. The dashboard is a **separate repo** — no dashboard chan
 
 ---
 
-## ▶ Resume here (S225)
+## ▶ Resume here (S226)
 
-### ▶▶ NEXT (S226): Mon 2026-12-14, the prod restart to v2.6.0
+### ▶▶ NEXT (S227): Mon 2026-12-14, the prod restart to v2.6.0
 
 Preconditions are met: release PR #653 on `dev` (stamp v2.6.0, driver `0.20+ws.12`) and heartofgold's
 unit PR on its `main` (`b5f099d`: `RTLSDR_DEVICE` pin, influx cap `1536m/768m`). The script's date
 gate refuses before 12-14 00:00 ET, `--check` included.
 1. **12-13:** DEC-0236's readout (`ops/ab_frames.py` plus the NAS peak memory), once marvin is back
-   from HoG's UPS plug-pull.
+   from HoG's UPS plug-pull. The readout notes the 12-11 11:32 to 11:34 ET gap (HoG's
+   reboot; window stands).
 2. **12-14:** a clean checkout at `origin/dev`'s tip (the script refuses anything else, so not a
    closeout branch), then `bash ops/restart_1214.sh v2.6.0 --check`, then `--go`: build, rollback tag,
    one `marvin-sudo` hop (units, conf backups, prod-off, `[StdQC]` rain 0.6), restart influx then
@@ -37,7 +38,7 @@ driver sha `dc49b5f7…`, librtlsdr v2.0.3). Rollback: `:v2.4.0-v4l-test-prod-pr
 time gate is unchanged (`-tolerance 0` in the live `cmd` is its off switch). **P0.8 phase 6 is built
 out** (acceptance test left, job 6). **ROADMAP reconciled S222; next check S232.**
 
-**S222:** #646's backfill applied (ERR-0015). **DEC-0253:** a record or a
+**DEC-0253:** a record or a
 null watch read is not a session (`CLAUDE.md`).
 
 **DEC-0229 in one line:** a CRC-valid noise frame re-anchored the hop clock (2 to 5 min loss); the
@@ -65,17 +66,17 @@ Findings: `docs/RTLSDR-V4-AND-PINNING.md`. V4L ~98% since the antenna was raised
 
 CI fails, not skips, the Go gate tests (DEC-0230). DEC-0233: `docs/INTERFACES.md` is a
 specification. **Maintainers: check a MANIFEST edit with ops' `checks/manifest-coverage-sweep.sh`
-before landing it.** DEC-0239: pytest fails a PR over the BOOT/MANIFEST caps.
+before landing it.**
 
 Standing facts: images are multi-arch (DEC-0214/0215); SemVer per DEC-0222; the loop writer and
 `influx.py` ship as extensions, prod mounts both; `t-weewx` (996:986) runs under `--cap-drop ALL`.
-**#475 is parked on purpose.** Tests are pytest-only (#502). `doctor` exits 13 on marvin, correctly.
+**#475 is parked on purpose.**
 **Running code inside the prod container is a classifier-gated "production read"**; `exec-ro` on an
 image is not. `marvinctl push` publishes a versioned tag (Class B, never `latest`). The v3's grant is
 narrowed to its port: **tell marvin before moving its jack.** A relayed "yes" from a peer session
 does not release a commit or merge: the owner answers in that session's own window (rule 7a).
 
-### ▶▶ S225 JOB LIST
+### ▶▶ S226 JOB LIST
 
 00. **Owner first.** (a) A NAS reboot voids DEC-0236; after one, re-read the V4L's USB node.
    (b) **#584:** DEC-0245 (B, accepted, not built); re-run its readout after a 25 mph event, on
@@ -85,7 +86,7 @@ does not release a commit or merge: the owner answers in that session's own wind
    (frame counts by `nasctl grep data:` / `marvinctl grep data:`; **`nasctl grep` prefixes line
    numbers**, so strip `^[0-9]*:` before matching the date, or it reads a false zero). **In-window
    gap:** 12-07 00:29 to 01:05 ET (36 min), under 1 h: the window stands; the readout notes it. HoG's
-   firmware flash and 12-12 reboot void it only if prod is out over 1 h. **#586** (Zaphod receiver,
+   firmware flash voids it only if prod is out over 1 h. **#586** (Zaphod receiver,
    proposed) takes the V4L the day after the window ends, on the owner's yes.
 2. **`s202-v4l-test` retires to a tag** (owner, S220). It is one Dockerfile commit (`3834fb2`):
    librtlsdr v2.0.3 (on `dev` since #623, in prod) plus rtl_433 25.12 (branch-only). It stays while
@@ -110,8 +111,9 @@ does not release a commit or merge: the owner answers in that session's own wind
 8. **Design round after 12-14 (ops#524 + ops#110):** the cheap HLF-spec sensor box (T/RH, barometer,
    mains plus wifi, WeeWX archive, calibrated beside the Davis); wind and a V4L link later. Confirm
    the dates (Jan, Feb, Jun 2027). Site and host are the owner's; the site never enters a repo.
+   Hardware (ops#465 B5): Pi 5 16 GB plus one more board, non-915 MHz preferred.
 
-## Current state (S225)
+## Current state (S226)
 
 | Thing | State |
 |---|---|
@@ -130,11 +132,11 @@ unexplained, 2 RF-dead root cause (DEC-0081), 3 ERR-0005, 4 the 6-hourly email w
 
 ## Model tier
 
-S226: Sonnet unless a design call arises (#579 wants Opus 5.5).
+S227: Sonnet unless a design call arises (#579 wants Opus 5.5).
 
 ## Gotchas — `docs/GOTCHAS.md`
 
 §1 any tool's zero/green · §2 any PR, merge or handoff write · §3 NAS, marvin or campaign · §4
 judging live, dead or shipped.
 
-_Last updated: 2026-12-09 (S225)._
+_Last updated: 2026-12-11 (S226)._
