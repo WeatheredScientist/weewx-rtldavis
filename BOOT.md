@@ -36,12 +36,9 @@ driver sha `dc49b5f7…`, librtlsdr v2.0.3). Rollback: `:v2.4.0-v4l-test-prod-pr
 (`b599bf27…`), then `:v2.4.0` (`82220200…`): tag it `:marvin-live`, restart. DEC-0229's
 time gate is unchanged (`-tolerance 0` in the live `cmd` is its off switch). **P0.8 phase 6 is built
 out** (acceptance test left, job 6). **ROADMAP reconciled S222; next check S232.**
-**P1.9 closed S219:** DEC-0229's 30-day re-run held.
 
-**S222: #646's backfill is applied (12-08)**, ERR-0015: 12-07 reads 0.30 in, 1440 records; its
-`eh_rollup` row rewrites 12-09 00:15 ET (dashboard reads it back). **DEC-0253:** a record or a
+**S222:** #646's backfill applied (ERR-0015). **DEC-0253:** a record or a
 null watch read is not a session (`CLAUDE.md`).
-**S225:** ops#513 closed, #519 answered; fog watch in `BACKLOG.md`.
 
 **DEC-0229 in one line:** a CRC-valid noise frame re-anchored the hop clock (2 to 5 min loss); the
 gate drops a frame over 100 ms off schedule. ERR-0012's on-schedule frames are out of its reach.
@@ -63,7 +60,7 @@ pre-registered) picked **automatic gain** (~79% of prod's frames; scores in
 against the v3). **Void if:** antenna move, NAS reboot, any listen on the V4L, prod outage over 1 h,
 a kill/restart of `weewx-v4lab`. **No prod image swap or restart before 12-14**; the restart script
 does the prod-off. **V4L (S202):** a Blog V4L; only librtlsdr v2.0.3 drives it.
-Test tags `v2.4.0-v4l-test` and `v2.4.0-v4l-rtl433-test`; `s202-v4l-test` is a record, never merged (job 2).
+`s202-v4l-test` is a record, never merged (job 2).
 Findings: `docs/RTLSDR-V4-AND-PINNING.md`. V4L ~98% since the antenna was raised (11-26).
 
 CI fails, not skips, the Go gate tests (DEC-0230). DEC-0233: `docs/INTERFACES.md` is a
@@ -110,6 +107,9 @@ does not release a commit or merge: the owner answers in that session's own wind
    · WU gold star · OWM/Windy rain in mm (ERR-0010) · `Go burst gate dropped a frame` (last 11-08) ·
    first `unhealthy` · RH fog trigger (`BACKLOG.md`) · `rejecting implausible`, `unknown message type`, loopjson `not finite`. ops#440
    cleanup at the end (`BACKLOG.md`). Carry-forwards: `BACKLOG.md`.
+8. **Design round after 12-14 (ops#524 + ops#110):** the cheap HLF-spec sensor box (T/RH, barometer,
+   mains plus wifi, WeeWX archive, calibrated beside the Davis); wind and a V4L link later. Confirm
+   the dates (Jan, Feb, Jun 2027). Site and host are the owner's; the site never enters a repo.
 
 ## Current state (S225)
 
@@ -130,7 +130,7 @@ unexplained, 2 RF-dead root cause (DEC-0081), 3 ERR-0005, 4 the 6-hourly email w
 
 ## Model tier
 
-S225: Sonnet 5.5, no `/model`. S226: Sonnet unless a design call arises (#579 wants Opus 5.5).
+S226: Sonnet unless a design call arises (#579 wants Opus 5.5).
 
 ## Gotchas — `docs/GOTCHAS.md`
 
