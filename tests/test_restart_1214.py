@@ -1,4 +1,4 @@
-"""The 12-14 restart scripts: shell syntax, and the date gate refuses before 12-14 (DEC-0236)."""
+"""The 12-14 restart scripts: shell syntax, and the date gate refuses before 12-13 (DEC-0236)."""
 import os
 import subprocess
 

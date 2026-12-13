@@ -2,11 +2,11 @@
 
 **One command, one `ssh marvin-sudo` touch.** Built S223; untested against marvin until the day.
 
-## Why one restart, and why not before 12-14
+## Why one restart, and why not before 12-13
 
 DEC-0236 scores the V4L against prod over 12-06 00:00 to 12-13 00:00 ET with prod's arm fixed. A new
-image, a conf change or the restart's own frame gap changes prod's side, so BOOT bars a prod restart
-before 12-14. The restart carries every change that only a restart loads:
+image, a conf change or the restart's own frame gap changes prod's side, so no prod restart ran before the window
+closed. Planned for 12-14; moved to 12-13 by the owner once the readout was posted. The restart carries every change that only a restart loads:
 
 | Change | Where it lives |
 |---|---|

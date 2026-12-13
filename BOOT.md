@@ -13,13 +13,13 @@ not any one consumer. The dashboard is a **separate repo** — no dashboard chan
 
 ## ▶ Resume here (S226)
 
-### ▶▶ NEXT (S227): Mon 2026-12-14, the prod restart to v2.6.0
+### ▶▶ NEXT (S227): Sun 2026-12-13 evening, the prod restart to v2.6.0 (moved from 12-14)
 
 Preconditions are met: release PR #653 on `dev` (stamp v2.6.0, driver `0.20+ws.12`) and heartofgold's
 unit PR on its `main` (`b5f099d`: `RTLSDR_DEVICE` pin, influx cap `1536m/768m`). The script's date
-gate refuses before 12-14 00:00 ET, `--check` included.
+gate refuses before 12-13 00:00 ET, `--check` included.
 1. **12-13: done.** DEC-0236's readout is a PASS (ops#440).
-2. **12-14:** a clean checkout at `origin/dev`'s tip (the script refuses anything else, so not a
+2. **12-13 (owner moved it):** a clean checkout at `origin/dev`'s tip (the script refuses anything else, so not a
    closeout branch), then `bash ops/restart_1214.sh v2.6.0 --check`, then `--go`: build, rollback tag,
    one `marvin-sudo` hop (units, conf backups, prod-off, `[StdQC]` rain 0.6), restart influx then
    weewx, verify. **Never run on marvin**; the root hop and verify loop are untested
