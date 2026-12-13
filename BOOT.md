@@ -18,9 +18,7 @@ not any one consumer. The dashboard is a **separate repo** — no dashboard chan
 Preconditions are met: release PR #653 on `dev` (stamp v2.6.0, driver `0.20+ws.12`) and heartofgold's
 unit PR on its `main` (`b5f099d`: `RTLSDR_DEVICE` pin, influx cap `1536m/768m`). The script's date
 gate refuses before 12-14 00:00 ET, `--check` included.
-1. **12-13:** DEC-0236's readout (`ops/ab_frames.py` plus the NAS peak memory), once marvin is back
-   from HoG's UPS plug-pull. The readout notes the 12-11 11:32 to 11:34 ET gap (HoG's
-   reboot; window stands).
+1. **12-13: done.** DEC-0236's readout is a PASS (ops#440).
 2. **12-14:** a clean checkout at `origin/dev`'s tip (the script refuses anything else, so not a
    closeout branch), then `bash ops/restart_1214.sh v2.6.0 --check`, then `--go`: build, rollback tag,
    one `marvin-sudo` hop (units, conf backups, prod-off, `[StdQC]` rain 0.6), restart influx then
@@ -51,16 +49,10 @@ keep the `Added record 2026-…` stamps, flag steps over 90 s. A past day's log 
 Rollback: owner-run `git -C /srv/docker/weewx checkout 694938f -- loop_json_writer.py`, restart.
 DEC-0242 shipped with it: `influx.py` `0.20+ws.3` (sha `c853eb82…`). Tag `influx-v0.20+ws.3` is the owner's go. **Next DEC: DEC-0254. Next ERR: ERR-0016.**
 
-**DEC-0236 is RUNNING (S216).** NAS `weewx-v4lab` (V4L, `:v2.4.0-v4l-test`, **gain 0 = automatic**,
-60 s, `--restart no`, `/volume1/docker/weewx-v4lab`) last started **2026-12-04 03:19:14 ET**; prod's
-`debug_rtld = 2` + `[[[user.rtldavis]]]` logger since the **00:49:53 ET** restart
-(`ops/dec0236_logging.py prod-on`). Both log ` data:` frames. The gain sweep (`ops/dec0236_gain_sweep.sh`,
-pre-registered) picked **automatic gain** (~79% of prod's frames; scores in
-`/volume1/docker/weewx-v4lab/sweep/scores.tsv`). **Scored window 12-06 00:00 → 12-13 00:00 ET**; one
-`ops/ab_frames.py` readout (pre-registered on ops#440; it judges a reference receiver, never the V4L
-against the v3). **Void if:** antenna move, NAS reboot, any listen on the V4L, prod outage over 1 h,
-a kill/restart of `weewx-v4lab`. **No prod image swap or restart before 12-14**; the restart script
-does the prod-off. **V4L (S202):** a Blog V4L; only librtlsdr v2.0.3 drives it.
+**DEC-0236 ended: PASS (12-13).** Coverage 0.912 (under 0.90 each day 12-10 to 12-12, cause not looked at),
+disagreement 0.15 per 10k, 119 MB, no stalls or restarts. NAS `weewx-v4lab` (V4L, `/volume1/docker/weewx-v4lab`)
+still runs, and prod still logs at `debug_rtld = 2`; the restart script does the prod-off. **No prod image swap
+or restart before 12-14.** **V4L (S202):** a Blog V4L; only librtlsdr v2.0.3 drives it.
 `s202-v4l-test` is a record, never merged (job 2).
 Findings: `docs/RTLSDR-V4-AND-PINNING.md`. V4L ~98% since the antenna was raised (11-26).
 
@@ -78,16 +70,11 @@ does not release a commit or merge: the owner answers in that session's own wind
 
 ### ▶▶ S226 JOB LIST
 
-00. **Owner first.** (a) A NAS reboot voids DEC-0236; after one, re-read the V4L's USB node.
-   (b) **#584:** DEC-0245 (B, accepted, not built); re-run its readout after a 25 mph event, on
-   post-v2.5.0 data; `windGust10` is continuous across the boundary. (c) **#625** (weewx 5.6.0) is on
+00. **Owner first.** (a) **#584:** DEC-0245 (B, accepted, not built); re-run its readout after a 25 mph event, on
+   post-v2.5.0 data; `windGust10` is continuous across the boundary. (b) **#625** (weewx 5.6.0) is on
    `dev` and reaches prod with the 12-14 image.
-1. **DEC-0236's run is live** (above): touch neither receiver; one status poll per session at most
-   (frame counts by `nasctl grep data:` / `marvinctl grep data:`; **`nasctl grep` prefixes line
-   numbers**, so strip `^[0-9]*:` before matching the date, or it reads a false zero). **In-window
-   gap:** 12-07 00:29 to 01:05 ET (36 min), under 1 h: the window stands; the readout notes it. HoG's
-   firmware flash voids it only if prod is out over 1 h. **#586** (Zaphod receiver,
-   proposed) takes the V4L the day after the window ends, on the owner's yes.
+1. **#586** (Zaphod receiver, proposed) may take the V4L now that DEC-0236's window is over, on the owner's
+   yes.
 2. **`s202-v4l-test` retires to a tag** (owner, S220). It is one Dockerfile commit (`3834fb2`):
    librtlsdr v2.0.3 (on `dev` since #623, in prod) plus rtl_433 25.12 (branch-only). It stays while
    it is the source of images in use: the NAS arm's `v2.4.0-v4l-test` and the first rollback
