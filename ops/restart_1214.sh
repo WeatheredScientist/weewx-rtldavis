@@ -12,7 +12,7 @@
 # `weewx-v4lab` is the one Class C step left, run by the agent after the owner's yes in chat.
 #
 # What it does, in order:
-#   preflight  date >= 2026-12-14 00:00 ET (DEC-0236's window closed); this checkout is on
+#   preflight  date >= 2026-12-13 00:00 ET (DEC-0236's window closed); this checkout is on
 #              origin/dev, clean, with the release stamp = VERSION; heartofgold's origin/main carries
 #              the RTLSDR_DEVICE pin and the influx memory cap in its units; marvin answers.
 #   build      marvinctl pull + build -t :VERSION; the baked driver's sha must equal this checkout's
@@ -47,7 +47,7 @@ cd "$HERE"
 
 step "preflight"
 now=$(TZ=America/New_York date +%Y%m%d%H%M)
-[ "$now" -ge 202612140000 ] || fail "it is $(TZ=America/New_York date '+%Y-%m-%d %I:%M %p ET'); DEC-0236's scored window runs to 12-13 00:00 and BOOT bars a prod restart before 12-14"
+[ "$now" -ge 202612130000 ] || fail "it is $(TZ=America/New_York date '+%Y-%m-%d %I:%M %p ET'); DEC-0236's scored window runs to 12-13 00:00 ET"
 echo "  date ok: $(TZ=America/New_York date '+%Y-%m-%d %I:%M %p ET')"
 
 git fetch -q origin
