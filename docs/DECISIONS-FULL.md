@@ -13540,6 +13540,15 @@ gain won outright** (445 is outside the 5% band). 207 and 297 mostly never locke
 two 149 s init windows). `weewx-v4lab` restarted at gain 0 at 03:19:14 ET; its first ten minutes
 logged 16–18 frames a minute against prod's 21–22. Burn-in ends 12-05 03:19; window unchanged.
 
+**Readout (2026-12-13): PASS.** Window 12-06 00:00 to 12-13 00:00 ET, `ops/ab_frames.py` blob
+`f1325c92`. Coverage 0.9120 (195,046 of 213,864), disagreement 0.15 per 10,000 (3 frames), 0 stalls,
+0 restarts, peak 119 MB, 203,829 offset pairs at 0.000 s. Reported: reverse coverage 0.9998, mean
+`rxCheckPercent` prod 99.94 / NAS 91.18. Daily coverage 0.962, 0.936, 0.940, 0.915, 0.893, 0.859, 0.880
+(12-06 to 12-12): the last three days were each under the bar; cause not investigated. Excluded, 0.8 h:
+12-06 06:12-06:21, 12-07 00:29-01:05, 12-11 11:31-11:35. No void condition (owner confirmed the antenna
+was not moved and nothing else listened). Memory was read by weewx from the NAS cgroup file. Full
+table: ops#440.
+
 ### What voids or ends the run
 
 - **Void, restart the clock:** any AcuRite or other listen on the V4L, any antenna move, any human

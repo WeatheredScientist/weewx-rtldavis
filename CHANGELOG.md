@@ -6,6 +6,10 @@ under [Pre-S16].
 
 ---
 
+## 2026-12-13 — DEC-0236 readout: PASS
+
+- The NAS V4L stream decoded 91.2% of prod's frames over 12-06 to 12-13 ET, 0.15 byte disagreements per 10,000, no stalls or restarts, peak 119 MB (ops#440). Daily coverage was under 90% on the last three days.
+
 ## [S226] — 2026-12-11 — Sensor-box design round queued; 7b and the step 8 reboot read (#659)
 
 - `BOOT.md` job 8: the ops#524 box (HLF-spec T/RH, barometer, mains plus wifi, calibrated beside the Davis; wind and a V4L link later) is designed with ops#110 after 12-14; BOOT trimmed under the tier cap (#659). ops#465 B5 hardware answer: a Pi 5 16 GB plus one more board, non-915 MHz preferred, after 12-14.
