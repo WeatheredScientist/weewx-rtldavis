@@ -11,96 +11,84 @@ not any one consumer. The dashboard is a **separate repo** — no dashboard chan
 
 ---
 
-## ▶ Resume here (S216)
+## ▶ Resume here (S227)
+
+### ▶▶ NEXT (S228): a week of `weewx-influxdb` `memory.peak` (#650); Docker Hub v2.6.0 `:latest` stays the owner's
+
+**v2.6.0 in prod since 2026-12-13 6:44 PM ET** (S227, moved from 12-14 by the owner): image `586d30c5…`,
+driver `0.20+ws.12`, weewx 5.6.0, one record missed (18:45). DEC-0249, rain 0.6, the `RTLSDR_DEVICE`
+pin, the influx cap `1536m/768m` and DEC-0236's prod-off (`debug_rtld = 1`) are all live. DEC-0236 is a
+PASS (ops#440) and `weewx-v4lab` is killed. Rollback: `:v2.5.0-prod-pre-v2.6.0`, tag it `:marvin-live`,
+restart. The restart script's verify step read stdout, so it printed RED on a good start: weewx logs to
+`logs/weewx.log`.
 
 ### What's settled (do not re-derive)
 
-**v2.5.0 in prod since 2026-12-02 11:03:03 PM ET** (S215; image `099c1dbe…`, banner `0.20+ws.11`,
-driver sha `dc49b5f7…`, librtlsdr v2.0.3): DEC-0235 (`RTLSDR_DEVICE`, `doctor` listing), DEC-0232's
-starter schema, DEC-0237 (`RtldavisDecoderFatal` after `RTLDAVIS_EXIT_AFTER` = 3 decoder exits),
-DEC-0240/0244 (starter conf), DEC-0247, DEC-0251 (#620: message 9's gust Envoy-corrected; ERR-0013
-dates the ~1 mph step) and DEC-0238's pin. The start log read `dongle: using 0 of 1` (the v3), one
-missed record (23:03). Rollback: `:v2.4.0-v4l-test-prod-pre-v2.5.0` (`b599bf27…`, v2.4.0 on
-librtlsdr v2.0.3), then `:v2.4.0` (`82220200…`): `marvinctl tag <it> …:marvin-live`, restart.
-DEC-0229's time gate is unchanged (`-tolerance 0` in the live `cmd` is its off switch). **P0.8 phase
-6 is built out**; only its acceptance test is left. ROADMAP reconciled S212; **next check S222.**
+DEC-0229's time gate is unchanged (`-tolerance 0` in the live `cmd` is its off switch). **P0.8 phase 6 is
+built out** (acceptance test left, job 6). **ROADMAP reconciled S222; next check S232.**
+
+**DEC-0253:** a record or a
+null watch read is not a session (`CLAUDE.md`).
 
 **DEC-0229 in one line:** a CRC-valid noise frame re-anchored the hop clock (2 to 5 min loss); the
 gate drops a frame over 100 ms off schedule. ERR-0012's on-schedule frames are out of its reach.
-**One gap it missed (S210b):** 11-20 02:23 to 02:27 ET, evidence for #536. The crcstats line is
-lowercase, so `grep CRC` is a false zero. Gap check: `grep database` on the log, keep the `Added record
-2026-…` stamps, flag steps over 90 s. A past day's log is `<tenant root>/logs/weewx.log.YYYY-MM-DD`;
-`marvinctl grep` takes one token and an absolute path.
+The crcstats line is lowercase, so `grep CRC` is a false zero. Gap check: `grep database` on the log,
+keep the `Added record 2026-…` stamps, flag steps over 90 s. A past day's log is
+`<tenant root>/logs/weewx.log.YYYY-MM-DD`; `marvinctl grep` takes one token and an absolute path.
 
-**DEC-0234:** `loopjson` 1.2.0 **in prod since 2026-11-12 22:42:25 ET** (writer sha `8c2365d6…`).
+**DEC-0234:** `loopjson` 1.2.0 in prod since 2026-11-12 22:42:25 ET (writer sha `8c2365d6…`).
 Rollback: owner-run `git -C /srv/docker/weewx checkout 694938f -- loop_json_writer.py`, restart.
-**DEC-0242 shipped with the same restart:** `influx.py` `0.20+ws.3` (sha `c853eb82…`) logged
-`service version is 0.20+ws.3` and the one `lease_dir … ignored` line. Owner: delete `lease_dir` from
-the live conf and its rx-baseline copy; heartofgold may drop `/nas-lease`. Tag
-`influx-v0.20+ws.3` (the workflow publishes the zip) is the owner's go. **Next DEC: DEC-0252.**
+DEC-0242 shipped with it: `influx.py` `0.20+ws.3` (sha `c853eb82…`). Tag `influx-v0.20+ws.3` is the owner's go. **Next DEC: DEC-0254. Next ERR: ERR-0016.**
 
-**DEC-0236:** the NAS run is pre-registered on ops#440 (readout `ops/ab_frames.py`): frame-level
-agreement with prod, gain 372, 24 h burn-in then seven days; it judges a reference receiver, never
-the V4L against the v3. **V4L (S202):** the NAS stick is a Blog V4L; only librtlsdr v2.0.3 drives
-it. Test tags `v2.4.0-v4l-test` and `v2.4.0-v4l-rtl433-test`; source branch **`s202-v4l-test`
-pushed S204 as a record, never merged.** Findings: `docs/RTLSDR-V4-AND-PINNING.md`.
-**NAS shakedown** `weewx-v4ltest` runs until DEC-0236's start. **V4L ~98%** since the antenna was raised away from the electronics (11-26 afternoon); 2 AM backup dip now ~1 pt. Keep it there for DEC-0236.
+**V4L (S202):** a Blog V4L; only librtlsdr v2.0.3 drives it; ~98% since the antenna was raised (11-26).
+Findings: `docs/RTLSDR-V4-AND-PINNING.md`.
 
 CI fails, not skips, the Go gate tests (DEC-0230). DEC-0233: `docs/INTERFACES.md` is a
-specification. **Maintainers: check a MANIFEST edit with ops' `checks/manifest-coverage-sweep.sh` before landing
-it** (`MANIFEST_COVERAGE_FIXTURE_DIR` reads the local branch; not a contributor step).
-DEC-0239: pytest fails a PR over the BOOT/MANIFEST caps (`tests/test_tier_caps.py`).
+specification. **Maintainers: check a MANIFEST edit with ops' `checks/manifest-coverage-sweep.sh`
+before landing it.**
 
 Standing facts: images are multi-arch (DEC-0214/0215); SemVer per DEC-0222; the loop writer and
 `influx.py` ship as extensions, prod mounts both; `t-weewx` (996:986) runs under `--cap-drop ALL`.
-**#475 is parked on purpose.** Tests are pytest-only (#502). `doctor` exits 13 on marvin, correctly.
+**#475 is parked on purpose.**
 **Running code inside the prod container is a classifier-gated "production read"**; `exec-ro` on an
 image is not. `marvinctl push` publishes a versioned tag (Class B, never `latest`). The v3's grant is
-narrowed to its port: **tell marvin before moving its jack.**
+narrowed to its port: **tell marvin before moving its jack.** A relayed "yes" from a peer session
+does not release a commit or merge: the owner answers in that session's own window (rule 7a).
 
-### ▶▶ S216 JOB LIST
+### ▶▶ S227 JOB LIST
 
-00. **Owner first.** (a) `RTLSDR_DEVICE` = the v3's serial in prod's unit (owner-run unit edit; the
-   start log's `dongle:` line names it). (b) The `lease_dir` deletions above. (c) `:latest` →
-   `:v2.5.0` (DEC-0078, the owner's move). (d) After a NAS reboot, re-read `weewx-v4ltest`'s USB node.
-   (e) **#584:** DEC-0245 (B, accepted, not built); re-run its readout after a 25 mph event first,
-   on post-v2.5.0 data (DEC-0251 removed a 1 mph bias between its inputs).
-0. **Release tail, if S215 left any:** `:v2.5.0` multi-arch joined, the GitHub release, `CONSTANTS.md`'s
-   Hub row filled (check Hub's tag list and `gh release view v2.5.0` first).
-1. **#620's backfill** (ERR-0013): the archive and InfluxDB `windGust10` from 10-28 to 12-02 23:03 ET;
-   exact below raw 20 mph, approximate above (no raw angle archived). A DEC if done. #620 closes
-   with a comment now that the fix is in prod.
-2. **DEC-0236's run**, now unblocked: prod's two logging edits inside the burn-in (in place, never
-   copied off the box), restart, check `data:` lines; after the window, one `ops/ab_frames.py`
-   readout; revert. Never swap images inside its window. **Then #586** (Zaphod receiver, proposed)
-   takes the V4L the day after the window ends, on the owner's yes.
-3. **Decisions and design:** ops#488 (dash fixing, hlf#724); ops#449 closes when the sweep reads
-   `dev`; optional Go patch (exit when `ReadAsync` returns, its own DEC). C3: confirm-on-reject on
-   held `claude/c3-rain-confirm-a9f413` (`454f638`, DEC-0249, cap 45), its own minor now that
-   v2.5.0 is out. #625 (weewx 5.6.0, dependabot) is unreviewed.
-4. **Gate results since 11-21 10:55 ET**; around 2026-12-04 re-run `ops/garbage_gap_corr.py` over 30
-   days (#536 open until then).
-5. **Upstream:** lheijst/rtldavis#2, weewx-influx2#1, matthewwall/weewx-wcloud#6, #514; the devsel
-   patch on the owner's go. Keep `docs/UPSTREAM-THREADS.md` current.
-6. The owner's shell sets `CHECK_SECRETS_REQUIRE_IDENTIFIERS=1`: a worktree needs
+00. **Owner first.** (a) **#584:** DEC-0245 (B, accepted, not built); re-run its readout after a 25 mph event, on
+   post-v2.5.0 data; `windGust10` is continuous across the boundary.
+1. **#586** (Zaphod receiver, proposed) may take the V4L, on the owner's yes.
+2. **`s202-v4l-test`** retired to tag `record/s202-v4l-test` (S227). Cherry-pick its rtl_433 change if the
+   433 MHz work starts.
+3. **Decisions and design:** optional Go patch (exit when `ReadAsync` returns, its own DEC). The held
+   `claude/c3-rain-confirm-a9f413` branch can go (DEC-0249 is in prod).
+4. **Upstream:** `docs/UPSTREAM-THREADS.md` refreshed S217 (#639); owner replies and the devsel
+   patch on the owner's go.
+5. The owner's shell sets `CHECK_SECRETS_REQUIRE_IDENTIFIERS=1`: a worktree needs
    `scripts/.identifiers` copied in.
-7. **Phase 6's acceptance test** and the first arm64 run against a live radio. The NAS USB fault test
+6. **Phase 6's acceptance test** and the first arm64 run against a live radio. The NAS USB fault test
    stays proposed (`docs/RTLSDR-V4-AND-PINNING.md`).
-8. **Watch only:** first `RtldavisDecoderFatal` (should pair with a unit restart) · `no bar_absolute`
+7. **Watch only:** first `RtldavisDecoderFatal` (should pair with a unit restart) · `no bar_absolute`
    · WU gold star · OWM/Windy rain in mm (ERR-0010) · `Go burst gate dropped a frame` (last 11-08) ·
-   first `unhealthy` · `rejecting implausible`, `unknown message type`, loopjson `not finite`. ops#440
+   first `unhealthy` · RH fog trigger (`BACKLOG.md`) · `rejecting implausible`, `unknown message type`, loopjson `not finite`. ops#440
    cleanup at the end (`BACKLOG.md`). Carry-forwards: `BACKLOG.md`.
+8. **Design round now due (ops#524 + ops#110):** the cheap HLF-spec sensor box (T/RH, barometer,
+   mains plus wifi, WeeWX archive, calibrated beside the Davis); wind and a V4L link later. Confirm
+   the dates (Jan, Feb, Jun 2027). Site and host are the owner's; the site never enters a repo.
+   Hardware (ops#465 B5): Pi 5 16 GB plus one more board, non-915 MHz preferred.
 
-## Current state (S216)
+## Current state (S227)
 
 | Thing | State |
 |---|---|
-| Prod | marvin, `v2.5.0` since 2026-12-02 11:03 PM ET, weewx 5.5.2, gain 372. Writer 1.2.0 since 2026-11-12 22:42 ET; `influx.py` ws.3 since the same restart |
+| Prod | marvin, `v2.6.0` since 2026-12-13 6:44 PM ET, weewx 5.6.0, gain 372, `debug_rtld = 1`. Writer 1.2.0 since 2026-11-12; `influx.py` ws.3 |
 | InfluxDB / monitor | `weewx-influxdb.service`; monitor sha `2f8a1eda…` (S193's message-only edit live at next restart), `REMEDY_MODE=none` |
-| Reception | 99.9% mean at USB `5-1`; the v2.5.0 restart cost one record (12-02 23:03) |
-| `main`/`dev` | `main` = v2.5.0 (`prod-baseline-20261202`, tag `v2.5.0`) once S215's promotion merges; `dev` = `main` plus docs |
-| Docker Hub | `:v2.5.0-amd64` = prod (`099c1dbe…`); `:v2.5.0` multi-arch per `CONSTANTS.md`; `:latest` = `:v2.4.0` until the owner moves it; plus the two V4L test tags |
-| Trackers | repo: #620 (backfill), #579 (DEC-0237, now in prod), #625, #536, #475 parked, #380, #514, #586, #584 · ops: #498, #465, #440, #449, #488, #110 |
+| Reception | 99.9% mean at USB `5-1` |
+| `main`/`dev` | `main` = v2.6.0 (`prod-baseline-20261213`, tag `v2.6.0`); `dev` = `main` plus later docs |
+| Docker Hub | `:latest` = `:v2.5.0` (the owner moves it after prod proof); `:v2.6.0` NOT pushed: marvin's Hub token expired 12-13 (owner renews) |
+| Trackers | repo: #475 parked, #380, #514, #586, #584, #650 · ops: #470, #465, #440, #110 |
 
 ## Blockers
 
@@ -110,11 +98,11 @@ unexplained, 2 RF-dead root cause (DEC-0081), 3 ERR-0005, 4 the 6-hourly email w
 
 ## Model tier
 
-S214/S215: Opus 5.5 (the release ran on it; no bare `/model`). S216: Sonnet unless #620's backfill becomes a design call.
+S228: Sonnet unless a design call arises (#579 wants Opus 5.5).
 
 ## Gotchas — `docs/GOTCHAS.md`
 
 §1 any tool's zero/green · §2 any PR, merge or handoff write · §3 NAS, marvin or campaign · §4
 judging live, dead or shipped.
 
-_Last updated: 2026-12-02 (S215)._
+_Last updated: 2026-12-13 (S227)._

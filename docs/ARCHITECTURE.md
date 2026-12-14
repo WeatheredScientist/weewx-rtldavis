@@ -154,10 +154,9 @@ running process; see `CONSTANTS.md`'s Release mechanics row). It runs as systemd
 DSM-Task `weewx-monitor` user this section used to describe. Credentials
 (`ALERT_FROM`/`GMAIL_PASS`/`ALERT_TO`/`STATION_NAME`) live in a root-owned file under
 `/etc/marvin/env.d/weewx/` (`MARVIN-DEC-0189`, weewx#423), not in the tenant tree. The old tenant
-path `monitor.env` is a root-owned symlink to it, kept so `rx_experiment.sh` (which sources that path
-for campaign mail) keeps working. Never replace the symlink with a file: the monitor would stop
-reading it and campaign mail would drift from the monitor's. Rotating the Gmail app password is an
-owner root gesture on marvin (DEC-0009).
+path `monitor.env` was a symlink to it, kept only for the retired `rx_experiment.sh`; heartofgold
+removed it on 2026-12-06 (ops#489). Nothing reads the tenant path now, so don't put a file back
+there. Rotating the Gmail app password is an owner root gesture on marvin (DEC-0009).
 
 **`REMEDY_MODE=none` on marvin, on purpose** — the unit detects and escalates (RF reception,
 uploader alerting, input-staleness watchdog) but takes no automatic remedy action yet. The

@@ -2173,7 +2173,10 @@ in the record. "60 → 16" is really "30 → 16."
    30 days — a zero-noise tripwire. A cross-module contract test now pins the monitor's marker to
    the driver's exact logerr wording, so a reworded message breaks CI instead of silently killing
    the alert.
-3. **The recovery playbook** (this section is it): the co-located WeatherLink console receives the
+3. *(Amended by DEC-0249: first look in `weewx.log` after the rejection. `rain: counter move confirmed`
+   means the rain is already booked, `rain: counter recovered` (DEC-0218) that none is missing;
+   the steps below are for neither.)*
+   **The recovery playbook** (this section is it): the co-located WeatherLink console receives the
    same ISS broadcast independently and keeps its own rain record. On any rejection that coincides
    with real rain: compare the console's window total against ours, and book the shortfall via the
    established ERR correction process (DEC-0025/0032/0037 — both stores, derived fields included).
@@ -13507,6 +13510,45 @@ that `data:` lines appear. About a minute's gap; about 31,000 frames a day, a fe
 the same way after the window. The live conf is secret-bearing: edit it in place, never copy it off
 the box.
 
+**Mechanism (S216):** setup step 4 and prod's two edits (and their revert) are made by
+`ops/dec0236_logging.py` (`nas`, `prod-on`, `prod-off`), a line-level editor that leaves every
+other line byte-for-byte and prints only the keys it touches. On the NAS it runs under the
+image's Python in a throwaway confined container, fetched from a pinned commit.
+
+**Started (S216):** NAS `weewx-v4lab` 2026-12-04 00:46:26 ET (`ops/dec0236_nas_start.sh` at
+`ef727be`, logging editor at `5d2fcd3`); prod's edits live with the 00:49:53 ET restart. Applying
+the window rule as written: the burn-in ends 12-05 00:46, so the scored window is **12-06 00:00 to
+12-13 00:00 ET**, readout 12-13. No other term changes.
+
+**Amendment (S216, owner's menu choice, written before any sweep data): the NAS gain is picked by a
+sweep inside the burn-in.** At gain 372 the V4L decoded ~18% of frames (3 to 5 a minute, flat over
+15 min) against prod's ~92% (21 to 22 a minute of a possible ~23.4), with the same ~250 CRC
+failures a minute on both, so the misses are real packets. The shakedown had run at automatic gain
+(the seed's bare `cmd`); 372 was pinned to match prod, but this run judges the NAS stream as a
+reference receiver, so the NAS arm may use its own best gain. **Rule:** arms 0 (automatic), 207, 297,
+372, 445; three rounds (forward, reverse, forward); each block runs the bare decoder 360 s and
+scores frames from 150 s on; per arm the median of three; highest median wins, any arm within 5% of
+it ties, and a tie goes to the gain nearest 372. The winner is used whatever its rate. Mechanism:
+`ops/dec0236_gain_sweep.sh` (detached, one owner command), which then restarts `weewx-v4lab` at
+the winner. The restart resets the 24 h burn-in; it lands before 12-05 00:00, so the window stays
+**12-06 00:00 to 12-13 00:00 ET**. Prod's arm is unchanged (gain 372). The readout also reports
+the sweep's scores. Nothing else changes.
+
+**Sweep result (S216):** 01:46 to 03:19 ET 12-04. Scored frames per 210 s, rounds 1/2/3: gain 0
+60/64/57, 207 0/0/0, 297 5/0/0, 372 15/16/15, 445 36/36/34; medians 60, 0, 0, 15, 36. **Automatic
+gain won outright** (445 is outside the 5% band). 207 and 297 mostly never locked on (no packet in
+two 149 s init windows). `weewx-v4lab` restarted at gain 0 at 03:19:14 ET; its first ten minutes
+logged 16–18 frames a minute against prod's 21–22. Burn-in ends 12-05 03:19; window unchanged.
+
+**Readout (2026-12-13): PASS.** Window 12-06 00:00 to 12-13 00:00 ET, `ops/ab_frames.py` blob
+`f1325c92`. Coverage 0.9120 (195,046 of 213,864), disagreement 0.15 per 10,000 (3 frames), 0 stalls,
+0 restarts, peak 119 MB, 203,829 offset pairs at 0.000 s. Reported: reverse coverage 0.9998, mean
+`rxCheckPercent` prod 99.94 / NAS 91.18. Daily coverage 0.962, 0.936, 0.940, 0.915, 0.893, 0.859, 0.880
+(12-06 to 12-12): the last three days were each under the bar; cause not investigated. Excluded, 0.8 h:
+12-06 06:12-06:21, 12-07 00:29-01:05, 12-11 11:31-11:35. No void condition (owner confirmed the antenna
+was not moved and nothing else listened). Memory was read by weewx from the NAS cgroup file. Full
+table: ops#440.
+
 ### What voids or ends the run
 
 - **Void, restart the clock:** any AcuRite or other listen on the V4L, any antenna move, any human
@@ -14233,6 +14275,36 @@ An outside review (finding C3) showed that the cap ignores elapsed time: counts 
 
 No rain loss is shown: 31 days of logs hold no counter rejection. That is weak, since little of that time had heavy rain and the summer logs are gone, so the cap's safety cannot be claimed from it either way. Confirmation uses what a real counter move has and a random corruption almost never has: it persists.
 
+---
+
+## DEC-0249 — Confirm-on-reject is built, with a catch-up cap of 45 tips and `[StdQC]` rain at 0.6 in (S212)
+
+Date: 2026-11-25 (S212 side session, Opus 5.5). Status: accepted (owner's menu choice: "45 tips (Recommended)"), built on a held branch, merged to `dev` in S218 after the post-soak image (v2.5.0). **Executes DEC-0248; amends DEC-0056 and DEC-0218.** Design, model, rollout and release note: `docs/RAIN-CAP-DESIGN.md` §6 to §8.
+
+### Decision
+
+1. **The rules are §6's, unchanged.** A is the last accepted count, P the reading rejected just before n. If n is accepted against P and not against A, book `(n - A) mod 128` when P and n are at least 2 s apart, the total is at most `elapsed_s / 4 + 1` since A, at most 45, and P is not 0. If any fails, book what was booked before. No reading is accepted or rejected differently.
+2. **`rain_catch_up_tips()` is a pure function** beside `rain_tips_with_anchor()`, which is untouched; the driver supplies the two intervals. Times are `time.monotonic()`, stored beside `last_rain_count` and `last_accepted_rain_count`, set and cleared with them. A co-rejected frame (DEC-0054) sets none of the four.
+3. **The catch-up cap is 45.** 45 plus the wettest minute on record (10) is 0.55 in, inside a 0.6 in `[StdQC]` limit that still refuses a 64-tip flip with a 0.01 in bucket. One corrupt reading alone still books at most 16.
+4. **`[StdQC]` rain goes 0.3 to 0.6 in `weewx.conf.example` only.** The image's starter is `weectl station create`'s output, whose limit is stock WeeWX 5.5.2's `rain = 0, 10, inch`; nothing in the repo set 0.3 there (DEC-0244), so it is left. Prod's live conf and `weewx.conf.rx-baseline` are owner-run at rollout (§7).
+5. **One INFO line per catch-up** with A, P, n, the total and the elapsed time. It does not contain the monitor's marker, so it sends no email. The ERROR line and email on P stay. The email's text changes (owner: "C3 session fixes it"): it sends the reader to `weewx.log` for the DEC-0249 and DEC-0218 lines before any hand correction, so a booked catch-up is not added twice. It can go out before the next reading and beside an older image, so it never says which happened. Marker, matching, cooldown and state are unchanged.
+6. **Its own minor**, after the post-soak image: emitted rain values change (DEC-0222, DEC-0246).
+
+### Evidence
+
+`tests/test_rain_catch_up_dec0249.py`. Against the functions as built, every figure in §6's table reproduces at 20, 30 and 45: 1,818,624 triples, 0 verdicts changed; 45,339 bookings changed at 45; 10,668 of 10,752 real 17-to-45-tip jumps exact, none before, and the 84 misses are the ones that land on 0; 241,536 glitch-then-true-count cases all right; 0 reset phantoms with the zero rule, 29 without. On the old driver 23 of the 39 tests fail, the loss sequences by exactly the tips lost (`20, 40, 41` books 1, not 21). Each of the four conditions, dropped or moved by one, is caught, as are a wall clock, an anchor time that never moves or moves on a reject, and a catch-up tried on a recovered reading.
+
+### Who sees a change
+
+- **Any station with a rain-counter gap of 17 to 45 tips:** that rain is booked, in the minute it was confirmed. Before, it was lost. Everyone else: nothing.
+- **Adopters who copied `weewx.conf.example`:** `[StdQC]` stays 0.3 until they edit it. A catch-up of 31 to 45 is then nulled, as it was before. One of 30 or less that takes its minute over 0.3 nulls that minute's `rain`, other tips included: the reason to edit.
+- **Seeded installs:** stock's 10 in, no edit needed.
+- **0.2 mm bucket with the 0.6 limit:** a 64-tip flip is 0.50 in and no longer stops at `[StdQC]`. The driver's filter still rejects it.
+
+### Not addressed
+
+Two corrupt readings that agree; a reset first heard off 0; the reset phantom from 112 to 127 (option D); tips that fall during a restart. Times are processing times, since frames carry no arrival stamp (§6).
+
 ## DEC-0250 — The RX campaign apparatus is retired; the driver's hot-swap stays (S213)
 
 **Status:** Accepted (owner's menu choice, S213) · **Date:** 2026-11-26 (S213) · **Answers:** #553 ·
@@ -14322,3 +14394,58 @@ about +1.0 mph in every bin from raw 6 to 20. An offset at the table's boundary,
   InfluxDB and every other reader would still carry the raw value.
 - **Correct with the last message-1 angle:** state across packets for no gain; `pkt[2]` is the same
   quantity from the same packet.
+
+## DEC-0252 — Backfill message 9's Envoy correction into stored `windGust10` (S217)
+
+**Status:** Accepted (owner's go, S217); built S217 (#637); applied 2026-12-04 at 12:03 PM ET, 10,669 rows changed in both stores, PASS, both stores read back independently · **Date:** 2026-12-04 (S217) · **Answers:** #620 · **Applies:** DEC-0251, DEC-0224, DEC-0232, DEC-0032, DEC-0025 · **Records:** ERR-0013 · **Touches prod:** the archive and InfluxDB on marvin, no restart, no image change (DEC-0236's window is untouched).
+
+### Context
+
+DEC-0251 left the stored values raw and made the backfill a separate decision. The archive holds 33,788 `windGust10` rows from 2026-10-28 12:30 to 2026-12-02 22:08 ET (the last before v2.5.0's start), whole-mph, US units; InfluxDB holds the same values as `windGust10_mph`. DEC-0251 said a rule on the value alone is exact below raw 20 mph. That holds only where the angle does not matter: raw 7 to 19 mph is +1 at about 87% of angles and +2 to +4 near the table's south corner.
+
+### Decision
+
+1. Each row's target is `round(calc_wind_speed_ec(raw, raw_angle(angle)))`, using the driver's function imported in the container, never a copy; a three-probe self-check refuses a stand-in. The angle is the `windGustDir` of the strongest per-minute `windGust` among the record and the nine before it (the ten minutes the ISS maximum covers); else the record's `windDir`; else, with no direction at all (272 calm rows), raw plus the table's most common offset for that raw.
+2. The rule was chosen by measurement, not argument. Against the largest `windGust` in each window (windGust is already corrected), over 13,015 rows with a window gust of 5 mph or more, equal / below / above: raw 24/72/4%, flat +1 from raw 6 66/18/16%, table at `windDir` 57/27/16%, **table at the gust's direction 70/18/12%**. Post-v2.5.0 rows, the real thing, score 57/26/16% (228 rows).
+3. Error bound: the table's spread over the chosen angle plus or minus 12 raw-angle units (about 17 degrees) is 0 for 79% of rows, 1 mph for 19%, 2 mph for 1.6%, 3 mph for one row.
+4. Only `windGust10` changes in the archive (no column derives from it); `archive_day_windGust10` is rebuilt for 2026-10-28 to 2026-12-02, with weectl given `TZ=America/New_York`. InfluxDB gets the same field at the same series key and timestamp, plus a sparse float `windGust10_ec_qc = 1` on changed points (DEC-0032's `rain_qc` shape). It is a new name because InfluxDB types a field per shard and an earlier attempt's integer `windGust10_qc` collided with the float one.
+5. Snapshot before any write: an integrity-checked SQLite online backup and a CSV of every affected row's original and target, under `weewx-data/corrections/err0013/`, never overwritten. Targets always derive from the saved originals, so the script is safe to re-run, and `--revert` restores them. InfluxDB is written before the archive. Archive cells match their original within 1e-6 (7,531 stored cells carry unit-conversion residue); a cell holding neither original nor target rolls back the whole transaction.
+6. Validate before the run that counts: the whole apply, re-run, revert and re-apply were rehearsed on an SQLite backup of the live archive with the real weectl (all PASS). That rehearsal found the time-zone fault in item 4 before prod did.
+
+### Consequences
+
+- `windGust10` is continuous across the v2.5.0 boundary within the stated bound; #584's readout can use the whole history.
+- A corrected value is an estimate of what v2.5.0 would have stored, not the ISS's raw packet; the raw values live in the snapshot CSV and ERR-0013.
+- The loop feed (immutable) and external uploaders are untouched; no uploader sent `windGust10`.
+- Four apply attempts failed before the fifth passed (InfluxDB 404 read, two field-type 422s, float residue in the archive match). None moved the archive. The lesson, kept in the design note: rehearse a prod data write on a copy of the real data first.
+- Not read back: the `windGust10_ec_qc` flag, and whether the second attempt left integer `windGust10_qc = 1` points in InfluxDB (the dashboard proxy serves canonical fields only).
+
+### Alternatives considered
+
+- **Flat +1 from raw 6:** 66% agreement against 70%, and wrong by up to 3 mph at the south corner.
+- **The table at the record's `windDir`:** the vector mean of a minute; 57%, worse than flat.
+- **Leave it, date the step (ERR-0013 as written):** cheap, but every `windGust10` chart and the #584 readout carry a 1 mph step for five weeks.
+- **Rewrite from message-1 data:** no raw message 9 was archived; nothing to rewrite from.
+
+---
+
+## DEC-0253 — When no session is owed: records, null watch reads and the session number (ops#510)
+
+**Status:** Accepted (owner's yes, 2026-12-08) · **Date:** 2026-12-08 (S222) · **Amends:** DEC-0052, DEC-0112 · **Adopts:** OPS-DEC-0275, OPS-DEC-0276
+
+### Context
+
+HLF measured that most of its sessions only recorded facts, and ops counted 48% of weewx's `S<n>` commits over 30 days as docs-only (an upper bound: design documents count). `CLOSEOUT-TEMPLATE.md` §When no session is owed offers each repo three rules (ops#510).
+
+### Decision
+
+Adopt all three as written, with OPS-DEC-0276: `dev` is PR-protected, so after a merge a record is an issue comment and the `BOOT.md` line rides the next PR. The rules' text is in `CLAUDE.md` §Session ritual. A watch with no issue logs its dated line in `BACKLOG.md`.
+
+### Consequences
+
+- Fewer numbered sessions and fewer closeout PRs. `BOOT.md` can trail a recorded fact until the next PR; the issue comment is the record meanwhile.
+- Unchanged: the green gate, pause-before-commit, the second read, the append-only decision log and BOOT's cap.
+
+### Alternatives considered
+
+- **Decline:** keeps one pointer that never trails, at the cost of a session and a PR for each recorded fact.

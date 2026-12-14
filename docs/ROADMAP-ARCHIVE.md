@@ -952,3 +952,21 @@ detail in the guardrail section. Next check: S212.)
   pin named, the long-tail shapes labeled inferred); P2 (DEC-0241: campaign apparatus kept, stood
   down); P3 (DEC-0242, DEC-0243, DEC-0244 on the extension lines). Classed, no line: DEC-0230 and
   DEC-0239 (CI and tier gates), DEC-0231 (tier-file diet), DEC-0236 (the NAS run, `BOOT.md` job 2).
+
+---
+
+## Block 8 (S222) — Banner and guardrail entry for S212 (ROADMAP lines 6–7 and 29–36 at `640434f`)
+
+**Last updated:** 2026-11-25 (S212 — **scheduled full reconciliation, on time**: seven lines moved, detail
+in the guardrail section. Next check: S222.)
+
+- Last full reconciliation: **S212, 2026-11-25** — **on time** (due S212). Every open line was read
+  against DEC-0230 to DEC-0248, `CHANGELOG.md`, `BOOT.md` and the open issues. **Seven lines moved:**
+  P0.8 phase 2 (DEC-0238's soak is running, DEC-0247 joins the owed image, confirm-on-reject follows in
+  its own minor, DEC-0246's release gate); P1's header, its cap-16 line (DEC-0248 withdraws DEC-0056's
+  safety claim) and its "Still open" list (DEC-0245 and DEC-0248 accepted, not built; DEC-0247 on
+  `dev`); P1.9's #536 item (fifteen live drops, and the 11-20 gap the gate missed); the P0 freeze row
+  (the same gap); P2's closing sentence (it did not name the apparatus decision left open). Classed, no
+  line: DEC-0230, DEC-0231, DEC-0239 (CI and tier gates), DEC-0236 and #586 (`BOOT.md` job 2), C1
+  (held) and C4 (accepted, DEC-0229) of the outside review. Not added: #475 (parked), #514 and #380
+  (watches), ops#465 (weewx's part is done: DEC-0243, DEC-0244).

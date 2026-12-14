@@ -234,8 +234,9 @@ ships placeholders.
 - **Absent, never zero.** A record without a value has no field. `interval` is not written
   (`OBS_TO_SKIP`); §0's fixed-interval rule stands in for it.
 - **QC flags, sparse.** `<field>_qc` = 1 at the same timestamp and series means "this value was
-  corrected; see `docs/DATA_ERRATA.md`". Today `rain_qc` and `rainRate_qc` exist, and they are
-  independent (two ISS messages). Optional: absence, the common case, means "not corrected." The
+  corrected; see `docs/DATA_ERRATA.md`". Today `rain_qc`, `rainRate_qc`, `windGust_qc`,
+  `windSpeed_qc` (ERR-0006, ERR-0014) and `windGust10_qc` (ERR-0014) exist, all floats, and each is
+  independent (`rain`/`rainRate` and `windGust`/`windGust10` come from different ISS messages). Optional: absence, the common case, means "not corrected." The
   flag is a pointer to the errata log, not a substitute for it.
 - **Repair:** `ops/backfill_influx.py` and `ops/backfill_container.py` write missing points from the
   SQLite archive with this schema, to fill gaps, never to duplicate.
