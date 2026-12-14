@@ -130,9 +130,8 @@ S210c; their full text, with every PR and issue number, is `docs/ROADMAP-ARCHIVE
       DEC-0251 (#620) and DEC-0238's librtlsdr v2.0.3 pin; DEC-0242's `influx.py` rode the same
       restart. DEC-0252 (S217) backfilled the stored `windGust10`. `:latest` = `:v2.5.0` since
       2026-12-04 (S217). Left: the first arm64 run against a
-      live radio (README says smoke-tested until then). **Next, in its own minor:**
-      confirm-on-reject, built as DEC-0249 (cap 45) and on `dev` since S218; it ships after DEC-0236's
-      window (12-13), with `[StdQC]` rain 0.6 at the restart. Each release carries a one-line
+      live radio (README says smoke-tested until then). **v2.6.0 (S227, in prod since 2026-12-13):**
+      confirm-on-reject (DEC-0249, cap 45) with `[StdQC]` rain 0.6, and weewx 5.6.0 (#625). Each release carries a one-line
       reason for its number; a major needs the owner's explicit yes (DEC-0246). DEC-0242 (`influx.py` `0.20+ws.3`) rides
       the mounted checkout, not the image. **V4L (ops#440):** the NAS stick is a Blog V4L, which the
       image's librtlsdr (osmocom v2.0.2+2) does not support and v2.0.3 does
@@ -163,7 +162,7 @@ S210c; their full text, with every PR and issue number, is `docs/ROADMAP-ARCHIVE
 Errors in the Go decoder itself are their own track, P1.9 below; its image changes ride phase 2's
 release or the one after.
 
-## P1 — Data integrity & Sensor-QC hardening (S18–S55c) — ✅ DONE; one follow-on design accepted, not built (DEC-0245), one built on `dev` (DEC-0249)
+## P1 — Data integrity & Sensor-QC hardening (S18–S55c) — ✅ DONE; one follow-on design accepted, not built (DEC-0245)
 One continuous arc, not several separate efforts: RF/decode corruption that passes CRC has produced
 impossible values (rain, wind, humidity, temperature) since S18, and each release below closed one
 corruption class. Full decision trail in DEC-0021/0022/0024/0026/0029/0033/0037/0042/0044/0049/
@@ -208,8 +207,7 @@ rain-rejection revisit trigger) lives in **`BACKLOG.md` §Standing watches** —
 `BOOT.md` at S67 (DEC-0072), since a watch that has not fired is not in-flight work. Not duplicated
 here, and not evidence this P1 item is still "in progress." **Designed and accepted S211, not built:**
 DEC-0245 (the driver nulls an ISS 10-minute gust that received wind cannot support, #584; re-measure
-after a 25 mph event first). **On `dev` since S218, its own minor image after DEC-0236's window
-(12-13):** DEC-0249, confirm-on-reject with a catch-up cap of 45 (`docs/RAIN-CAP-DESIGN.md` §7 is
+after a 25 mph event first). **In prod with v2.6.0 (12-13):** DEC-0249, confirm-on-reject with a catch-up cap of 45 (`docs/RAIN-CAP-DESIGN.md` §7 is
 the rollout). **In prod with v2.5.0:** DEC-0247 and DEC-0251. **`#74` calm-windDir left this list at
 S59**, closed on five consecutive clean days with a positive control.
 
