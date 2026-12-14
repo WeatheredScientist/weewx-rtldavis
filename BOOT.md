@@ -87,7 +87,7 @@ does not release a commit or merge: the owner answers in that session's own wind
 | InfluxDB / monitor | `weewx-influxdb.service`; monitor sha `2f8a1eda…` (S193's message-only edit live at next restart), `REMEDY_MODE=none` |
 | Reception | 99.9% mean at USB `5-1` |
 | `main`/`dev` | `main` = v2.6.0 (`prod-baseline-20261213`, tag `v2.6.0`); `dev` = `main` plus later docs |
-| Docker Hub | `:latest` = `:v2.5.0` (the owner moves it after prod proof); `:v2.6.0` pushed per `docs/CONVENTIONS.md` |
+| Docker Hub | `:latest` = `:v2.5.0` (the owner moves it after prod proof); `:v2.6.0` NOT pushed: marvin's Hub token expired 12-13 (owner renews) |
 | Trackers | repo: #475 parked, #380, #514, #586, #584, #650 · ops: #470, #465, #440, #110 |
 
 ## Blockers
