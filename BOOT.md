@@ -13,7 +13,7 @@ not any one consumer. The dashboard is a **separate repo** — no dashboard chan
 
 ## ▶ Resume here (S227)
 
-### ▶▶ NEXT (S228): a week of `weewx-influxdb` `memory.peak` (#650); the `:latest` move to v2.6.0 is the owner's
+### ▶▶ NEXT (S228): a week of `weewx-influxdb` `memory.peak` (#650)
 
 **v2.6.0 in prod since 2026-12-13 6:44 PM ET** (S227, moved from 12-14 by the owner): image `586d30c5…`,
 driver `0.20+ws.12`, weewx 5.6.0, one record missed (18:45). DEC-0249, rain 0.6, the `RTLSDR_DEVICE`
@@ -87,7 +87,7 @@ does not release a commit or merge: the owner answers in that session's own wind
 | InfluxDB / monitor | `weewx-influxdb.service`; monitor sha `2f8a1eda…` (S193's message-only edit live at next restart), `REMEDY_MODE=none` |
 | Reception | 99.9% mean at USB `5-1` |
 | `main`/`dev` | `main` = v2.6.0 (`prod-baseline-20261213`, tag `v2.6.0`); `dev` = `main` plus later docs |
-| Docker Hub | `:latest` = `:v2.5.0` (the owner moves it after prod proof); `:v2.6.0` = multi-arch `69487098…` (12-14); `:v2.6.0-amd64` = prod (`586d30c5…`) |
+| Docker Hub | `:latest` = `:v2.6.0` = multi-arch `69487098…` (12-14); `:v2.6.0-amd64` = prod (`586d30c5…`) |
 | Trackers | repo: #475 parked, #380, #514, #586, #584, #650 · ops: #470, #465, #440, #110 |
 
 ## Blockers
