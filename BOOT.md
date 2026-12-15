@@ -38,7 +38,7 @@ keep the `Added record 2026-…` stamps, flag steps over 90 s. A past day's log 
 
 **DEC-0234:** `loopjson` 1.2.0 in prod since 2026-11-12 22:42:25 ET (writer sha `8c2365d6…`).
 Rollback: owner-run `git -C /srv/docker/weewx checkout 694938f -- loop_json_writer.py`, restart.
-DEC-0242 shipped with it: `influx.py` `0.20+ws.3` (sha `c853eb82…`). Tag `influx-v0.20+ws.3` is the owner's go. **Next DEC: DEC-0255. Next ERR: ERR-0016.**
+DEC-0242 shipped with it: `influx.py` `0.20+ws.3` (sha `c853eb82…`). Tag `influx-v0.20+ws.3` is the owner's go. **Next DEC: DEC-0256. Next ERR: ERR-0016.**
 
 **V4L (S202):** a Blog V4L; only librtlsdr v2.0.3 drives it; ~98% since the antenna was raised (11-26).
 Findings: `docs/RTLSDR-V4-AND-PINNING.md`.
@@ -58,7 +58,7 @@ does not release a commit or merge: the owner answers in that session's own wind
 ### ▶▶ S227 JOB LIST
 
 00. **Owner first.** (a) **#584:** DEC-0245 (B, accepted, not built); re-run its readout after a 25 mph event, on
-   post-v2.5.0 data. (b) **#668:** fixed on a branch S228 (DEC-0254), ships in the next image.
+   post-v2.5.0 data. (b) **#668:** fixed S228 (DEC-0254), ships in the next image. **Vue wind** (DEC-0255, `anemometer_type`, built S228, default `vp2`, ships with it): unverified on a Vue; a Vue owner's log and console readings would close it.
 1. **#586** (Zaphod receiver, proposed) may take the V4L, on the owner's yes.
 2. **`s202-v4l-test`** retired to tag `record/s202-v4l-test` (S227). Cherry-pick its rtl_433 change if the
    433 MHz work starts.

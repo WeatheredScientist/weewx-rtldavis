@@ -38,7 +38,8 @@ The bug fixes are offered upstream:
 
 ## Requirements
 
-- A Davis Vantage Pro, Pro2 or Vue ISS. US 915 MHz is what this is tested on; the driver also
+- A Davis Vantage Pro, Pro2 or Vue ISS. A Vue needs `anemometer_type = vue` (`RTLDAVIS_ANEMOMETER=vue`); see
+  `docs/QUICKSTART.md`. US 915 MHz is what this is tested on; the driver also
   supports EU and NZ.
 - An RTL-SDR dongle (tested: RTL-SDR Blog V3, USB id `0bda:2838`) and a vertical 915 MHz antenna.
 - A Linux host with Docker, amd64 or arm64 (a Raspberry Pi pulls the same tag; multi-arch from

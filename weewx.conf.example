@@ -86,6 +86,10 @@ version = 5.5.2
     # The channel of the Vantage Vue ISS or Vantage Pro or Pro2 ISS: match the
     # ISS's DIP switches (factory default 1)
     iss_channel = 1
+    # The anemometer behind the wind channel: vp2 (default) for a Vantage Pro or Pro2, or an
+    # Anemometer Transmitter Kit; vue for a Vantage Vue ISS (raw speed, the Vue vane formula).
+    # A Vue's speed and direction differ from vp2's: set this before you trust them.
+    anemometer_type = vp2
     # The values below only apply for Vantage Pro or Pro2
     anemometer_channel = 0
     leaf_soil_channel = 0

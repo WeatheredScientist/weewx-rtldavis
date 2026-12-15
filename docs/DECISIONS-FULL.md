@@ -14502,3 +14502,27 @@ The question was whether the Envoy table belongs to a Vantage Vue. Most likely i
 - **Hold the first angle while the gust is unchanged:** stops the wobble, but holds an arbitrary angle (72%, 77%, 94%).
 - **Strongest received wind in 11 minutes:** slightly more exact, at the cost of state across packets and a restart case, for 1 mph.
 - **#668's lookup by age, with the sector as the fallback:** exact for the 229 of 330 frames at raw 14 and up that have a match; the same state cost. It stays available if southerly strong wind ever matters.
+
+## DEC-0255 — A Vantage Vue gets raw wind through `anemometer_type` (S228)
+
+**Status:** Accepted (owner's "yes, build it" in chat, S228); built S228, not released · **Date:** 2026-12-15 (S228, Fable 5.2 design, Sonnet 5.5 build) · **Applies:** DEC-0251, DEC-0254 · **Ships in:** the next image (baked driver layer, DEC-0031) · **Touches prod:** nothing; the default is today's behavior.
+
+### Context
+
+`parse_raw` applied `calc_wind_speed_ec` (the Envoy table) and the Vantage Pro direction formula to every ISS and computed `wind_dir_vue` without using it. The README lists the Vue as supported. On a Vue that adds about 0.9 to 1.6 mph to speeds of 7 to 30 mph (up to 5) and misplaces direction by up to 7 degrees.
+
+### Evidence
+
+- Speed (strong): Davis Serial Protocol v2.6.1, EEPROM 195, cup size 3 = "other (no speed correction applied by console)"; the VP2 console manual says OTHER for a Vue. Meteobridge's release notes agree; nathanmsmith/rtldavis (tested on a Vue) and carluccio.de use the raw byte.
+- Direction (good, not proven): the Pro formula maps 1..254 to 9..351 degrees to skip a potentiometer's dead band; the Vue has a magnetic encoder. dekay and Luc: `raw * 1.40625 + 0.3`; kobuki: 9 bits, within 0.4 degrees of it; nathanmsmith: `raw * 360 / 255`, within 1.1 degrees. No source pairs raw Vue frames with a console reading.
+- A Vue cannot be detected from the stream: prod's VP2 sends the "Vue only" message types 2 and 7 (507 and 488 on 2026-12-07).
+
+### Decision
+
+1. `[Rtldavis] anemometer_type = vp2 | vue`, default `vp2`; env `RTLDAVIS_ANEMOMETER` seeds it on a first start. Anything else stops the start. `vue` with a nonzero `anemometer_channel` logs an error (that channel is a transmitter kit, a Pro anemometer).
+2. `vue`: `wind_speed` and `wind_gust_10` are the raw mph; `wind_dir` is `raw * 1.40625 + 0.3` (8 bits, not kobuki's 9: bit 1 of byte 4 is not settled).
+3. Unchanged for both: the calm gate (raw speed 2 or less with direction 0), QC bounds and delta, the channel gates.
+
+### Consequences and risks
+
+Switching steps the history: about 1 mph lower above 6 mph, direction up to 7 degrees different, no backfill. A Vue owner who never sets it keeps today's values (README and QUICKSTART say so). Raw direction 0 on a Vue (north, or no reading) is unresolved; above 2 mph it reports 0.3 degrees. Nothing here was checked against a Vue console: one Vue owner's hour of `debug_rtld = 2` plus console readings at several directions would close it.
