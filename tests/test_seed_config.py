@@ -210,3 +210,17 @@ def test_missing_dist_is_reported(dirs):
     code = seed_config.seed(dirs[0], dirs[1] + "-gone", {}, out=lines.append)
     assert code == 1
     assert any("missing from this image" in ln for ln in lines)
+
+
+def test_anemometer_is_added_when_the_starter_config_lacks_it(dirs):
+    # the image's starter [Rtldavis] comes from the upstream installer, without the key
+    assert "anemometer_type" not in DIST_CONF
+    code, _ = run(dirs, {"RTLDAVIS_ANEMOMETER": "vue"})
+    assert code == 0
+    conf = configobj.ConfigObj(os.path.join(dirs[0], "weewx.conf"))
+    assert conf["Rtldavis"]["anemometer_type"] == "vue"
+
+
+def test_a_bad_anemometer_stops_the_start(dirs):
+    code, lines = run(dirs, {"RTLDAVIS_ANEMOMETER": "pro"})
+    assert code == 1 and os.listdir(dirs[0]) == []

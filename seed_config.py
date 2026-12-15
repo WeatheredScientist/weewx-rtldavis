@@ -113,12 +113,20 @@ def copy_missing(src, dst):
                 shutil.copy2(os.path.join(root, name), out)
 
 
+_ADDABLE = {('Rtldavis', 'anemometer_type')}
+
+
 def apply_values(conf_path, values):
     """Write values into the config, keeping its comments, and return the keys applied."""
     import configobj  # the venv has it (weewx depends on it); the system python may not
 
     conf = configobj.ConfigObj(conf_path, encoding='utf-8', file_error=True)
     for (section, key), value in values.items():
+        # The image's starter [Rtldavis] comes from the upstream installer, which has no
+        # anemometer_type: that one key is added when absent (DEC-0255).
+        if (section, key) in _ADDABLE and section in conf and key not in conf[section]:
+            conf[section][key] = value
+            continue
         if section not in conf or key not in conf[section]:
             raise KeyError('[%s] %s is not in the seeded weewx.conf' % (section, key))
         conf[section][key] = value
