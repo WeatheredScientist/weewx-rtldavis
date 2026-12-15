@@ -99,6 +99,7 @@ def test_environment_values_land_in_the_config_with_comments_kept(dirs):
         "RTLDAVIS_BAND": "eu",
         "RTLDAVIS_ISS_CHANNEL": "3",
         "RTLDAVIS_RAIN_BUCKET": "1",
+        "RTLDAVIS_ANEMOMETER": "Vue",
     }
     code, lines = run(dirs, env)
     assert code == 0
@@ -111,6 +112,7 @@ def test_environment_values_land_in_the_config_with_comments_kept(dirs):
     assert conf["Rtldavis"]["transceiver_frequency"] == "EU"
     assert conf["Rtldavis"]["iss_channel"] == "3"
     assert conf["Rtldavis"]["rain_bucket_type"] == "1"
+    assert conf["Rtldavis"]["anemometer_type"] == "vue"
     assert "# starter config" in text
     assert conf["Rtldavis"]["cmd"] == "/usr/local/bin/rtldavis -gain 0"
     assert any("applied from the environment, once" in ln for ln in lines)
@@ -134,6 +136,7 @@ def test_empty_variables_count_as_unset(dirs):
     {"RTLDAVIS_ISS_CHANNEL": "9"},
     {"RTLDAVIS_ISS_CHANNEL": "x"},
     {"RTLDAVIS_RAIN_BUCKET": "2"},
+    {"RTLDAVIS_ANEMOMETER": "pro"},
     {"WEEWX_LOCATION": "two\nlines"},
     {"WEEWX_DRIVER": "davis"},
 ])

@@ -8,6 +8,8 @@ under [Pre-S16].
 
 ## [S228] — 2026-12-15 — #668: a held gust keeps one `windGust10` (DEC-0254), not released
 
+- `[Rtldavis] anemometer_type = vp2 | vue` (DEC-0255; `RTLDAVIS_ANEMOMETER` on a first start). Default `vp2`: output unchanged. `vue`: raw speed and gust, the Vue vane formula. From Davis's documents and community decoders, not checked against a Vue.
+
 - Message 9's gust is corrected at its own direction (`pkt[5]`'s low nibble, one of 16 sectors), not the vane's current one. Replayed on 298,080 prod frames: 303 of 1,248 held gusts changed value before, none after. No version bump until the next release. DEC-0245 is untouched; its margin needs a re-measure.
 
 ## [S227] — 2026-12-13 — v2.6.0 in prod (driver `0.20+ws.12`, weewx 5.6.0)

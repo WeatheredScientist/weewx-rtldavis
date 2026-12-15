@@ -77,6 +77,13 @@ def parse_env(env):
         else:
             values[('Rtldavis', 'transceiver_frequency')] = band.upper()
 
+    kind = get('RTLDAVIS_ANEMOMETER')
+    if kind is not None:
+        if kind.lower() not in ('vp2', 'vue'):
+            errors.append('RTLDAVIS_ANEMOMETER must be vp2 or vue: %r' % kind)
+        else:
+            values[('Rtldavis', 'anemometer_type')] = kind.lower()
+
     for name, key, allowed in (('RTLDAVIS_ISS_CHANNEL', 'iss_channel', range(1, 9)),
                                ('RTLDAVIS_RAIN_BUCKET', 'rain_bucket_type', (0, 1))):
         raw = get(name)

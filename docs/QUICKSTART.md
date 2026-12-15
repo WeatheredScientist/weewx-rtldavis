@@ -57,6 +57,11 @@ Outside the US, also set `RTLDAVIS_BAND=EU` (or `NZ`) and `RTLDAVIS_RAIN_BUCKET=
 bucket. If you moved the ISS off transmitter ID 1, set `RTLDAVIS_ISS_CHANNEL`. These are read once,
 on the first start, and written into `weewx-data/weewx.conf`; edit that file for anything later.
 
+**A Vantage Vue?** Set `RTLDAVIS_ANEMOMETER=vue`. Without it the driver treats the Vue's wind as a Vantage
+Pro's, which adds about 1 mph to speed above 6 mph and shifts direction by up to 7 degrees. The Vue values
+follow Davis's documentation and other decoders; they have not been checked against a Vue console. On an
+existing install, set `anemometer_type = vue` in `[Rtldavis]` and restart.
+
 ## 3. Start it
 
 ```bash
