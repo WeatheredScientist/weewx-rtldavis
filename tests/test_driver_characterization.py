@@ -34,7 +34,9 @@ from conftest import DEFAULT_CHANNELS, make_driver
 # Changed again in S214 (DEC-0251, #620): message 9's gust takes calc_wind_speed_ec, so
 # the wind_gust_10/windGust10 values and their QC baseline move, and the table's
 # interpolation adds 60 DEBUG lines (dbg_parse "rx0=..."); nothing else moved.
-EXPECTED_SHA256 = "37b6043fca972cd8e0fa597f2cabd9cb545d3a6c87f2c2df1848f7a52ac26695"
+# Changed again in S228 (DEC-0254, #668): that correction uses the gust's own sector, so the
+# same values move, the W10 DEBUG line gains gust_sector_raw, and one rx0= line goes.
+EXPECTED_SHA256 = "d83831448033348fbb7b7710f639e9a3178958a52119841373af145a9706e588"
 
 T0 = 1_800_000_000.0
 MSG_TYPES = [0x8, 0x8, 0xA, 0xA, 0xE, 0xE, 0x5, 0x4, 0x6, 0x9, 0x2, 0x7, 0x3, 0xC,

@@ -85,8 +85,8 @@ def _msg9(chan, gust_mph=40):
     return bytearray([0x90 | ((chan - 1) & 0x7), 0, 0, gust_mph, 0, 0, 0, 0])
 
 
-# DEC-0251 (#620): the stored gust is Envoy-corrected (pkt[2] = 0 here).
-_GUST40_EC = round(R.calc_wind_speed_ec(40, 0)) * R.MPH_TO_MPS
+# DEC-0251 (#620): the stored gust is Envoy-corrected, at its own sector's middle (sector 0, DEC-0254).
+_GUST40_EC = round(R.calc_wind_speed_ec(40, 8)) * R.MPH_TO_MPS
 
 
 def test_gust10_published_from_iss_when_iss_carries_the_wind():
