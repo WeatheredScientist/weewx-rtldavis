@@ -14449,3 +14449,56 @@ Adopt all three as written, with OPS-DEC-0276: `dev` is PR-protected, so after a
 ### Alternatives considered
 
 - **Decline:** keeps one pointer that never trails, at the cost of a session and a PR for each recorded fact.
+
+---
+
+## DEC-0254 — Message 9's gust is corrected at its own direction (S228)
+
+**Status:** Accepted (owner's yes in chat, S228); built S228, not released · **Date:** 2026-12-15 (S228, Fable 5.2) · **Answers:** #668 · **Amends:** DEC-0251 item 2 (the angle) · **Applies:** DEC-0224, DEC-0247 · **Ships in:** the next image (baked driver layer, DEC-0031) · **Touches prod:** nothing until then.
+
+### Context
+
+DEC-0251 corrected the gust with `pkt[2]`, the vane's direction in the packet that delivered it, because message 9 was believed to carry no direction for the gust. The ISS repeats a gust for up to ten minutes, so its corrected value moved with the vane (#668).
+
+Message 9 does carry it: `pkt[5]`'s low nibble. Source: the `debug_rtld = 2` `data:` lines in prod's log, 2026-12-04 to 12-13 (298,080 frames).
+
+- Of 268 gusts of raw 7 mph or more whose received frame pins one sector, the nibble equals that frame's raw direction >> 4 in 258 and is within two sectors in all 268.
+- It never changed within a held gust (0 of 633, raw 5 and up).
+- kobuki's VPTools `AnemometerTX` sketch documents the field, rounded as `(dir + 8) >> 4`; these frames fit a plain `>> 4`. dekay's protocol wiki says message 9 has no direction, which these frames contradict.
+
+The high nibble is the gust's age in 20-packet periods, 56.25 s for this transmitter ID, not in minutes. #668's proposed lookup by minute would have searched the wrong frames at high ages.
+
+### Decision
+
+1. The angle is the middle of the gust's own sector: `round(calc_wind_speed_ec(gust_raw, (pkt[5] & 0xF) * 16 + 8))`.
+2. The DEC-0247 channel gate and the (0, 0) no-sensor frame are unchanged. The `W10=` debug line gains `gust_sector_raw`.
+
+### Why
+
+Replayed on the same frames. "Exact" is agreement with the correction of the received frame that carried the gust, for gusts that have one.
+
+| Angle | Raw 7 to 9 | 10 to 13 | 14 and up | State needed |
+|---|---|---|---|---|
+| Current vane (DEC-0251) | 73% | 79% | 93% | no |
+| #668's fallback, the matched frame held out | 74% | 79% | 97% | yes |
+| **The gust's own sector** | 85% | 94% | 97% | no |
+| Strongest received wind in 11 minutes | 91% | 98% | 100% | yes |
+
+Held gusts of raw 3 and up that changed value: 303 of 1,248 before, 0 after.
+
+### Is the table the right one?
+
+The question was whether the Envoy table belongs to a Vantage Vue. Most likely it is the VP2 one. Davis's VP2 console manual ships with large cups and tells Vue owners to choose OTHER; wxforum users report that LARGE applies a correction by direction and speed and OTHER none. A table that varies with direction fits LARGE. Not proven: the Envoy's cup setting when kobuki extracted the table (weewx-meteostick PR 5, 2016) is not recorded, and wxforum topic 21967 could not be read in full (bot check). An older Davis table for three directions, in a VPTools fork, does not match this one. The table reproduces a Davis receiver's display, not the true wind. The sector itself was measured on this station's VP2 and does not depend on the answer; on a Vue it is unverified.
+
+### Consequences
+
+- A held gust keeps one value. A 10-minute maximum of `windGust10` is no longer picked from several corrections.
+- In sectors 7 and 8 (raw 112 to 143, about 160 to 200 degrees) the table is steep: the middle can read up to 4 mph high at raw 20 and 5 at raw 30. Elsewhere the error is 2 mph or less up to raw 30.
+- Values stored from v2.5.0's start (2026-12-02) until the release carry the old angle. No backfill is decided.
+- DEC-0245 stays unbuilt and unchanged. Its design measured a largest difference of +2 mph, per minute and mostly on uncorrected gusts; per message on these frames it is +7 before this change and +6 after. Re-measure before fixing the margin.
+
+### Alternatives considered
+
+- **Hold the first angle while the gust is unchanged:** stops the wobble, but holds an arbitrary angle (72%, 77%, 94%).
+- **Strongest received wind in 11 minutes:** slightly more exact, at the cost of state across packets and a restart case, for 1 mph.
+- **#668's lookup by age, with the sector as the fallback:** exact for the 229 of 330 frames at raw 14 and up that have a match; the same state cost. It stays available if southerly strong wind ever matters.

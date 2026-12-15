@@ -151,6 +151,9 @@
 #               continues from it and the elapsed time allows that much rain. No reading is
 #               accepted or rejected differently.
 #   2026-12-09  ws.11 -> ws.12 for the v2.6.0 release.
+#   2026-12-15  #668 (no version bump until the next release): message 9's gust is corrected at
+#               its own direction (pkt[5]'s low nibble, one of 16 sectors), not at the vane's
+#               current one, so a held gust keeps one value (DEC-0254).
 #
 #   Full narrative, rationale and upstreaming status: CHANGES-FROM-UPSTREAM.md.
 #   Some of these fixes are offered upstream; this fork ships them in the meantime.
@@ -2696,22 +2699,23 @@ class RtldavisDriver(weewx.drivers.AbstractDevice, weewx.engine.StdService):
                 # 91 00 DB 00 03 0E 89 85
                 # 90 00 00 00 05 00 31 51 (no sensor)
                 gust_raw = pkt[3]  # mph
-                gust_index_raw = pkt[5] >> 4
+                gust_index_raw = pkt[5] >> 4    # its age, in 20-packet periods
+                gust_sector_raw = pkt[5] & 0xF  # its direction: raw byte >> 4
                 # Only the channel that carries the wind (DEC-0247, like message 1
                 # above): an ISS with a separate anemometer, or any other
                 # transmitter, does not own this gust.
                 if (data['channel'] == self.channels['wind_channel']
                         and not (gust_raw == 0 and gust_index_raw == 0)):
-                    dbg_parse(2, "W10=%s gust_index_raw=%s" %
-                              (gust_raw, gust_index_raw))
+                    dbg_parse(2, "W10=%s gust_index_raw=%s gust_sector_raw=%s" %
+                              (gust_raw, gust_index_raw, gust_sector_raw))
                     # A 10-minute maximum, so it goes to windGust10 and never to
                     # windGust (#481, DEC-0224). The index has no WeeWX field.
                     # Corrected by the same Envoy table as message 1's speed
                     # (DEC-0251, #620): stored raw it read ~1 mph below windGust.
-                    # The gust has no angle of its own; pkt[2] is this packet's
-                    # current raw direction, the nearest input. Raw 7 to 19 mph
-                    # is +1 at almost every angle, so it matters only above that.
-                    gust_ec = round(calc_wind_speed_ec(gust_raw, pkt[2]))
+                    # The angle is the middle of the gust's own sector, never
+                    # pkt[2]: that is where the vane points now, up to ten
+                    # minutes later, and made a held gust wobble (DEC-0254, #668).
+                    gust_ec = round(calc_wind_speed_ec(gust_raw, gust_sector_raw * 16 + 8))
                     data['wind_gust_10'] = gust_ec * MPH_TO_MPS
             elif message_type == 0xA:
                 # outside humidity
