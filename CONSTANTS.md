@@ -82,7 +82,26 @@ recreate from a stock config silently reverts them:** re-apply and re-verify aft
 | Rollback (host) | None: Foundation was decommissioned 2026-09-02 |
 | Prod baseline tag | **`prod-baseline-20261202`** (v2.5.0, S215's promotion); before it `-20261104`. Check `git tag -l 'prod-baseline-*'` |
 | Build host | **marvin** (amd64), `marvinctl build`, context the tenant root behind `.dockerignore`. BuildKit caches layers, so a cached log proves nothing about the Go patches. A NAS-era build was verified by the `BUILD-EXIT` marker in `build.log` |
-| Release mechanics | `marvinctl pull` → `build /srv/docker/weewx -t …:vX.Y.Z` → verify with `exec-ro` → `tag …:vX.Y.Z …:marvin-live` → `restart weewx.service` (DEC-0204). The unit runs `:marvin-live` under `--pull=never` (not `set-image`); never `compose up`. Hub tags and the GitHub release: `docs/CONVENTIONS.md` |
+| Release mechanics | **First, the deploy-hold check (below this table).** Then `marvinctl pull` → `build /srv/docker/weewx -t …:vX.Y.Z` → verify with `exec-ro` → `tag …:vX.Y.Z …:marvin-live` → `restart weewx.service` (DEC-0204). The unit runs `:marvin-live` under `--pull=never` (not `set-image`); never `compose up`. Hub tags and the GitHub release: `docs/CONVENTIONS.md` |
+
+### Deploy hold: the first step of every release or planned restart on marvin
+
+Run it before the first command that changes anything, `marvinctl pull` included (`ops#539`):
+
+```bash
+rc=0; hold="$(marvinctl --tenant weewx unit marvin-hold-deploy.service </dev/null 2>&1)" || rc=$?
+case "$rc" in
+  4) ;;                                                               # no hold
+  0) printf '%s\n' "$hold" | sed -n 1p >&2; echo "deploy hold: stopping" >&2; exit 1 ;;
+  *) echo "could not read marvin's deploy hold (exit $rc): stopping" >&2; exit 1 ;;
+esac
+```
+
+**Only exit 4 means "no hold".** Exit 0 is held, and every other code (3 = `marvinctl` refused the
+command) also stops the deploy. Pasted into an interactive shell, its `exit` closes that shell: run
+it in a script or `bash -c`. An emergency `marvinctl restart` is never blocked. A deploy past a hold
+needs the owner's explicit yes, recorded on the change's issue. A release or restart script carries
+this check before its first change.
 
 ## Hardware / site
 

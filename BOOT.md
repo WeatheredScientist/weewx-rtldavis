@@ -18,7 +18,8 @@ not any one consumer. The dashboard is a **separate repo** — no dashboard chan
 1. Read a week of `weewx-influxdb` `memory.peak` (#650, cap live since 12-13); a cap change shares the window.
 2. Carries DEC-0254 (#668) and DEC-0255, both on `dev`. Bump to `ws.13`. DEC-0245 only if a 25 mph event
    came first. Build, restart and publish each need the owner's yes.
-3. A restart script copied from `ops/restart_1214.sh` must verify from `logs/weewx.log`, not stdout (false RED).
+3. A restart script copied from `ops/restart_1214.sh` must verify from `logs/weewx.log`, not stdout (false RED),
+   and starts with the deploy-hold check (`CONSTANTS.md` §Deploy hold).
 4. After prod: close #668; check whether #579 can close (DEC-0237, in prod since 12-02).
 
 **v2.6.0 in prod since 2026-12-13 6:44 PM ET** (S227, moved from 12-14 by the owner): image `586d30c5…`,
