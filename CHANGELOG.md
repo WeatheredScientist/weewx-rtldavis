@@ -12,6 +12,8 @@ under [Pre-S16].
 
 - Message 9's gust is corrected at its own direction (`pkt[5]`'s low nibble, one of 16 sectors), not the vane's current one. Replayed on 298,080 prod frames: 303 of 1,248 held gusts changed value before, none after. No version bump until the next release. DEC-0245 is untouched; its margin needs a re-measure.
 
+- The owner set v2.7.0 for around 2026-12-20, to carry both, with #650's memory reading in the same window (#669, #670 merged).
+
 ## [S227] — 2026-12-13 — v2.6.0 in prod (driver `0.20+ws.12`, weewx 5.6.0)
 
 - Restart moved from 12-14 to 12-13 by the owner (#662); `:marvin-live` is `586d30c5…` since 6:44 PM ET, one record missed. DEC-0249 confirm-on-reject, `[StdQC]` rain 0.6, the `RTLSDR_DEVICE` pin, the influx cap and DEC-0236's prod-off are live. Rollback `:v2.5.0-prod-pre-v2.6.0`.
