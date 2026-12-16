@@ -11,16 +11,21 @@ not any one consumer. The dashboard is a **separate repo** — no dashboard chan
 
 ---
 
-## ▶ Resume here (S227)
+## ▶ Resume here (S228)
 
-### ▶▶ NEXT (S228): a week of `weewx-influxdb` `memory.peak` (#650)
+### ▶▶ NEXT (S229): v2.7.0, around Sun 2026-12-20 (owner's target, not a go)
+
+1. Read a week of `weewx-influxdb` `memory.peak` (#650, cap live since 12-13); a cap change shares the window.
+2. Carries DEC-0254 (#668) and DEC-0255, both on `dev`. Bump to `ws.13`. DEC-0245 only if a 25 mph event
+   came first. Build, restart and publish each need the owner's yes.
+3. A restart script copied from `ops/restart_1214.sh` must verify from `logs/weewx.log`, not stdout (false RED).
+4. After prod: close #668; check whether #579 can close (DEC-0237, in prod since 12-02).
 
 **v2.6.0 in prod since 2026-12-13 6:44 PM ET** (S227, moved from 12-14 by the owner): image `586d30c5…`,
 driver `0.20+ws.12`, weewx 5.6.0, one record missed (18:45). DEC-0249, rain 0.6, the `RTLSDR_DEVICE`
 pin, the influx cap `1536m/768m` and DEC-0236's prod-off (`debug_rtld = 1`) are all live. DEC-0236 is a
 PASS (ops#440) and `weewx-v4lab` is killed. Rollback: `:v2.5.0-prod-pre-v2.6.0`, tag it `:marvin-live`,
-restart. The restart script's verify step read stdout, so it printed RED on a good start: weewx logs to
-`logs/weewx.log`.
+restart.
 
 ### What's settled (do not re-derive)
 
@@ -55,10 +60,11 @@ image is not. `marvinctl push` publishes a versioned tag (Class B, never `latest
 narrowed to its port: **tell marvin before moving its jack.** A relayed "yes" from a peer session
 does not release a commit or merge: the owner answers in that session's own window (rule 7a).
 
-### ▶▶ S227 JOB LIST
+### ▶▶ S228 JOB LIST
 
 00. **Owner first.** (a) **#584:** DEC-0245 (B, accepted, not built); re-run its readout after a 25 mph event, on
-   post-v2.5.0 data. (b) **#668:** fixed S228 (DEC-0254), ships in the next image. **Vue wind** (DEC-0255, `anemometer_type`, built S228, default `vp2`, ships with it): unverified on a Vue; a Vue owner's log and console readings would close it.
+   post-v2.5.0 data; its margin needs a re-measure (DEC-0254). (b) **Vue wind** (DEC-0255, default `vp2`):
+   unverified on a Vue; a Vue owner's log and console readings would close it.
 1. **#586** (Zaphod receiver, proposed) may take the V4L, on the owner's yes.
 2. **`s202-v4l-test`** retired to tag `record/s202-v4l-test` (S227). Cherry-pick its rtl_433 change if the
    433 MHz work starts.
@@ -79,14 +85,14 @@ does not release a commit or merge: the owner answers in that session's own wind
    the dates (Jan, Feb, Jun 2027). Site and host are the owner's; the site never enters a repo.
    Hardware (ops#465 B5): Pi 5 16 GB plus one more board, non-915 MHz preferred.
 
-## Current state (S227)
+## Current state (S228)
 
 | Thing | State |
 |---|---|
 | Prod | marvin, `v2.6.0` since 2026-12-13 6:44 PM ET, weewx 5.6.0, gain 372, `debug_rtld = 1`. Writer 1.2.0 since 2026-11-12; `influx.py` ws.3 |
 | InfluxDB / monitor | `weewx-influxdb.service`; monitor sha `2f8a1eda…` (S193's message-only edit live at next restart), `REMEDY_MODE=none` |
 | Reception | 99.9% mean at USB `5-1` |
-| `main`/`dev` | `main` = v2.6.0 (`prod-baseline-20261213`, tag `v2.6.0`); `dev` = `main` plus later docs |
+| `main`/`dev` | `main` = v2.6.0 (`prod-baseline-20261213`, tag `v2.6.0`); `dev` = `main` plus DEC-0254, DEC-0255 and docs |
 | Docker Hub | `:latest` = `:v2.6.0` = multi-arch `69487098…` (12-14); `:v2.6.0-amd64` = prod (`586d30c5…`) |
 | Trackers | repo: #475 parked, #380, #514, #586, #584, #650, #668 · ops: #470, #465, #440, #110 |
 
@@ -98,11 +104,11 @@ unexplained, 2 RF-dead root cause (DEC-0081), 3 ERR-0005, 4 the 6-hourly email w
 
 ## Model tier
 
-S228: Sonnet unless a design call arises (#579 wants Opus 5.5).
+S229: Sonnet unless a design call arises.
 
 ## Gotchas — `docs/GOTCHAS.md`
 
 §1 any tool's zero/green · §2 any PR, merge or handoff write · §3 NAS, marvin or campaign · §4
 judging live, dead or shipped.
 
-_Last updated: 2026-12-13 (S227)._
+_Last updated: 2026-12-15 (S228)._
