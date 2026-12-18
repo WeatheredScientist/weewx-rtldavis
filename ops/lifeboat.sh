@@ -233,7 +233,8 @@ return)
 
     echo
     echo "GREEN: prod is back on marvin with the lifeboat's records merged and InfluxDB refilled."
-    echo "Left: tell the dashboard the window ($S -> $E ET) for its rollup; then 'bash ops/lifeboat.sh done'."
+    echo "The dashboard's nightly rollup (05:15 UTC) rebuilds the window ($S -> $E ET) by itself."
+    echo "Left: 'bash ops/lifeboat.sh done' once the merge is verified."
     ;;
 done)
     step "Foundation: retire the run directory (one password)"

@@ -24,7 +24,7 @@ archive.
 | Barometer (WeatherLink fetch) | Works from Foundation (it needs only the internet) |
 | Loop JSON file | Written on Foundation under `run/weewx-data/feed/`. **Nothing reads it there** |
 | InfluxDB | **Dark.** The store is on marvin. The lifeboat's InfluxDB upload is switched off; the archive refills the store afterward |
-| Dashboard | **Dark for live data and history.** Its proxy and the InfluxDB it queries both run on marvin. Whether it shows a notice or reads from somewhere else for the window is the dashboard repo's call (asked on `ops#553`) |
+| Dashboard | **Down.** Its static files, proxy, tunnel origin and InfluxDB all run on marvin, and the dashboard wants no read path from Foundation (its answer on `ops#553`, 2026-12-18). Weather Underground is the public fallback |
 | HLF | Runs on marvin, so it is down with it. It reads marvin's archive, which holds the outage's records after the merge |
 | Monitor and its mail alerts | **Dark.** `weewx_monitor.py` is a marvin host daemon. On Foundation the container's restart policy is the only recovery; nobody is paged. Read `bash ops/lifeboat.sh status` |
 | Gaps in the record | The two stick moves (stop on one box to first record on the other), nothing else if all goes well |
@@ -195,8 +195,11 @@ lost.
 
    Drop `--past-hold` if the hold is already released. To look before writing, run
    `bash ops/lifeboat.sh return --dry-run` first: it prints the row count, the gap, and stops.
-5. Tell the dashboard the window the script printed (its rollup is its own), and read the first
-   hour of prod's log for anything new.
+5. Read the first hour of prod's log for anything new. The dashboard's `eh_rollup` needs no step:
+   its nightly task (05:15 UTC) re-aggregates the trailing 35 days and overwrites, so the run after
+   the refill rebuilds the outage's days (dashboard's answer on `ops#553`). A nightly run that lands
+   mid-refill leaves partial days until the next night. To check or heal at once, the dashboard
+   repo's `scripts/verify_rollup.py`.
 6. **Retire** Foundation's run directory once the merge is verified (one password). The archive
    and logs move to `returned-<stamp>/`; the standing kit stays:
 
