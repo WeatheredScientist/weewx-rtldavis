@@ -96,8 +96,11 @@ re-post archive rows it did not generate.
 
 ## Before the day (do these once the PR is merged; the owner is home through 12-24)
 
-1. `ops#553`'s other two asks are done: ops amended `OPS-DEC-0188`, and heartofgold wrote the
-   stick-move step and amended `MARVIN-DEC-0229` (Container Manager stays).
+1. `ops#553`'s other two asks are done: ops amended `OPS-DEC-0188`; heartofgold wrote the
+   stick-move step (its `docs/runbooks/RB-weewx-lifeboat-stick-move.md`) and keeps Container
+   Manager installed (answered 2026-12-18). **heartofgold reviews the two root scripts for marvin
+   against the merged commit before their first live use**, and `kit` is the first of them: wait for
+   that review before step 3.
 2. Read-only check:
 
    ```bash
@@ -146,16 +149,23 @@ come from another stick and antenna and are **never merged**: the rehearsal has 
 
 ## The day: marvin goes down (planned)
 
+heartofgold's order for the NVMe flash (`ops#553`): `leave`, stick move, lifeboat up, the flash, a
+cold power-down, power on, the flash readback, stick back, `return`.
+
 1. **Leave marvin.** Stops prod, keeps it from starting at marvin's next boot, and makes a final
-   kit from the stopped archive (one Secretive touch). heartofgold's deploy hold will be on for the
-   maintenance; `--past-hold` is the owner's yes to this step:
+   kit from the stopped archive (one Secretive touch). No deploy hold is set for the flash (its
+   preflight refuses while one is), so no flag is needed. If a hold is on for another reason,
+   `--past-hold` is the owner's yes to go past it:
 
    ```bash
-   bash ops/lifeboat.sh leave --past-hold
+   bash ops/lifeboat.sh leave
    ```
 
+   Expect a page from marvin's `marvin-prod-freshness` check (20 minutes without a new record) if
+   marvin stays up that long after this step, as well as the monitor's mail.
+
 2. **Move the v3 and its antenna** to Foundation's front port (`1-3`), per heartofgold's
-   stick-move step. The V4L comes out of Foundation entirely: the script refuses to start with two
+   `RB-weewx-lifeboat-stick-move.md`. The V4L comes out of Foundation entirely: the script refuses to start with two
    RTL2832U sticks plugged in. Tell marvin before its jack is touched (the v3's grant is narrowed to
    its port).
 3. **Start the lifeboat** (one password). It installs the final kit, seeds `run/`, applies the two
@@ -190,10 +200,10 @@ lost.
    prod once, verifies from `logs/weewx.log`, and refills InfluxDB:
 
    ```bash
-   bash ops/lifeboat.sh return --past-hold
+   bash ops/lifeboat.sh return
    ```
 
-   Drop `--past-hold` if the hold is already released. To look before writing, run
+   To look before writing, run
    `bash ops/lifeboat.sh return --dry-run` first: it prints the row count, the gap, and stops.
 5. Read the first hour of prod's log for anything new. The dashboard's `eh_rollup` needs no step:
    its nightly task (05:15 UTC) re-aggregates the trailing 35 days and overwrites, so the run after
