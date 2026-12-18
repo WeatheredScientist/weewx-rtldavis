@@ -99,8 +99,9 @@ re-post archive rows it did not generate.
 1. `ops#553`'s other two asks are done: ops amended `OPS-DEC-0188`; heartofgold wrote the
    stick-move step (its `docs/runbooks/RB-weewx-lifeboat-stick-move.md`) and keeps Container
    Manager installed (answered 2026-12-18). **heartofgold reviews the two root scripts for marvin
-   against the merged commit before their first live use**, and `kit` is the first of them: wait for
-   that review before step 3.
+   against the merged commit before their first live use**, and `kit` is the first of them: its
+   first review (2026-12-18) asked for fixes, which are in; wait for its re-check on `ops#553`
+   before step 3.
 2. Read-only check:
 
    ```bash
@@ -152,8 +153,12 @@ come from another stick and antenna and are **never merged**: the rehearsal has 
 heartofgold's order for the NVMe flash (`ops#553`): `leave`, stick move, lifeboat up, the flash, a
 cold power-down, power on, the flash readback, stick back, `return`.
 
-1. **Leave marvin.** Stops prod, keeps it from starting at marvin's next boot, and makes a final
-   kit from the stopped archive (one Secretive touch). No deploy hold is set for the flash (its
+1. **Leave marvin.** Stops the monitor and then prod, keeps both from starting at marvin's next
+   boot, and makes a final kit from the stopped archive (one Secretive touch). The monitor goes
+   too because `weewx-monitor.service` carries `Wants=weewx.service`: left enabled, it starts
+   prod at every boot (heartofgold removes that line after the flash, its `BACKLOG.md` E42). The
+   kit step refuses unless prod is really stopped, so the final kit is never the nightly copy. No
+   deploy hold is set for the flash (its
    preflight refuses while one is), so no flag is needed. If a hold is on for another reason,
    `--past-hold` is the owner's yes to go past it:
 
@@ -162,7 +167,7 @@ cold power-down, power on, the flash readback, stick back, `return`.
    ```
 
    Expect a page from marvin's `marvin-prod-freshness` check (20 minutes without a new record) if
-   marvin stays up that long after this step, as well as the monitor's mail.
+   marvin stays up that long after this step. The monitor is off, so it sends no mail.
 
 2. **Move the v3 and its antenna** to Foundation's front port (`1-3`), per heartofgold's
    `RB-weewx-lifeboat-stick-move.md`. The V4L comes out of Foundation entirely: the script refuses to start with two
@@ -187,8 +192,8 @@ lost.
 
 ## The way back
 
-1. marvin is up and healthy (heartofgold's call). `weewx.service` is still disabled, so prod has
-   not started.
+1. marvin is up and healthy (heartofgold's call). `weewx.service` and `weewx-monitor.service`
+   are still disabled, so prod has not started.
 2. **Stop the lifeboat** and export its archive (one password):
 
    ```bash
@@ -196,8 +201,9 @@ lost.
    ```
 
 3. **Move the v3 and its antenna back** to marvin's port (`5-1`).
-4. **Return** (one Secretive touch). It merges, checks the stick is on marvin, enables and starts
-   prod once, verifies from `logs/weewx.log`, and refills InfluxDB:
+4. **Return** (one Secretive touch). It checks that the lifeboat is stopped and its export is
+   newer than the lifeboat's last write, merges, checks the stick is on marvin, enables and starts
+   prod once, verifies from `logs/weewx.log`, enables the monitor, and refills InfluxDB:
 
    ```bash
    bash ops/lifeboat.sh return
@@ -224,6 +230,16 @@ everything after that point (its seed came from marvin).
 
 ### If the merge refuses
 
+Every refusal ends in an `ABORT:` line and leaves prod and its monitor stopped. Do not start them
+by hand: a prod that records before the merge makes the merge refuse the lifeboat's rows as older.
+The lifeboat's records stay on Foundation (`run/` and the export) until `done`.
+
+- **"is not stopped":** the merge wants `weewx.service` and `weewx-monitor.service` both
+  `inactive` or `failed`, with no prod container, before the dry run, just before the write, and
+  after it. A unit in a restart loop does not count as stopped. Disable both (monitor first, as
+  under "An unplanned outage") and run `return` again.
+- **"started DURING the merge":** the rows are in, but prod may have written beside them. Stop
+  both units, roll the merge back (below), and run `return` again.
 - **Exit 3, "rows older than the live archive's last record":** marvin recorded after the
   lifeboat's seed was taken *and* the lifeboat holds rows from inside that span. It should not
   happen in the planned flow (the final kit is taken after prod stops). Nothing was written. Do
@@ -231,17 +247,41 @@ everything after that point (its seed came from marvin).
   rebuild-daily` for the affected days.
 - **Exit 2, different columns or units:** the two archives were written by images with different
   schemas. Nothing was written.
+- **Exit 2, "integrity_check" or "not seeded from this archive":** one of the two files is
+  damaged, or the lifeboat's first record is not in marvin's archive. Nothing was written. Bring
+  it to a session.
+- **A failed write:** the merge runs in one transaction that also holds its checks; a failure
+  rolls it back, the archive is as it was, and no refill window is left behind.
 - **Rollback of a merge:** the script leaves `archive/weewx.sdb.bak-lifeboat-<stamp>` beside the
   archive, taken just before it wrote. With prod stopped, copy it back over `weewx.sdb` as
   `t-weewx` (an owner step).
+
+### If the InfluxDB refill fails
+
+`return` ends in `RED`, never `GREEN`. Prod is up and the archive is merged; only InfluxDB lacks
+the window. Nothing needs undoing, because the refill is idempotent. Fix what the output names,
+then:
+
+```bash
+bash ops/lifeboat.sh refill
+```
+
+If prod itself did not verify, `return` stops before the monitor is enabled and says so; once prod
+is healthy, enable the monitor (`marvinctl --tenant weewx enable --now weewx-monitor.service`) and
+run `refill`.
 
 ## An unplanned outage
 
 The same commands minus `leave`: move the stick, `start vX.Y.Z` with the standing kit. The seed is
 then as old as the last `kit`, so the day's totals (rain since midnight) start from the lifeboat's
 first record, and marvin's records from after the kit up to the failure exist only on marvin. The
-merge afterward is unchanged. If `weewx.service` was not disabled, prod starts on its own when
-marvin boots and loops without a stick; stop it before `return`:
+merge afterward is unchanged. Nothing was disabled, so prod and its monitor start on their own
+when marvin boots, and prod loops without a stick; stop both before the stick goes back and before
+`return`, the monitor first:
+
+```bash
+marvinctl --tenant weewx disable --now weewx-monitor.service
+```
 
 ```bash
 marvinctl --tenant weewx disable --now weewx.service

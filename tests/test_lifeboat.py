@@ -249,3 +249,119 @@ def test_the_rehearsal_cannot_reach_the_network():
     assert 'run_container "$RNAME" "$REH" no --network none' in rehearse
     start = text.split('\nstart)\n')[1].split('\n    ;;\n')[0]
     assert 'resolve_node real' in start and '--network none' not in start
+
+
+# ── the review fixes (ops#553) ───────────────────────────────────────────────────────────────
+
+def test_a_stale_window_never_survives_a_merge(pair, tmp_path):
+    live, boat = pair
+    window = str(tmp_path / 'window')
+    with open(window, 'w') as f:
+        f.write('1 2\n')
+    assert lifeboat_merge.main(['merge', live, boat, '--window', window]) == 0
+    assert open(window).read().split() == [str(T0 + 900), str(T0 + 1440)]
+    # A second real run merges nothing, and must not leave the first run's window to be reused.
+    assert lifeboat_merge.main(['merge', live, boat, '--window', window]) == 0
+    assert not os.path.exists(window)
+
+
+def test_a_refused_merge_leaves_no_window(tmp_path):
+    live = _archive(str(tmp_path / 'live.sdb'), [T0, T0 + 120])
+    boat = _archive(str(tmp_path / 'boat.sdb'), [T0, T0 + 60, T0 + 180])
+    window = str(tmp_path / 'window')
+    with open(window, 'w') as f:
+        f.write('1 2\n')
+    assert lifeboat_merge.main(['merge', live, boat, '--window', window]) == 3
+    assert not os.path.exists(window)
+
+
+def test_a_lifeboat_not_seeded_from_this_archive_is_refused(tmp_path, capsys):
+    live = _archive(str(tmp_path / 'live.sdb'), _minutes(0, 10))
+    boat = _archive(str(tmp_path / 'boat.sdb'), _minutes(15, 25))
+    assert lifeboat_merge.main(['merge', live, boat]) == 2
+    assert _stamps(live) == _minutes(0, 10)
+    assert 'not seeded from this archive' in capsys.readouterr().out
+
+
+def test_the_merge_reports_the_lifeboats_last_record(pair, capsys):
+    live, boat = pair
+    assert lifeboat_merge.main(['merge', live, boat, '--dry-run']) == 0
+    assert '(%d)' % (T0 + 1440) in [ln for ln in capsys.readouterr().out.splitlines()
+                                    if ln.startswith('lifeboat last record: ')][0]
+
+
+def test_a_real_merge_holds_the_write_lock_from_its_first_check(pair, monkeypatch):
+    """Another writer must be shut out before the checks, not between them and the insert."""
+    live, boat = pair
+    seen = []
+    real = lifeboat_merge._merge
+
+    def probe(conn, dry_run, window):
+        other = sqlite3.connect(live, timeout=0)
+        try:
+            other.execute('BEGIN IMMEDIATE')
+            seen.append('second writer got in')
+            other.execute('ROLLBACK')
+        except sqlite3.OperationalError:
+            seen.append('locked')
+        finally:
+            other.close()
+        return real(conn, dry_run, window)
+
+    monkeypatch.setattr(lifeboat_merge, '_merge', probe)
+    assert lifeboat_merge.main(['merge', live, boat]) == 0
+    assert lifeboat_merge.main(['merge', live, boat, '--dry-run']) == 0
+    assert seen == ['locked', 'second writer got in']      # the dry run takes no write lock
+
+
+TYPE_CHECK = "| cut -c1 | grep -v -e '^-$' -e '^d$' | sed -n 1p"
+
+
+@pytest.mark.parametrize('name', ['lifeboat_nas.sh', 'lifeboat_marvin_root.sh'])
+def test_both_ends_refuse_a_kit_entry_that_is_not_a_file_or_directory(name, tmp_path):
+    """Positive control for the type check both scripts run on a tar listing."""
+    assert TYPE_CHECK in open(os.path.join(OPS, name)).read()
+    tree = tmp_path / 'kit'
+    tree.mkdir()
+    (tree / 'plain.py').write_text('x = 1\n')
+    tar = str(tmp_path / 'kit.tar')
+    subprocess.run(['tar', '-C', str(tmp_path), '-cf', tar, 'kit'], check=True)
+    cmd = 'tar -tvf "$1" ' + TYPE_CHECK
+    assert subprocess.run(['bash', '-c', cmd, '_', tar], capture_output=True, text=True).stdout == ''
+    os.symlink('/etc/hosts', str(tree / 'link.py'))
+    subprocess.run(['tar', '-C', str(tmp_path), '-cf', tar, 'kit'], check=True)
+    assert subprocess.run(['bash', '-c', cmd, '_', tar], capture_output=True, text=True).stdout == 'l\n'
+
+
+def test_the_root_stage_is_pinned_before_the_cleanup_trap():
+    text = open(os.path.join(OPS, 'lifeboat_marvin_root.sh')).read()
+    assert text.index('[ "$STAGE" = /root/weewx-lifeboat ]') < text.index("trap 'rm -rf")
+
+
+def test_the_tenant_tree_is_read_as_the_tenant():
+    kit = open(os.path.join(OPS, 'lifeboat_marvin_root.sh')).read().split('\nkit)\n')[1].split('\n    ;;\n')[0]
+    assert 'cp -' not in kit and 'install -m' not in kit
+    assert kit.count('take "$T/') == 4 and 'as_tenant tar -C "$T"' in kit and 'only_plain "$STAGE/out"' in kit
+
+
+def test_stopped_means_inactive_or_failed_and_is_checked_three_times():
+    text = open(os.path.join(OPS, 'lifeboat_marvin_root.sh')).read()
+    assert 'is-active' not in text and 'case "$st" in inactive|failed) return 0' in text
+    merge = text.split('\nmerge)\n')[1]
+    before, after = merge.split('run_merge --window', 1)
+    assert before.count('need_stopped "') == 2 and 'prod_stopped' in after
+
+
+def test_leave_stops_the_monitor_first_and_return_starts_it_last():
+    text = open(os.path.join(OPS, 'lifeboat.sh')).read()
+    leave = text.split('\nleave)\n')[1].split('\n    ;;\n')[0]
+    assert leave.index('disable --now "$MONITOR"') < leave.index('disable --now "$UNIT"')
+    assert 'kit --require-stopped' in leave
+    back = text.split('\nreturn)\n')[1].split('\n    ;;\n')[0]
+    assert back.index('enable --now "$UNIT"') < back.index('enable --now "$MONITOR"') < back.index('\n    refill\n')
+
+
+def test_a_failed_refill_cannot_print_green():
+    text = open(os.path.join(OPS, 'lifeboat.sh')).read()
+    refill = text.split('\nrefill() {\n')[1].split('\n}\n')[0]
+    assert 'RED: the InfluxDB refill failed' in refill and 'exit 1' in refill
