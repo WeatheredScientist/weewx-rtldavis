@@ -365,3 +365,86 @@ def test_a_failed_refill_cannot_print_green():
     text = open(os.path.join(OPS, 'lifeboat.sh')).read()
     refill = text.split('\nrefill() {\n')[1].split('\n}\n')[0]
     assert 'RED: the InfluxDB refill failed' in refill and 'exit 1' in refill
+
+
+# ── the re-check (ops#553): a failed refill must fail ────────────────────────────────────────
+
+@pytest.fixture
+def backfill(tmp_path, monkeypatch):
+    """ops/backfill_container.py against a small archive, with configobj and the network faked."""
+    import importlib.util
+    import types
+
+    fake = types.ModuleType('configobj')
+    fake.ConfigObj = lambda path: {'StdRESTful': {'Influx': {
+        'server_url': 'http://influx.invalid', 'org': 'o', 'bucket': 'b', 'token': 't'}}}
+    monkeypatch.setitem(sys.modules, 'configobj', fake)
+    spec = importlib.util.spec_from_file_location('backfill_container_t', os.path.join(OPS, 'backfill_container.py'))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    db = str(tmp_path / 'weewx.sdb')
+    conn = sqlite3.connect(db)
+    conn.execute('CREATE TABLE archive (dateTime INTEGER PRIMARY KEY, usUnits REAL, "interval" REAL, outTemp REAL)')
+    for ts in _minutes(0, 5):
+        conn.execute('INSERT INTO archive VALUES (?, 1, 1, 50.0)', (ts,))
+    conn.commit()
+    conn.close()
+    monkeypatch.setattr(mod, 'DB_PATH', db)
+    monkeypatch.setattr(mod.time, 'sleep', lambda s: None)
+    return mod
+
+
+def _window(a, b):
+    import datetime
+    return ['--start', datetime.datetime.fromtimestamp(T0 + 60 * a).isoformat(),
+            '--end', datetime.datetime.fromtimestamp(T0 + 60 * b).isoformat()]
+
+
+def test_backfill_exits_nonzero_when_a_write_fails(backfill, monkeypatch, capsys):
+    def refused(req, timeout=None):
+        raise OSError('connection refused')
+    monkeypatch.setattr(backfill.urllib.request, 'urlopen', refused)
+    assert backfill.main(_window(0, 4)) == 1
+    out = capsys.readouterr()
+    assert 'Errors: 5' in out.out and 'FAILED: 5 records were not written' in out.err
+
+
+def test_backfill_exits_zero_only_when_every_write_landed(backfill, monkeypatch):
+    class Ok:
+        status = 204
+        def __enter__(self):
+            return self
+        def __exit__(self, *a):
+            return False
+    monkeypatch.setattr(backfill.urllib.request, 'urlopen', lambda req, timeout=None: Ok())
+    assert backfill.main(_window(0, 4)) == 0
+
+
+def test_backfill_empty_window_is_red_only_when_records_are_required(backfill):
+    assert backfill.main(_window(100, 110) + ['--dry-run']) == 0
+    assert backfill.main(_window(100, 110) + ['--dry-run', '--require-records']) == 1
+
+
+def test_the_refill_requires_records_and_tests_the_exit_status():
+    text = open(os.path.join(OPS, 'lifeboat.sh')).read()
+    refill = text.split('\nrefill() {\n')[1].split('\n}\n')[0]
+    assert 'if ! "${MC[@]}" exec' in refill and '--require-records $mode < ops/backfill_container.py' in refill
+    assert 'sys.exit(main())' in open(os.path.join(OPS, 'backfill_container.py')).read()
+
+
+def test_a_failed_leave_says_prod_is_down_and_how_to_get_back():
+    text = open(os.path.join(OPS, 'lifeboat.sh')).read()
+    leave = text.split('\nleave)\n')[1].split('\n    ;;\n')[0]
+    assert leave.index('disable --now "$MONITOR"') < leave.index('leave_failed') < leave.index('disable --now "$UNIT"')
+    assert 'call_off' in leave
+    r = subprocess.run(['bash', '-c', 'MC=(true); UNIT=u.service; MONITOR=m.service; %s\nleave_failed' % (
+        text.split('\n# The way back when nothing')[1].split('\nmonitor_runs()')[0].split('\n', 2)[2])],
+        capture_output=True, text=True)
+    assert 'PROD IS NOT RECORDING' in r.stderr
+    assert r.stderr.index('enable --now u.service') < r.stderr.index('enable --now m.service')
+
+
+def test_refill_cannot_print_green_with_the_monitor_off():
+    text = open(os.path.join(OPS, 'lifeboat.sh')).read()
+    mode = text.split('\nrefill)\n')[1].split('\n    ;;\n')[0]
+    assert mode.index('if ! monitor_runs; then') < mode.index('GREEN')

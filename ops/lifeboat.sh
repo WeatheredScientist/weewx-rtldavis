@@ -100,6 +100,27 @@ kit() {    # kit [--require-stopped]
     echo "  the kit is in the admin's home on Foundation; the next Foundation step installs it root-only"
 }
 
+# The way back when nothing was recorded on Foundation: there is nothing to merge, so `return`
+# has no part in it. Prod first, the monitor last.
+call_off() {
+    echo "  marvinctl --tenant weewx enable --now $UNIT"
+    echo "  marvinctl --tenant weewx enable --now $MONITOR"
+}
+
+leave_failed() {
+    {
+        echo
+        echo "STATE: 'leave' did not finish. On marvin, $MONITOR is disabled and stopped, and $UNIT is"
+        echo "disabled and stopped or about to be: PROD IS NOT RECORDING, and nothing will restart it."
+        echo "Two ways out:"
+        echo "  1. Fix what the lines above name and run 'bash ops/lifeboat.sh leave' again (safe to re-run)."
+        echo "  2. Call the day off and bring prod back, in this order:"
+        call_off
+    } >&2
+}
+
+monitor_runs() { "${MC[@]}" unit "$MONITOR" </dev/null 2>/dev/null | grep -q 'Active: active (running)'; }
+
 # InfluxDB for the merged window, read from the file the merge wrote on marvin. Sets S and E.
 refill() {
     step "refill InfluxDB for the outage window (ops/backfill_container.py, dry run first)"
@@ -115,7 +136,7 @@ refill() {
     echo "  window $S -> $E ET"
     for mode in --dry-run ""; do
         # shellcheck disable=SC2086  # $mode is one flag or nothing
-        if ! "${MC[@]}" exec "$CONTAINER" -- /opt/weewx-venv/bin/python3 - --start "$S" --end "$E" $mode < ops/backfill_container.py | sed 's/^/  /'; then
+        if ! "${MC[@]}" exec "$CONTAINER" -- /opt/weewx-venv/bin/python3 - --start "$S" --end "$E" --require-records $mode < ops/backfill_container.py | sed 's/^/  /'; then
             echo >&2
             echo "RED: the InfluxDB refill failed. Prod is up and the archive is merged; only InfluxDB lacks $S -> $E ET." >&2
             echo "Nothing needs undoing (the refill is idempotent). Fix what the lines above name, then: bash ops/lifeboat.sh refill" >&2
@@ -167,7 +188,10 @@ leave)
     hold_check
     step "stop the monitor, then prod, on marvin and keep both from starting at boot"
     # The monitor goes first: it wants prod, so while it is enabled prod comes back at every boot.
-    "${MC[@]}" disable --now "$MONITOR"
+    "${MC[@]}" disable --now "$MONITOR" \
+        || fail "could not disable $MONITOR. Nothing else was changed: prod still runs on marvin"
+    # From here a failure leaves marvin without its monitor, and soon without prod: say so.
+    trap 'rc=$?; [ "$rc" -eq 0 ] || leave_failed; exit "$rc"' EXIT
     "${MC[@]}" disable --now "$UNIT"
     for _ in $(seq 1 12); do prod_runs || break; sleep 5; done
     prod_runs && fail "$CONTAINER still runs after 60 s"
@@ -177,6 +201,9 @@ leave)
     echo "Next: move the v3 and its antenna to Foundation's front USB port (heartofgold's step), with no other"
     echo "RTL-SDR plugged into Foundation, then: bash ops/lifeboat.sh start vX.Y.Z"
     echo "The monitor is off too, so it sends no mail; expect one marvin-prod-freshness page instead."
+    echo
+    echo "If the day is called off before the lifeboat recorded anything (the stick never left marvin, or is back):"
+    call_off
     ;;
 start)
     need_version
@@ -237,8 +264,9 @@ return)
         | tee "$STAGE/merge.out"
     then
         echo >&2
-        echo "ABORT: the merge did not complete. Prod and its monitor are still stopped and were NOT started." >&2
-        echo "Do not start them by hand: read the lines above, then 'If the merge refuses' in docs/LIFEBOAT-RUNBOOK.md." >&2
+        echo "ABORT: the merge hop stopped. Its own ABORT line above says whether anything was written and" >&2
+        echo "whether prod is still stopped: follow that line. This script started neither prod nor its monitor." >&2
+        echo "Do not start them by hand before reading 'If the merge refuses' in docs/LIFEBOAT-RUNBOOK.md." >&2
         echo "The lifeboat's records are safe on Foundation (run/ and the export) until 'done'." >&2
         exit 1
     fi
@@ -253,7 +281,8 @@ return)
 
     step "start prod (one start) and verify from logs/weewx.log (up to 5 minutes)"
     t0=$(TZ=America/New_York date '+%Y-%m-%d %H:%M:%S')
-    "${MC[@]}" enable --now "$UNIT"
+    "${MC[@]}" enable --now "$UNIT" \
+        || fail "could not enable and start $UNIT. The merge is done and backed up; prod and $MONITOR are NOT running. Fix what the line above names, then: marvinctl --tenant weewx enable --now $UNIT, then marvinctl --tenant weewx enable --now $MONITOR, then: bash ops/lifeboat.sh refill"
     recs=0
     dongle=0
     for _ in $(seq 1 30); do
@@ -275,7 +304,8 @@ return)
     fi
 
     step "the monitor, last"
-    "${MC[@]}" enable --now "$MONITOR"
+    "${MC[@]}" enable --now "$MONITOR" \
+        || fail "could not enable and start $MONITOR. Prod is up and the archive is merged; the monitor is OFF and InfluxDB is not refilled. Then: marvinctl --tenant weewx enable --now $MONITOR, and: bash ops/lifeboat.sh refill"
     echo "  $MONITOR enabled and started"
 
 
@@ -296,7 +326,12 @@ refill)
     prod_runs || fail "$CONTAINER is not running on marvin: the refill runs inside it"
     refill
     echo
-    echo "GREEN: InfluxDB refilled for $S -> $E ET."
+    if ! monitor_runs; then
+        echo "RED: InfluxDB is refilled for $S -> $E ET, but $MONITOR is not running: nobody is paged if prod stops." >&2
+        echo "Then: marvinctl --tenant weewx enable --now $MONITOR" >&2
+        exit 1
+    fi
+    echo "GREEN: InfluxDB refilled for $S -> $E ET, and $MONITOR is running."
     ;;
 done)
     step "Foundation: retire the run directory (one password)"

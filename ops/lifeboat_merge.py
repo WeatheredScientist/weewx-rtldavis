@@ -191,6 +191,8 @@ def _merge(conn, dry_run, window):
         # Before the commit: a merge that commits always has its refill window on disk.
         with open(window, 'w') as f:
             f.write('%d %d\n' % (first, last))
+            f.flush()
+            os.fsync(f.fileno())
     print('merging %d rows; live archive last record becomes: %s' % (n, _stamp(now_max)))
     return 0
 

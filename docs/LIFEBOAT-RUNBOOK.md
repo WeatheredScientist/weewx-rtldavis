@@ -169,6 +169,24 @@ cold power-down, power on, the flash readback, stick back, `return`.
    Expect a page from marvin's `marvin-prod-freshness` check (20 minutes without a new record) if
    marvin stays up that long after this step. The monitor is off, so it sends no mail.
 
+   **If `leave` fails partway,** it prints the state: the monitor is off and prod is stopped or
+   about to be, and nothing restarts it. Fix what it names and run `leave` again, or call the day
+   off (below).
+
+   **Calling the day off after `leave`,** when the lifeboat recorded nothing (the stick never
+   left marvin, or is back on port `5-1`): there is nothing to merge, so `return` and `stop` have
+   no part in it. Start prod, then the monitor:
+
+   ```bash
+   marvinctl --tenant weewx enable --now weewx.service
+   ```
+
+   ```bash
+   marvinctl --tenant weewx enable --now weewx-monitor.service
+   ```
+
+   If the lifeboat did record, take the normal way back instead.
+
 2. **Move the v3 and its antenna** to Foundation's front port (`1-3`), per heartofgold's
    `RB-weewx-lifeboat-stick-move.md`. The V4L comes out of Foundation entirely: the script refuses to start with two
    RTL2832U sticks plugged in. Tell marvin before its jack is touched (the v3's grant is narrowed to
@@ -253,14 +271,17 @@ The lifeboat's records stay on Foundation (`run/` and the export) until `done`.
 - **A failed write:** the merge runs in one transaction that also holds its checks; a failure
   rolls it back, the archive is as it was, and no refill window is left behind.
 - **Rollback of a merge:** the script leaves `archive/weewx.sdb.bak-lifeboat-<stamp>` beside the
-  archive, taken just before it wrote. With prod stopped, copy it back over `weewx.sdb` as
-  `t-weewx` (an owner step).
+  archive, taken just before it wrote. With prod and its monitor stopped, first look for
+  `archive/weewx.sdb-journal` or `archive/weewx.sdb-wal`: **if either exists, restore nothing and
+  bring it to a session**, because a copy laid beside a hot journal can corrupt the restored
+  file. With neither there, copy the backup over `weewx.sdb` as `t-weewx` (an owner step).
 
 ### If the InfluxDB refill fails
 
-`return` ends in `RED`, never `GREEN`. Prod is up and the archive is merged; only InfluxDB lacks
-the window. Nothing needs undoing, because the refill is idempotent. Fix what the output names,
-then:
+`return` ends in `RED`, never `GREEN`: `ops/backfill_container.py` exits nonzero when a write
+fails or when it finds no record in the window. Prod is up and the archive is merged; only
+InfluxDB lacks the window. Nothing needs undoing, because the refill is idempotent. Fix what the
+output names, then (`refill` also ends `RED` if the monitor is not running):
 
 ```bash
 bash ops/lifeboat.sh refill

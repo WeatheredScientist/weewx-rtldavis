@@ -34,6 +34,7 @@ OPT=${3:-}
 [ "$STAGE" = /root/weewx-lifeboat ] || { echo "ABORT: the stage must be /root/weewx-lifeboat, not '$STAGE'" >&2; exit 2; }
 [ -d "$STAGE" ] && [ ! -L "$STAGE" ] || { echo "ABORT: $STAGE is not a directory" >&2; exit 2; }
 trap 'rm -rf "$STAGE"' EXIT
+cd /
 
 T=/srv/docker/weewx
 ARCH=$T/weewx-data/archive
@@ -46,11 +47,11 @@ CONFINE=(--rm --pull=never --user 996:986 --network none --cap-drop ALL --securi
          --entrypoint /opt/weewx-venv/bin/python3)
 CAP_TEXT=$((4 * 1024 * 1024))             # weewx.conf and each mounted .py
 CAP_TREE=$((32 * 1024 * 1024))            # the sortedcontainers package, as a tar
-CAP_ARCHIVE=$((8 * 1024 * 1024 * 1024))   # the archive (84 MB at S229)
+CAP_ARCHIVE=$((1024 * 1024 * 1024))       # the archive (84 MB at S229)
 
 say() { echo "$*" >&2; }
 fail() { echo "ABORT: $*" >&2; exit 1; }
-as_tenant() { runuser -u "$TUSER" -- "$@"; }
+as_tenant() { timeout 900 runuser -u "$TUSER" -- "$@"; }
 
 # unit_stopped UNIT: only `inactive` and `failed` count. `activating` (a crash loop between two
 # starts) is not stopped, and neither is a state that could not be read.
@@ -192,9 +193,9 @@ merge)
     printf '%s\n' "$out" | sed 's/^/  /'
     stat -c '  %n %a %U:%G' "$ARCH/weewx.sdb"
     if ! prod_stopped || ! unit_stopped "$MONITOR"; then
-        fail "prod or its monitor started DURING the merge. Stop both, then restore $bak over $ARCH/weewx.sdb (runbook, 'Rollback of a merge') and run the return again"
+        fail "prod or its monitor started DURING the merge, which is committed. Stop both. If $ARCH/weewx.sdb-journal or $ARCH/weewx.sdb-wal exists, restore NOTHING and bring it to a session; otherwise restore $bak over $ARCH/weewx.sdb (runbook, 'Rollback of a merge') and run the return again"
     fi
-    win=$(as_tenant head -c 64 -- "$WIN" | sed -n 1p)
+    win=$(as_tenant head -c 64 -- "$WIN" | sed -n 1p || true)
     case "$win" in [0-9]*" "[0-9]*) ;; *) fail "the merge wrote no refill window; the archive is merged (backup: $bak), InfluxDB is not refilled" ;; esac
     echo "OK: merged. Daily summaries fill at the next weewx start; nothing was started."
     echo "refill-window: $win"
