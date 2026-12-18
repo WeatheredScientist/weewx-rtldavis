@@ -13,13 +13,13 @@ not any one consumer. The dashboard is a **separate repo** — no dashboard chan
 
 ## ▶ Resume here (S229)
 
-### ▶▶ FIRST: the Foundation lifeboat for marvin's NVMe flash (DEC-0256, `ops#553`; owner home to 12-24)
+### ▶▶ FIRST: the Foundation lifeboat for marvin's NVMe flash, **Sun 2026-12-20, 1:00 PM ET** (DEC-0256, `ops#553`)
 
 Built S229, **not run on either box**. `docs/LIFEBOAT-RUNBOOK.md` is the order; `ops/lifeboat.sh` is every
-owner step. Next: `kit vX.Y.Z`, then `rehearse` (V4L, no network). The real day waits on ops' `OPS-DEC-0188`
-amendment and heartofgold's stick-move step. If v2.7.0 lands first, it must be on Docker Hub before the day.
+owner step. heartofgold's review fixes are in; it re-checks them, then `kit v2.6.0` and `rehearse` (V4L, no
+network) run Sat 12-19. Go/no-go Sunday noon on `ops#553`. **No release or deploy before the all-clear.**
 
-### ▶▶ NEXT (S230): v2.7.0, around Sun 2026-12-20 (owner's target, not a go)
+### ▶▶ NEXT (S230): v2.7.0, after the flash's all-clear (owner's target was around 12-20, not a go)
 
 1. Read a week of `weewx-influxdb` `memory.peak` (#650, cap live since 12-13); a cap change shares the window.
 2. Carries DEC-0254 (#668) and DEC-0255, both on `dev`. Bump to `ws.13`. DEC-0245 only if a 25 mph event

@@ -115,13 +115,15 @@ def post_batch(lines, token, org, bucket, server_url, dry_run):
         return False
 
 
-def main():
+def main(argv=None):
     p = argparse.ArgumentParser(
         description="Backfill WeeWX archive to InfluxDB (run inside the live container)")
     p.add_argument("--start", required=True, help="Start datetime, local, e.g. 2026-09-07T17:09:00")
     p.add_argument("--end", required=True, help="End datetime, local, e.g. 2026-09-07T20:52:00")
     p.add_argument("--dry-run", action="store_true")
-    args = p.parse_args()
+    p.add_argument("--require-records", action="store_true",
+                   help="exit 1 when the range holds no record to post (a refill that must find some)")
+    args = p.parse_args(argv)
 
     conf = configobj.ConfigObj(WEEWX_CONF)
     influx = find_section(conf, "Influx")
@@ -154,8 +156,12 @@ def main():
     total = c.fetchone()[0]
     print("Records to post: " + str(total))
     if total == 0:
+        conn.close()
+        if args.require_records:
+            print("FAILED: no archive record in the range, and --require-records was given.", file=sys.stderr)
+            return 1
         print("Nothing to do.")
-        return
+        return 0
 
     c.execute(
         "SELECT * FROM archive WHERE dateTime>=? AND dateTime<=? ORDER BY dateTime",
@@ -198,7 +204,15 @@ def main():
     conn.close()
     print("")
     print("Done. Posted: " + str(posted) + "  Errors: " + str(errors))
+    # The exit status is the result: a caller that tests it must never read a failed write as done.
+    if errors:
+        print("FAILED: " + str(errors) + " records were not written.", file=sys.stderr)
+        return 1
+    if args.require_records and posted == 0:
+        print("FAILED: nothing was posted, and --require-records was given.", file=sys.stderr)
+        return 1
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

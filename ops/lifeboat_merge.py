@@ -18,8 +18,10 @@ USAGE (standard library only; runs with the image's Python)
 
 `export` opens SRC normally, so a hot journal left by a killed writer is rolled back first, then
 checks integrity and writes DST. `merge` inserts LIFEBOAT's rows newer than LIVE's last record
-into LIVE, in one transaction. `--window FILE` writes "first last" (epoch seconds of the merged
-rows) for the InfluxDB backfill that follows; it is written only when rows were merged.
+into LIVE, in one transaction that also holds every check (BEGIN IMMEDIATE), after an
+integrity_check of both files and again of LIVE before the commit. `--window FILE` writes "first
+last" (epoch seconds of the merged rows) for the InfluxDB backfill that follows: an old FILE is
+removed first, and the new one is written before the commit, only when rows are merged.
 
 Exit 0 = done (or nothing to do). Exit 2 = the two archives do not match in shape (columns or unit
 system), or a file is not an archive: nothing written. Exit 3 = LIFEBOAT holds rows OLDER than
@@ -27,6 +29,7 @@ LIVE's last record that LIVE lacks: nothing written, because merging them would 
 summaries stale (see the runbook's "If the merge refuses").
 """
 import argparse
+import os
 import sqlite3
 import sys
 import time
@@ -86,65 +89,112 @@ def export(src, dst):
     return 0
 
 
+def _integrity(conn, schema, what):
+    verdict = conn.execute('PRAGMA %s.integrity_check' % schema).fetchone()[0]
+    if verdict != 'ok':
+        raise ShapeError('integrity_check on the %s archive says: %s' % (what, verdict))
+
+
+def _remove(path):
+    try:
+        os.remove(path)
+    except FileNotFoundError:
+        pass
+
+
 def merge(live, lifeboat, dry_run=False, window=None):
-    # uri=True so the lifeboat copy can be attached read-only.
-    conn = sqlite3.connect('file:%s' % live, timeout=30, uri=True)
+    # uri=True so the lifeboat copy can be attached read-only. isolation_level=None: the
+    # transaction is opened and closed here, by hand, so every check below runs INSIDE it.
+    conn = sqlite3.connect('file:%s' % live, timeout=30, uri=True, isolation_level=None)
     try:
         conn.execute('ATTACH DATABASE ? AS lb', ('file:%s?mode=ro' % lifeboat,))
-        cols = _columns(conn, 'main')
-        lb_cols = _columns(conn, 'lb')
-        if set(cols) != set(lb_cols):
-            only_live = sorted(set(cols) - set(lb_cols))
-            only_lb = sorted(set(lb_cols) - set(cols))
-            raise ShapeError('the archives have different columns (only live: %s; only lifeboat: %s)'
-                             % (only_live or 'none', only_lb or 'none'))
-        live_max = conn.execute('SELECT MAX(dateTime) FROM main.archive').fetchone()[0]
-        if live_max is None:
-            raise ShapeError('the live archive is empty: this merges into a seeded archive only')
-        n, first, last = conn.execute(
-            'SELECT COUNT(*), MIN(dateTime), MAX(dateTime) FROM lb.archive WHERE dateTime > ?',
-            (live_max,)).fetchone()
-        older = conn.execute(
-            'SELECT COUNT(*) FROM lb.archive WHERE dateTime <= ? '
-            'AND dateTime NOT IN (SELECT dateTime FROM main.archive)', (live_max,)).fetchone()[0]
-        print('live archive last record: %s' % _stamp(live_max))
-        print('rows to merge: %d' % n)
-        if older:
-            print('lifeboat_merge: the lifeboat holds %d rows older than the live archive\'s last record '
-                  'that the live archive lacks; nothing written' % older)
-            return 3
-        if n == 0:
-            print('nothing to merge')
-            return 0
-        if _units(conn, 'main') != _units(conn, 'lb'):
-            raise ShapeError('the archives use different unit systems (usUnits)')
-        mark = _last_update(conn)
-        if mark is not None and mark > live_max:
-            raise ShapeError('the daily summaries are marked past the last record (lastUpdate %d)' % mark)
-        print('first: %s' % _stamp(first))
-        print('last:  %s' % _stamp(last))
-        print('gap before the first merged row: %d s' % (first - live_max))
-        stamps = [r[0] for r in conn.execute(
-            'SELECT dateTime FROM lb.archive WHERE dateTime > ? ORDER BY dateTime', (live_max,))]
-        gaps = [(a, b) for a, b in zip(stamps, stamps[1:]) if b - a > GAP_S]
-        print('gaps over %d s inside the merged rows: %d' % (GAP_S, len(gaps)))
-        for a, b in gaps[:20]:
-            print('  %s -> %s (%d s)' % (_stamp(a), _stamp(b), b - a))
-        if dry_run:
-            print('dry run: nothing written')
-            return 0
-        col_list = ', '.join('"%s"' % c for c in cols)
-        with conn:
-            conn.execute('INSERT INTO main.archive (%s) SELECT %s FROM lb.archive WHERE dateTime > ?'
-                         % (col_list, col_list), (live_max,))
-        now_max = conn.execute('SELECT MAX(dateTime) FROM main.archive').fetchone()[0]
-        print('merged %d rows; live archive last record now: %s' % (n, _stamp(now_max)))
-        if window:
-            with open(window, 'w') as f:
-                f.write('%d %d\n' % (first, last))
-        return 0
+        if window and not dry_run:
+            _remove(window)     # a window left by an earlier outage must not survive this run
+        # A real merge takes the write lock before the first check, so nothing can write between
+        # a check and the insert. A dry run only reads.
+        conn.execute('BEGIN' if dry_run else 'BEGIN IMMEDIATE')
+        try:
+            rc = _merge(conn, dry_run, window)
+            if dry_run or rc != 0:
+                conn.execute('ROLLBACK')
+            else:
+                conn.execute('COMMIT')
+            return rc
+        except BaseException:
+            if conn.in_transaction:
+                conn.execute('ROLLBACK')
+            if window and not dry_run:
+                _remove(window)     # no window without a committed merge
+            raise
     finally:
         conn.close()
+
+
+def _merge(conn, dry_run, window):
+    cols = _columns(conn, 'main')
+    lb_cols = _columns(conn, 'lb')
+    if set(cols) != set(lb_cols):
+        only_live = sorted(set(cols) - set(lb_cols))
+        only_lb = sorted(set(lb_cols) - set(cols))
+        raise ShapeError('the archives have different columns (only live: %s; only lifeboat: %s)'
+                         % (only_live or 'none', only_lb or 'none'))
+    _integrity(conn, 'main', 'live')
+    _integrity(conn, 'lb', 'lifeboat')
+    live_max = conn.execute('SELECT MAX(dateTime) FROM main.archive').fetchone()[0]
+    if live_max is None:
+        raise ShapeError('the live archive is empty: this merges into a seeded archive only')
+    lb_first, lb_last = conn.execute('SELECT MIN(dateTime), MAX(dateTime) FROM lb.archive').fetchone()
+    if lb_first is None:
+        raise ShapeError('the lifeboat archive is empty')
+    if conn.execute('SELECT 1 FROM main.archive WHERE dateTime = ?', (lb_first,)).fetchone() is None:
+        raise ShapeError('the lifeboat\'s first record (%s) is not in the live archive: '
+                         'it was not seeded from this archive' % _stamp(lb_first))
+    n, first, last = conn.execute(
+        'SELECT COUNT(*), MIN(dateTime), MAX(dateTime) FROM lb.archive WHERE dateTime > ?',
+        (live_max,)).fetchone()
+    older = conn.execute(
+        'SELECT COUNT(*) FROM lb.archive WHERE dateTime <= ? '
+        'AND dateTime NOT IN (SELECT dateTime FROM main.archive)', (live_max,)).fetchone()[0]
+    print('live archive last record: %s' % _stamp(live_max))
+    print('lifeboat last record: %s' % _stamp(lb_last))
+    print('rows to merge: %d' % n)
+    if older:
+        print('lifeboat_merge: the lifeboat holds %d rows older than the live archive\'s last record '
+              'that the live archive lacks; nothing written' % older)
+        return 3
+    if n == 0:
+        print('nothing to merge')
+        return 0
+    if _units(conn, 'main') != _units(conn, 'lb'):
+        raise ShapeError('the archives use different unit systems (usUnits)')
+    mark = _last_update(conn)
+    if mark is not None and mark > live_max:
+        raise ShapeError('the daily summaries are marked past the last record (lastUpdate %d)' % mark)
+    print('first: %s' % _stamp(first))
+    print('last:  %s' % _stamp(last))
+    print('gap before the first merged row: %d s' % (first - live_max))
+    stamps = [r[0] for r in conn.execute(
+        'SELECT dateTime FROM lb.archive WHERE dateTime > ? ORDER BY dateTime', (live_max,))]
+    gaps = [(a, b) for a, b in zip(stamps, stamps[1:]) if b - a > GAP_S]
+    print('gaps over %d s inside the merged rows: %d' % (GAP_S, len(gaps)))
+    for a, b in gaps[:20]:
+        print('  %s -> %s (%d s)' % (_stamp(a), _stamp(b), b - a))
+    if dry_run:
+        print('dry run: nothing written')
+        return 0
+    col_list = ', '.join('"%s"' % c for c in cols)
+    conn.execute('INSERT INTO main.archive (%s) SELECT %s FROM lb.archive WHERE dateTime > ?'
+                 % (col_list, col_list), (live_max,))
+    _integrity(conn, 'main', 'merged live')
+    now_max = conn.execute('SELECT MAX(dateTime) FROM main.archive').fetchone()[0]
+    if window:
+        # Before the commit: a merge that commits always has its refill window on disk.
+        with open(window, 'w') as f:
+            f.write('%d %d\n' % (first, last))
+            f.flush()
+            os.fsync(f.fileno())
+    print('merging %d rows; live archive last record becomes: %s' % (n, _stamp(now_max)))
+    return 0
 
 
 def main(argv=None):

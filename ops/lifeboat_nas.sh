@@ -75,7 +75,13 @@ take_kit() {
     if [ -f "$STAGE/lifeboat-kit.tar" ]; then
         rm -rf "$BASE/kit.new"
         install -d -m 0700 "$BASE/kit.new"
+        # Only regular files and directories may arrive: anything else in the kit would be
+        # followed here, by root and then by a container with network.
+        odd=$(tar -tvf "$STAGE/lifeboat-kit.tar" | cut -c1 | grep -v -e '^-$' -e '^d$' | sed -n 1p || true)
+        [ -z "$odd" ] || fail "the kit tar holds an entry of type '$odd'; the old kit is untouched"
         tar -C "$BASE/kit.new" --no-same-owner -xf "$STAGE/lifeboat-kit.tar"
+        odd=$(find "$BASE/kit.new" ! -type f ! -type d -print | sed -n 1p)
+        [ -z "$odd" ] || fail "the kit holds something that is not a regular file or a directory; the old kit is untouched"
         for f in weewx.conf archive/weewx.sdb mounts/influx.py mounts/loop_json_writer.py \
                  mounts/ogoxeUploader.py mounts/sortedcontainers KIT-INFO; do
             [ -e "$BASE/kit.new/kit/$f" ] || fail "the kit tar has no $f (a cut-off transfer?); the old kit is untouched"
@@ -91,6 +97,8 @@ take_kit() {
         echo "  no new kit in the stage; using the standing one"
     fi
     [ -f "$KIT/weewx.conf" ] || fail "no kit at $KIT: run 'bash ops/lifeboat.sh kit' first"
+    odd=$(find "$KIT" ! -type f ! -type d -print | sed -n 1p)
+    [ -z "$odd" ] || fail "the standing kit holds something that is not a regular file or a directory"
     sed 's/^/  /' "$KIT/KIT-INFO"
     stat -c '  archive seed: %s bytes, %y' "$KIT/archive/weewx.sdb"
     # The kit names the image prod ran when it was made. A different image is allowed (a release
