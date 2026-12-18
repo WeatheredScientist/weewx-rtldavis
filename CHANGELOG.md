@@ -6,6 +6,11 @@ under [Pre-S16].
 
 ---
 
+## [S229] — 2026-12-18 — The Foundation lifeboat for a marvin outage (DEC-0256), not run
+
+- `docs/LIFEBOAT-RUNBOOK.md` answers `eaglehunt-ops#553`: for a marvin outage the prod stick moves to Foundation's front port and `:vX.Y.Z-amd64` runs there confined, with a copy of prod's config and archive. Uploads continue; InfluxDB, the dashboard, HLF and the monitor are dark.
+- `ops/lifeboat.sh` is every owner step as one command (`check`, `kit`, `rehearse`, `leave`, `start`, `status`, `stop`, `return`, `done`). `ops/lifeboat_merge.py` merges only rows newer than marvin's last record; `ops/lifeboat_conf.py` sets gain 496 and InfluxDB off on Foundation's copy. Nothing has run on either box; the rehearsal is next.
+
 ## [S228] — 2026-12-15 — #668: a held gust keeps one `windGust10` (DEC-0254), not released
 
 - `[Rtldavis] anemometer_type = vp2 | vue` (DEC-0255; `RTLDAVIS_ANEMOMETER` on a first start). Default `vp2`: output unchanged. `vue`: raw speed and gust, the Vue vane formula. From Davis's documents and community decoders, not checked against a Vue.
