@@ -1,0 +1,245 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# weewx on Foundation while marvin is down: every owner step as one command
+# (docs/LIFEBOAT-RUNBOOK.md has the why, the order, and what stays unverified).
+# Run on the owner's Mac, from this repo:
+#
+#     bash ops/lifeboat.sh check                  # read-only: both boxes, the image on Docker Hub
+#     bash ops/lifeboat.sh kit                    # copy config + archive + mounts, marvin -> Foundation
+#     bash ops/lifeboat.sh rehearse vX.Y.Z        # Foundation, whatever stick is on the front port, no network
+#     bash ops/lifeboat.sh rehearse-stop
+#     bash ops/lifeboat.sh leave [--past-hold]    # the day: stop prod on marvin, then a final kit
+#     bash ops/lifeboat.sh start vX.Y.Z           # after the stick moved: the real lifeboat
+#     bash ops/lifeboat.sh status                 # read-only
+#     bash ops/lifeboat.sh stop                   # before the stick moves back: kill + export the archive
+#     bash ops/lifeboat.sh return [--dry-run] [--past-hold]
+#                                                 # merge into marvin's archive, start prod, refill InfluxDB
+#     bash ops/lifeboat.sh done                   # after the merge is verified: retire Foundation's run directory
+#
+# Privilege: a marvin step is one `ssh marvin-sudo` hop (one Secretive touch); a Foundation step is
+# one `ssh -t nas-admin sudo` (one password). No step needs both. Everything else is the tenant's
+# own `marvinctl --tenant weewx` and the read-only `nasctl`. Each command stops at the first
+# failure, is safe to re-run, and prints a readback, never a config value.
+#
+# The config and the archive travel as a stream through this Mac: marvin -> ssh -> Foundation.
+# Only `return` puts a file on this Mac's disk (a temporary archive copy, which holds no credentials).
+set -euo pipefail
+
+REPO=weatheredscientist/weewx-rtldavis
+UNIT=weewx.service
+CONTAINER=weewx-rtldavis-v2
+MC=(marvinctl --tenant weewx)
+TROOT=/srv/docker/weewx
+RSTAGE=/root/weewx-lifeboat
+NBASE=/volume1/docker/weewx-lifeboat
+HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+
+usage() { sed -n '6,17p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+fail() { echo "ABORT: $*" >&2; exit 1; }
+step() { echo; echo "== $*"; }
+has() { case " $ARGS " in *" $1 "*) return 0 ;; *) return 1 ;; esac; }
+
+[ "$#" -ge 1 ] || usage
+MODE=$1
+shift
+ARGS="$*"
+VERSION=
+for a in "$@"; do
+    case "$a" in
+        v[0-9]*.[0-9]*.[0-9]*) VERSION=$a ;;
+        --dry-run|--past-hold) ;;
+        *) usage ;;
+    esac
+done
+cd "$HERE"
+
+need_version() { [ -n "$VERSION" ] || fail "give the release prod runs, e.g. v2.6.0 (the image pulled is :vX.Y.Z-amd64)"; }
+
+# CONSTANTS.md "Deploy hold": only exit 4 means no hold. A planned stop or start of prod past a
+# hold needs the owner's explicit yes, which is what --past-hold records.
+hold_check() {
+    local rc=0 hold
+    hold="$("${MC[@]}" unit marvin-hold-deploy.service </dev/null 2>&1)" || rc=$?
+    case "$rc" in
+        4) echo "  no deploy hold" ;;
+        0) printf '  %s\n' "$(printf '%s\n' "$hold" | sed -n 1p)"
+           has --past-hold || fail "marvin's deploy hold is on: re-run with --past-hold if this step is part of the held maintenance (the owner's yes, recorded on the change's issue)"
+           echo "  deploy hold is on; continuing past it (--past-hold)" ;;
+        *) fail "could not read marvin's deploy hold (exit $rc)" ;;
+    esac
+}
+
+prod_runs() { "${MC[@]}" ps 2>/dev/null | grep "$CONTAINER" | grep -q ' Up '; }
+
+# Send the Foundation-side script and tools to the admin's home (key auth, no password, no sudo).
+nas_tools() {
+    tar -C ops -cf - lifeboat_nas.sh lifeboat_conf.py lifeboat_merge.py \
+        | ssh nas-admin 'umask 077 && mkdir -p lifeboat && tar -C lifeboat -xf -'
+}
+
+# One sudo on Foundation: `nas_root MODE [TAG]`.
+nas_root() {
+    nas_tools
+    # shellcheck disable=SC2029  # $1 and $2 expand here; $PWD is meant for the remote shell
+    ssh -t nas-admin "sudo bash \"\$PWD/lifeboat/lifeboat_nas.sh\" $1 \"\$PWD/lifeboat\" ${2:-}"
+}
+
+kit() {
+    step "kit: marvin -> Foundation (one ssh marvin-sudo hop; the stream never lands on this Mac)"
+    nas_tools
+    # shellcheck disable=SC2029  # the paths are meant to expand here, on the client
+    if ! tar -C ops -cf - lifeboat_marvin_root.sh lifeboat_merge.py \
+        | ssh marvin-sudo "rm -rf $RSTAGE && mkdir -m 0700 $RSTAGE && tar -C $RSTAGE -xf - && bash $RSTAGE/lifeboat_marvin_root.sh kit $RSTAGE" \
+        | ssh nas-admin 'umask 077 && cat > lifeboat/lifeboat-kit.tar.part && mv lifeboat/lifeboat-kit.tar.part lifeboat/lifeboat-kit.tar'
+    then
+        ssh nas-admin 'rm -f lifeboat/lifeboat-kit.tar lifeboat/lifeboat-kit.tar.part' || true
+        fail "the kit transfer failed; Foundation's standing kit is untouched"
+    fi
+    echo "  the kit is in the admin's home on Foundation; the next Foundation step installs it root-only"
+}
+
+case "$MODE" in
+check)
+    step "marvin"
+    "${MC[@]}" check-image "$REPO:marvin-live" | sed 's/^/  :marvin-live = /'
+    "${MC[@]}" usb | grep -i 2838 | sed 's/^/  /' || echo "  no RTL2832U on marvin"
+    if prod_runs; then echo "  $CONTAINER is up"; else echo "  $CONTAINER is not running"; fi
+    step "Foundation"
+    nasctl ps 2>/dev/null | grep -i -e NAMES -e lifeboat | sed 's/^/  /' || true
+    nasctl images 2>/dev/null | grep weewx-rtldavis | sed -n '1,4p' | sed 's/^/  /' || echo "  no weewx-rtldavis image"
+    printf '  front port (1-3): '
+    nasctl cat /sys/bus/usb/devices/1-3/product 2>/dev/null | sed -n 1p || echo "empty"
+    nasctl ls "$NBASE" 2>/dev/null | grep -e kit -e run -e rehearsal -e returned | sed 's/^/  /' || echo "  no $NBASE yet"
+    if [ -n "$VERSION" ]; then
+        step "Docker Hub: $REPO:$VERSION-amd64"
+        curl -fsS "https://hub.docker.com/v2/repositories/$REPO/tags/$VERSION-amd64" \
+            | python3 -c 'import json, sys; print("  index digest:", json.load(sys.stdin).get("digest"), "(must equal :marvin-live above)")'
+    fi
+    echo
+    echo "Nothing was changed."
+    ;;
+kit)
+    kit
+    if [ -z "$VERSION" ]; then
+        echo "  (give a version to also pull the image and install the kit now: bash ops/lifeboat.sh kit vX.Y.Z)"
+        exit 0
+    fi
+    step "Foundation: pull $REPO:$VERSION-amd64 and install the kit (one password)"
+    nas_root stage "$VERSION-amd64"
+    ;;
+rehearse)
+    need_version
+    step "Foundation: rehearsal with $REPO:$VERSION-amd64, no network (one password)"
+    nas_root rehearse "$VERSION-amd64"
+    ;;
+rehearse-stop)
+    step "Foundation: stop the rehearsal (one password)"
+    nas_root rehearse-stop
+    ;;
+leave)
+    step "deploy hold"
+    hold_check
+    step "stop prod on marvin and keep it from starting at boot"
+    "${MC[@]}" disable --now "$UNIT"
+    for _ in $(seq 1 12); do prod_runs || break; sleep 5; done
+    prod_runs && fail "$CONTAINER still runs after 60 s"
+    echo "  $UNIT disabled and stopped at $(TZ=America/New_York date '+%Y-%m-%d %I:%M:%S %p ET')"
+    kit
+    echo
+    echo "Next: move the v3 and its antenna to Foundation's front USB port (heartofgold's step), with no other"
+    echo "RTL-SDR plugged into Foundation, then: bash ops/lifeboat.sh start vX.Y.Z"
+    echo "Expect the monitor's 'down' mail until marvin is shut down; that is the instrument working."
+    ;;
+start)
+    need_version
+    step "Foundation: the real lifeboat with $REPO:$VERSION-amd64 (one password)"
+    nas_root start "$VERSION-amd64"
+    ;;
+status)
+    step "Foundation"
+    nasctl ps 2>/dev/null | grep -i -e NAMES -e lifeboat | sed 's/^/  /' || true
+    for t in run rehearsal; do
+        log=$NBASE/$t/logs/weewx.log
+        out=$(nasctl tail "$log" 600 2>/dev/null || true)
+        [ -n "$out" ] || continue
+        echo "  $t: archive records in the last 600 log lines: $(printf '%s\n' "$out" | grep -c 'Added record.*to database' || true)"
+        printf '%s\n' "$out" | grep 'Added record.*to database' | tail -n 2 | sed 's/^/    /' || true
+        echo "  $t: upload failures in the same lines: $(printf '%s\n' "$out" | grep -c -i 'restx.*fail' || true)"
+    done
+    ;;
+stop)
+    step "Foundation: kill the lifeboat and export its archive (one password)"
+    nas_root stop
+    echo
+    echo "Next: move the v3 and its antenna back to marvin's port, then: bash ops/lifeboat.sh return"
+    ;;
+return)
+    step "deploy hold"
+    hold_check
+    prod_runs && fail "$CONTAINER is running on marvin: the merge needs prod stopped"
+    step "fetch the lifeboat's archive from Foundation (a temporary copy on this Mac)"
+    STAGE=$(mktemp -d)
+    trap 'rm -rf "$STAGE"' EXIT
+    ssh nas-admin 'cat lifeboat/lifeboat-return.sdb' > "$STAGE/lifeboat.sdb" \
+        || fail "no lifeboat/lifeboat-return.sdb on Foundation: run 'bash ops/lifeboat.sh stop' first"
+    cp ops/lifeboat_marvin_root.sh ops/lifeboat_merge.py "$STAGE/"
+    echo "  $(wc -c < "$STAGE/lifeboat.sdb" | tr -d ' ') bytes"
+    step "merge into marvin's archive (one ssh marvin-sudo hop)"
+    DRY=
+    has --dry-run && DRY=--dry-run
+    # shellcheck disable=SC2029  # the paths are meant to expand here, on the client
+    tar -C "$STAGE" -cf - . | ssh marvin-sudo "rm -rf $RSTAGE && mkdir -m 0700 $RSTAGE && tar -C $RSTAGE -xf - && bash $RSTAGE/lifeboat_marvin_root.sh merge $RSTAGE $DRY"
+    if [ -n "$DRY" ]; then echo; echo "Dry run: prod was not started."; exit 0; fi
+
+    step "the stick is back on marvin"
+    n=$("${MC[@]}" usb | grep -c -i '0bda:2838' || true)
+    [ "$n" -eq 1 ] || fail "marvin shows $n RTL2832U dongles, not 1. The merge is done; plug the v3 back in and re-run 'bash ops/lifeboat.sh return' (it will find nothing left to merge)"
+    "${MC[@]}" usb | grep -i '0bda:2838' | sed 's/^/  /'
+
+    step "start prod (one start) and verify from logs/weewx.log (up to 5 minutes)"
+    t0=$(TZ=America/New_York date '+%Y-%m-%d %H:%M:%S')
+    "${MC[@]}" enable --now "$UNIT"
+    recs=0
+    dongle=0
+    for _ in $(seq 1 30); do
+        sleep 10
+        log=$("${MC[@]}" tail "$TROOT/logs/weewx.log" 800 2>/dev/null || true)
+        # Log lines begin with their own local timestamp; keep the ones written after the start.
+        new=$(printf '%s\n' "$log" | awk -v t0="$t0" 'substr($0, 1, 19) >= t0')
+        recs=$(printf '%s\n' "$new" | grep -c 'Added record.*to database' || true)
+        dongle=$(printf '%s\n' "$new" | grep -c 'dongle:' || true)
+        if [ "$recs" -ge 2 ] && [ "$dongle" -ge 1 ]; then break; fi
+    done
+    echo "  since $t0 ET: dongle: lines $dongle, archive records $recs"
+    printf '%s\n' "$new" | grep -e 'Daily summaries' -e 'backfill of daily' | tail -n 3 | sed 's/^/  /' || true
+    if [ "$recs" -lt 2 ] || [ "$dongle" -lt 1 ]; then
+        echo "RED: prod did not show a 'dongle:' line and two archive records within 5 minutes." >&2
+        echo "The merge itself is done and backed up (archive/weewx.sdb.bak-lifeboat-*). Read: marvinctl --tenant weewx tail $TROOT/logs/weewx.log 100" >&2
+        exit 1
+    fi
+
+    step "refill InfluxDB for the outage window (ops/backfill_container.py, dry run first)"
+    win=$("${MC[@]}" cat "$TROOT/weewx-data/archive/lifeboat-backfill-window" 2>/dev/null | sed -n 1p || true)
+    case "$win" in
+        [0-9]*" "[0-9]*) ;;
+        *) fail "no backfill window on marvin (archive/lifeboat-backfill-window): prod is up, but InfluxDB was not refilled" ;;
+    esac
+    iso() { TZ=America/New_York date -r "$1" '+%Y-%m-%dT%H:%M:%S' 2>/dev/null || TZ=America/New_York date -d "@$1" '+%Y-%m-%dT%H:%M:%S'; }
+    S=$(iso "${win%% *}")
+    E=$(iso "${win##* }")
+    echo "  window $S -> $E ET"
+    "${MC[@]}" exec "$CONTAINER" -- /opt/weewx-venv/bin/python3 - --start "$S" --end "$E" --dry-run < ops/backfill_container.py | sed 's/^/  /'
+    "${MC[@]}" exec "$CONTAINER" -- /opt/weewx-venv/bin/python3 - --start "$S" --end "$E" < ops/backfill_container.py | sed 's/^/  /'
+
+    echo
+    echo "GREEN: prod is back on marvin with the lifeboat's records merged and InfluxDB refilled."
+    echo "Left: tell the dashboard the window ($S -> $E ET) for its rollup; then 'bash ops/lifeboat.sh done'."
+    ;;
+done)
+    step "Foundation: retire the run directory (one password)"
+    nas_root "done"
+    ;;
+*)
+    usage
+    ;;
+esac

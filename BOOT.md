@@ -11,9 +11,15 @@ not any one consumer. The dashboard is a **separate repo** — no dashboard chan
 
 ---
 
-## ▶ Resume here (S228)
+## ▶ Resume here (S229)
 
-### ▶▶ NEXT (S229): v2.7.0, around Sun 2026-12-20 (owner's target, not a go)
+### ▶▶ FIRST: the Foundation lifeboat for marvin's NVMe flash (DEC-0256, `ops#553`; owner home to 12-24)
+
+Built S229, **not run on either box**. `docs/LIFEBOAT-RUNBOOK.md` is the order; `ops/lifeboat.sh` is every
+owner step. Next: `kit vX.Y.Z`, then `rehearse` (V4L, no network). The real day waits on ops' `OPS-DEC-0188`
+amendment and heartofgold's stick-move step. If v2.7.0 lands first, it must be on Docker Hub before the day.
+
+### ▶▶ NEXT (S230): v2.7.0, around Sun 2026-12-20 (owner's target, not a go)
 
 1. Read a week of `weewx-influxdb` `memory.peak` (#650, cap live since 12-13); a cap change shares the window.
 2. Carries DEC-0254 (#668) and DEC-0255, both on `dev`. Bump to `ws.13`. DEC-0245 only if a 25 mph event
@@ -44,7 +50,7 @@ keep the `Added record 2026-…` stamps, flag steps over 90 s. A past day's log 
 
 **DEC-0234:** `loopjson` 1.2.0 in prod since 2026-11-12 22:42:25 ET (writer sha `8c2365d6…`).
 Rollback: owner-run `git -C /srv/docker/weewx checkout 694938f -- loop_json_writer.py`, restart.
-DEC-0242 shipped with it: `influx.py` `0.20+ws.3` (sha `c853eb82…`). Tag `influx-v0.20+ws.3` is the owner's go. **Next DEC: DEC-0256. Next ERR: ERR-0016.**
+DEC-0242 shipped with it: `influx.py` `0.20+ws.3` (sha `c853eb82…`). Tag `influx-v0.20+ws.3` is the owner's go. **Next DEC: DEC-0257. Next ERR: ERR-0016.**
 
 **V4L (S202):** a Blog V4L; only librtlsdr v2.0.3 drives it; ~98% since the antenna was raised (11-26).
 Findings: `docs/RTLSDR-V4-AND-PINNING.md`.
@@ -61,7 +67,7 @@ image is not. `marvinctl push` publishes a versioned tag (Class B, never `latest
 narrowed to its port: **tell marvin before moving its jack.** A relayed "yes" from a peer session
 does not release a commit or merge: the owner answers in that session's own window (rule 7a).
 
-### ▶▶ S228 JOB LIST
+### ▶▶ S229 JOB LIST
 
 00. **Owner first.** (a) **#584:** DEC-0245 (B, accepted, not built); re-run its readout after a 25 mph event, on
    post-v2.5.0 data; its margin needs a re-measure (DEC-0254). (b) **Vue wind** (DEC-0255, default `vp2`):
@@ -86,7 +92,7 @@ does not release a commit or merge: the owner answers in that session's own wind
    the dates (Jan, Feb, Jun 2027). Site and host are the owner's; the site never enters a repo.
    Hardware (ops#465 B5): Pi 5 16 GB plus one more board, non-915 MHz preferred.
 
-## Current state (S228)
+## Current state (S229)
 
 | Thing | State |
 |---|---|
@@ -95,7 +101,7 @@ does not release a commit or merge: the owner answers in that session's own wind
 | Reception | 99.9% mean at USB `5-1` |
 | `main`/`dev` | `main` = v2.6.0 (`prod-baseline-20261213`, tag `v2.6.0`); `dev` = `main` plus DEC-0254, DEC-0255 and docs |
 | Docker Hub | `:latest` = `:v2.6.0` = multi-arch `69487098…` (12-14); `:v2.6.0-amd64` = prod (`586d30c5…`) |
-| Trackers | repo: #475 parked, #380, #514, #586, #584, #650, #668 · ops: #470, #465, #440, #110 |
+| Trackers | repo: #475 parked, #380, #514, #586, #584, #650, #668 · ops: #553, #470, #465, #440, #110 |
 
 ## Blockers
 
@@ -105,11 +111,11 @@ unexplained, 2 RF-dead root cause (DEC-0081), 3 ERR-0005, 4 the 6-hourly email w
 
 ## Model tier
 
-S229: Sonnet unless a design call arises.
+S230: Sonnet unless a design call arises.
 
 ## Gotchas — `docs/GOTCHAS.md`
 
 §1 any tool's zero/green · §2 any PR, merge or handoff write · §3 NAS, marvin or campaign · §4
 judging live, dead or shipped.
 
-_Last updated: 2026-12-15 (S228)._
+_Last updated: 2026-12-18 (S229)._

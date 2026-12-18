@@ -14526,3 +14526,48 @@ The question was whether the Envoy table belongs to a Vantage Vue. Most likely i
 ### Consequences and risks
 
 Switching steps the history: about 1 mph lower above 6 mph, direction up to 7 degrees different, no backfill. A Vue owner who never sets it keeps today's values (README and QUICKSTART say so). Raw direction 0 on a Vue (north, or no reading) is unresolved; above 2 mph it reports 0.3 degrees. Nothing here was checked against a Vue console: one Vue owner's hour of `debug_rtld = 2` plus console readings at several directions would close it.
+
+## DEC-0256 — A marvin outage is bridged by a lifeboat on Foundation (S229)
+
+**Status:** Accepted (owner's answers in chat, S229: approve the design, keep the kit staged, post as prod does); built S229, not run on either box · **Date:** 2026-12-18 (S229, Fable 5.2) · **Answers:** `eaglehunt-ops#553` (weewx's ask) · **Applies:** DEC-0008, DEC-0012, DEC-0115, DEC-0237, DEC-0238 · **Waits on:** ops' `OPS-DEC-0188` amendment and heartofgold's stick-move step · **Touches prod:** nothing until the owner runs `ops/lifeboat.sh leave`.
+
+### Context
+
+marvin's NVMe needs a firmware flash (heartofgold): hours of marvin down, up to a day if it has to be rebuilt. Since 2026-09-05 Foundation holds nothing weewx uses (`OPS-DEC-0188`). The owner settled on `ops#553` that Foundation's hardware and its Container Manager can run the stack and that, for a planned outage, the prod v3 and its antenna move to Foundation's front USB port (`1-3`). Not asked: the dashboard, InfluxDB or other tenants on Foundation.
+
+### Measured (2026-12-18)
+
+- Foundation: amd64, DSM 7.3.2, Container Manager present, no container running, newest weewx image `v2.4.0`, port `1-3` holds the V4L.
+- Docker Hub `:v2.6.0-amd64` is index `586d30c5…`, equal to marvin's `:marvin-live`.
+- Prod: seven mounts, 70 to 80 MiB of memory, an 84 MB archive, InfluxDB and the dashboard's proxy both on marvin.
+- weewx 5.6.0 backfills the daily summaries at start from `lastUpdate` (`engine.py:734`). marvin's nightly `weewx.sdb.bak` is a SQLite Online Backup.
+
+### Decision
+
+1. **Image:** `:vX.Y.Z-amd64` from Docker Hub, the release prod runs, pulled ahead of time.
+2. **Kit:** the live config, an archive copy and the four mounted files go from marvin to Foundation as one stream through the owner's Mac (one privileged hop out of marvin, the admin alias into Foundation), never to disk on the Mac, a share, or git. While prod runs, the archive copy is the nightly dump, so prod's live database is not opened. The kit stays staged on Foundation, root-only, between outages.
+3. **Container:** `MARVIN-DEC-0229`'s confined shape (`--user 0 --cap-drop ALL`, `no-new-privileges`, one device node, capped json-file log, `docker kill`) with a 512m memory cap and two departures: the default bridge network, and `--restart unless-stopped`.
+4. **Config:** two line-level edits on Foundation's copy only: gain 372 to 496, `[[Influx]] enable` to false.
+5. **Way back:** insert into marvin's archive only the rows newer than its last record; start prod once; refill InfluxDB with `ops/backfill_container.py` over the merged window.
+6. **Owner steps:** `ops/lifeboat.sh`, one command per step, at most one privilege prompt each.
+7. **Rehearsal:** the same container shape against the V4L with `--network none`.
+
+### Why
+
+- **The stick is the interlock.** One receiver means the two boxes can never both record, so the merge never has to reconcile overlapping rows. The strictly-newer rule turns that into a check: an older row marvin lacks stops the merge (exit 3) instead of being inserted under summaries that would then be stale.
+- **Seeding with marvin's archive** keeps day totals (rain since midnight, highs and lows) right in the loop file and the uploads. An empty archive would restart them at the lifeboat's first record.
+- **InfluxDB off, not left failing:** the store is unreachable for the whole window, and the archive is its source of truth afterward (DEC-0141's rule).
+- **Bridge network:** the owner chose to keep the public feeds at prod's cadence. `--network none` would also stop the barometer fetch.
+- **A standing kit** makes an unplanned outage recoverable without a restore step first. Foundation already holds the same config in marvin's nightly backups.
+
+### Rejected
+
+- **A row-level reconcile of both archives** (insert whatever is missing, then `rebuild-daily`): more machinery for a case the interlock rules out.
+- **Copying the whole archive back over marvin's:** it loses anything marvin recorded after the seed, which is exactly the unplanned case.
+- **The `marvin-data` share as transport:** it would park a credential-bearing file on a share whose root-squash behavior is not measured.
+- **The V4L as the lifeboat's radio:** the owner's call on `ops#553`; the prod stick and antenna move.
+- **A dashboard read path on Foundation:** not asked, and the dashboard repo's call.
+
+### Consequences and risks
+
+Nobody is paged during the window: the monitor is a marvin daemon. Unverified until the real outage: the v3 at 496 on Foundation, live uploads from the bridge, Docker's restart across a re-enumerated stick, and the first real merge plus refill. The runbook lists them.
