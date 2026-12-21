@@ -151,6 +151,12 @@
 #               continues from it and the elapsed time allows that much rain. No reading is
 #               accepted or rejected differently.
 #   2026-12-09  ws.11 -> ws.12 for the v2.6.0 release.
+#   2026-12-15  anemometer_type = vp2|vue (default vp2, output unchanged): a Vue gets raw speed
+#               and gust and the Vue vane formula (DEC-0255).
+#   2026-12-15  #668 (no version bump until the next release): message 9's gust is corrected at
+#               its own direction (pkt[5]'s low nibble, one of 16 sectors), not at the vane's
+#               current one, so a held gust keeps one value (DEC-0254).
+#   2026-12-20  ws.12 -> ws.13 for the v2.7.0 release.
 #
 #   Full narrative, rationale and upstreaming status: CHANGES-FROM-UPSTREAM.md.
 #   Some of these fixes are offered upstream; this fork ships them in the meantime.
@@ -176,6 +182,10 @@ Run rtld on a thread and push the output onto a queue.
     # Used channels: 0=not present, 1-8)
     # The channel of the Vantage Vue ISS or Vantage Pro or Pro2 ISS
     iss_channel = 1
+    # The anemometer behind the wind channel: vp2 (default) for a Vantage Pro or Pro2, or an
+    # Anemometer Transmitter Kit; vue for a Vantage Vue ISS (raw speed, the Vue vane formula).
+    # A Vue's speed and direction differ from vp2's: set this before you trust them.
+    anemometer_type = vp2
     # The values below only apply for Vantage Pro or Pro2
     anemometer_channel = 0
     leaf_soil_channel  = 0
@@ -255,7 +265,7 @@ DRIVER_NAME = 'Rtldavis'
 # up with every behavior change to this file (README rule 1, #406). Never
 # report a bare '0.20' from this file -- it is not stock upstream and must not
 # claim to be (see the modification notice above and CHANGES-FROM-UPSTREAM.md).
-DRIVER_VERSION = '0.20+ws.12'
+DRIVER_VERSION = '0.20+ws.13'
 DRIVER_UPSTREAM = 'lheijst 0.20'
 
 weewx.units.obs_group_dict['frequency'] = 'group_frequency'
@@ -815,6 +825,10 @@ def lookup_potential(sensor_name, norm_fact, sensor_raw, sensor_temp, lookup):
                                lookup[POT][x - 1], lookup[POT][x]))
                     break
     return potential
+
+# DEC-0255: the anemometer behind the wind channel. A Vue takes no speed correction (Davis's
+# console applies none: wind cup setting OTHER) and its vane has no dead band.
+ANEMOMETER_TYPES = ('vp2', 'vue')
 
 # Normalize and interpolate raw wind values at raw angles
 def calc_wind_speed_ec(raw_mph, raw_angle):
@@ -1589,6 +1603,10 @@ class RtldavisConfigurationEditor(weewx.drivers.AbstractConfEditor):
     # Used channels: 0=not present, 1-8)
     # The channel of the Vantage Vue ISS or Vantage Pro or Pro2 ISS
     iss_channel = 1
+    # The anemometer behind the wind channel: vp2 (default) for a Vantage Pro or Pro2, or an
+    # Anemometer Transmitter Kit; vue for a Vantage Vue ISS (raw speed, the Vue vane formula).
+    # A Vue's speed and direction differ from vp2's: set this before you trust them.
+    anemometer_type = vp2
     # The values below only apply for Vantage Pro or Pro2
     anemometer_channel = 0
     leaf_soil_channel  = 0
@@ -1756,6 +1774,18 @@ class RtldavisDriver(weewx.drivers.AbstractDevice, weewx.engine.StdService):
         else:
             channels['wind_channel'] = channels['anemometer']
         self.channels = channels
+        # Which anemometer feeds the wind channel (DEC-0255). vp2, the default, keeps
+        # the Envoy speed table and the Pro direction formula.
+        anemometer_type = str(stn_dict.get('anemometer_type', 'vp2')).strip().lower()
+        if anemometer_type not in ANEMOMETER_TYPES:
+            raise ValueError("invalid anemometer_type %r: use one of %s" %
+                             (anemometer_type, ', '.join(ANEMOMETER_TYPES)))
+        if anemometer_type == 'vue' and channels['anemometer'] != 0:
+            logerr("anemometer_type vue with anemometer_channel %s: that channel is "
+                   "an Anemometer Transmitter Kit, which is a Pro anemometer"
+                   % channels['anemometer'])
+        self.anemometer_type = anemometer_type
+        loginf('using anemometer_type %s' % anemometer_type)
         loginf('using iss_channel %s' % channels['iss'])
         loginf('using anemometer_channel %s' % channels['anemometer'])
         loginf('using leaf_soil_channel %s' % channels['leaf_soil'])
@@ -2515,8 +2545,8 @@ class RtldavisDriver(weewx.drivers.AbstractDevice, weewx.engine.StdService):
                     so there are two different formulas for calculating
                     the wind direction. To be able to select the right
                     formula the Vantage type must be known.
-                    For now we use the traditional 'pro' formula for all
-                    wind directions.
+                    anemometer_type picks the formula (DEC-0255): vp2, the
+                    default, the traditional 'pro' one; vue, the Vue one.
                     """
                     dbg_parse(2, "wind_speed_raw=%03x wind_dir_raw=0x%03x" %
                               (wind_speed_raw, wind_dir_raw))
@@ -2532,12 +2562,18 @@ class RtldavisDriver(weewx.drivers.AbstractDevice, weewx.engine.StdService):
                     # Vantage Vue
                     wind_dir_vue = wind_dir_raw * 1.40625 + 0.3
 
-                    # wind error correction is by raw byte values
-                    wind_speed_ec = round(calc_wind_speed_ec(wind_speed_raw, wind_dir_raw))
+                    if getattr(self, 'anemometer_type', 'vp2') == 'vue':
+                        # no Envoy correction, and the Vue vane's own formula
+                        wind_speed_ec = wind_speed_raw
+                        wind_dir = wind_dir_vue
+                    else:
+                        # wind error correction is by raw byte values
+                        wind_speed_ec = round(calc_wind_speed_ec(wind_speed_raw, wind_dir_raw))
+                        wind_dir = wind_dir_pro
 
                     data['wind_speed_ec'] = wind_speed_ec
                     data['wind_speed_raw'] = wind_speed_raw
-                    data['wind_dir'] = wind_dir_pro
+                    data['wind_dir'] = wind_dir
                     data['wind_speed'] = wind_speed_ec * MPH_TO_MPS
                     dbg_parse(2, "WS=%s WD=%s WS_raw=%s WS_ec=%s WD_raw=%s WD_pro=%s WD_vue=%s" %
                               (data['wind_speed'], data['wind_dir'],
@@ -2696,22 +2732,26 @@ class RtldavisDriver(weewx.drivers.AbstractDevice, weewx.engine.StdService):
                 # 91 00 DB 00 03 0E 89 85
                 # 90 00 00 00 05 00 31 51 (no sensor)
                 gust_raw = pkt[3]  # mph
-                gust_index_raw = pkt[5] >> 4
+                gust_index_raw = pkt[5] >> 4    # its age, in 20-packet periods
+                gust_sector_raw = pkt[5] & 0xF  # its direction: raw byte >> 4
                 # Only the channel that carries the wind (DEC-0247, like message 1
                 # above): an ISS with a separate anemometer, or any other
                 # transmitter, does not own this gust.
                 if (data['channel'] == self.channels['wind_channel']
                         and not (gust_raw == 0 and gust_index_raw == 0)):
-                    dbg_parse(2, "W10=%s gust_index_raw=%s" %
-                              (gust_raw, gust_index_raw))
+                    dbg_parse(2, "W10=%s gust_index_raw=%s gust_sector_raw=%s" %
+                              (gust_raw, gust_index_raw, gust_sector_raw))
                     # A 10-minute maximum, so it goes to windGust10 and never to
                     # windGust (#481, DEC-0224). The index has no WeeWX field.
                     # Corrected by the same Envoy table as message 1's speed
                     # (DEC-0251, #620): stored raw it read ~1 mph below windGust.
-                    # The gust has no angle of its own; pkt[2] is this packet's
-                    # current raw direction, the nearest input. Raw 7 to 19 mph
-                    # is +1 at almost every angle, so it matters only above that.
-                    gust_ec = round(calc_wind_speed_ec(gust_raw, pkt[2]))
+                    # The angle is the middle of the gust's own sector, never
+                    # pkt[2]: that is where the vane points now, up to ten
+                    # minutes later, and made a held gust wobble (DEC-0254, #668).
+                    if getattr(self, 'anemometer_type', 'vp2') == 'vue':
+                        gust_ec = gust_raw        # a Vue takes no correction (DEC-0255)
+                    else:
+                        gust_ec = round(calc_wind_speed_ec(gust_raw, gust_sector_raw * 16 + 8))
                     data['wind_gust_10'] = gust_ec * MPH_TO_MPS
             elif message_type == 0xA:
                 # outside humidity

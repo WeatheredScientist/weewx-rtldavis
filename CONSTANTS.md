@@ -76,13 +76,32 @@ recreate from a stock config silently reverts them:** re-apply and re-verify aft
 
 | Thing | Value |
 |-------|-------|
-| Prod image | **`:v2.6.0`** as `:marvin-live` since 2026-12-13 6:44 PM ET (S227): index `586d30c5…`, from `dev`@`9a2702a`, banner `0.20+ws.12`, baked driver sha `95a0a8a3…`, weewx 5.6.0, librtlsdr v2.0.3 (DEC-0238). Before it `:v2.5.0` (`099c1dbe…`, 12-02 to 12-13). The banner doesn't identify a build; the image ID and the driver's sha do (`marvinctl exec weewx-rtldavis-v2 -- sha256sum <venv user dir>/rtldavis.py`) |
-| Docker Hub | **`:v2.5.0-amd64`** = `099c1dbe…` (prod); **`:v2.5.0`** = multi-arch index `5b884cfa…` (amd64 from `099c1dbe…` = prod, arm64 `e452cbba…`), joined S215. **`:latest` = `:v2.5.0`** since 2026-12-04 (owner). Before it `:v2.4.0` (`2b146586…`). Multi-arch from v2.0.20 (DEC-0215). marvin's image IDs are index digests: compare index to index; on a multi-arch tag, its amd64 manifest to prod's. `:latest` moves are the owner's, after prod proof (DEC-0078). Check Hub's tag list, not this row |
-| Rollback (image) | **`:v2.5.0-prod-pre-v2.6.0`** (`099c1dbe…`), then **`:v2.4.0`** (`82220200…`), then **`:v2.3.0-prod-pre-v2.4.0`** (`71c201b6…`): `marvinctl tag <it> …:marvin-live`, `restart weewx.service`. `-tolerance 0` in the live `cmd` + a restart turns the time gate off; `RTLDAVIS_EXIT_AFTER=0` turns DEC-0237 off. Also local: `:v2.2.0-prod-pre-v2.3.0`, `:v2.1.0-prod-pre-v2.2.0`, `:v2.0.21` … `:v2.0.16` (v2.0.19 or older puts `pressure` back on the derived path, DISC-0002). DEC-0147's user change is a unit-flag revert |
-| Rollback (host) | None: Foundation was decommissioned 2026-09-02 |
-| Prod baseline tag | **`prod-baseline-20261202`** (v2.5.0, S215's promotion); before it `-20261104`. Check `git tag -l 'prod-baseline-*'` |
+| Prod image | **`:v2.7.0`** as `:marvin-live` since 2026-12-21 12:24 PM ET (S230): index `bac0bb8d…`, from `dev`@`4580f0b`, banner `0.20+ws.13`, baked driver sha `cb191ae2…`, weewx 5.6.0, librtlsdr v2.0.3 (DEC-0238). Before it `:v2.6.0` (`586d30c5…`, 12-13 to 12-21). The banner doesn't identify a build; the image ID and the driver's sha do (`marvinctl exec weewx-rtldavis-v2 -- sha256sum <venv user dir>/rtldavis.py`) |
+| Docker Hub | **`:v2.6.0-amd64`** = `586d30c5…` (prod); **`:v2.6.0`** = multi-arch index `69487098…` (arm64 `63a0d178…`), joined S227 12-14. **`:v2.5.0-amd64`** = `099c1dbe…` (prod); **`:v2.5.0`** = multi-arch index `5b884cfa…` (amd64 from `099c1dbe…` = prod, arm64 `e452cbba…`), joined S215. **`:latest` = `:v2.6.0`** since 2026-12-14 (owner). Before it `:v2.5.0` (`5b884cfa…`). Multi-arch from v2.0.20 (DEC-0215). marvin's image IDs are index digests: compare index to index; on a multi-arch tag, its amd64 manifest to prod's. `:latest` moves are the owner's, after prod proof (DEC-0078). Check Hub's tag list, not this row |
+| Rollback (image) | **`:v2.6.0-prod-pre-v2.7.0`** (`586d30c5…`), then **`:v2.5.0-prod-pre-v2.6.0`** (`099c1dbe…`), then **`:v2.4.0`** (`82220200…`), then **`:v2.3.0-prod-pre-v2.4.0`** (`71c201b6…`): `marvinctl tag <it> …:marvin-live`, `restart weewx.service`. `-tolerance 0` in the live `cmd` + a restart turns the time gate off; `RTLDAVIS_EXIT_AFTER=0` turns DEC-0237 off. Also local: `:v2.2.0-prod-pre-v2.3.0`, `:v2.1.0-prod-pre-v2.2.0`, `:v2.0.21` … `:v2.0.16` (v2.0.19 or older puts `pressure` back on the derived path, DISC-0002). DEC-0147's user change is a unit-flag revert |
+| Rollback (host) | No standing second host (Foundation was decommissioned 2026-09-02). For a marvin outage, the lifeboat on Foundation: `docs/LIFEBOAT-RUNBOOK.md` (DEC-0256; not run yet) |
+| Prod baseline tag | **`prod-baseline-20261221`** (v2.7.0, S230's promotion); before it `-20261213`. Check `git tag -l 'prod-baseline-*'` |
 | Build host | **marvin** (amd64), `marvinctl build`, context the tenant root behind `.dockerignore`. BuildKit caches layers, so a cached log proves nothing about the Go patches. A NAS-era build was verified by the `BUILD-EXIT` marker in `build.log` |
-| Release mechanics | `marvinctl pull` → `build /srv/docker/weewx -t …:vX.Y.Z` → verify with `exec-ro` → `tag …:vX.Y.Z …:marvin-live` → `restart weewx.service` (DEC-0204). The unit runs `:marvin-live` under `--pull=never` (not `set-image`); never `compose up`. Hub tags and the GitHub release: `docs/CONVENTIONS.md` |
+| Release mechanics | **First, the deploy-hold check (below this table).** Then `marvinctl pull` → `build /srv/docker/weewx -t …:vX.Y.Z` → verify with `exec-ro` → `tag …:vX.Y.Z …:marvin-live` → `restart weewx.service` (DEC-0204). The unit runs `:marvin-live` under `--pull=never` (not `set-image`); never `compose up`. Hub tags and the GitHub release: `docs/CONVENTIONS.md` |
+
+### Deploy hold: the first step of every release or planned restart on marvin
+
+Run it before the first command that changes anything, `marvinctl pull` included (`ops#539`):
+
+```bash
+rc=0; hold="$(marvinctl --tenant weewx unit marvin-hold-deploy.service </dev/null 2>&1)" || rc=$?
+case "$rc" in
+  4) ;;                                                               # no hold
+  0) printf '%s\n' "$hold" | sed -n 1p >&2; echo "deploy hold: stopping" >&2; exit 1 ;;
+  *) echo "could not read marvin's deploy hold (exit $rc): stopping" >&2; exit 1 ;;
+esac
+```
+
+**Only exit 4 means "no hold".** Exit 0 is held, and every other code (3 = `marvinctl` refused the
+command) also stops the deploy. Pasted into an interactive shell, its `exit` closes that shell: run
+it in a script or `bash -c`. An emergency `marvinctl restart` is never blocked. A deploy past a hold
+needs the owner's explicit yes, recorded on the change's issue. A release or restart script carries
+this check before its first change.
 
 ## Hardware / site
 

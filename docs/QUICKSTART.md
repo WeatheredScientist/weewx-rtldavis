@@ -24,7 +24,7 @@ minutes on a Raspberry Pi; the console, if you have one, keeps working.
 Download the setup script from the release page, read it, then run it:
 
 ```bash
-curl -fsSLO https://github.com/WeatheredScientist/weewx-rtldavis/releases/download/v2.6.0/host-setup.sh
+curl -fsSLO https://github.com/WeatheredScientist/weewx-rtldavis/releases/download/v2.7.0/host-setup.sh
 ```
 
 ```bash
@@ -57,6 +57,11 @@ Outside the US, also set `RTLDAVIS_BAND=EU` (or `NZ`) and `RTLDAVIS_RAIN_BUCKET=
 bucket. If you moved the ISS off transmitter ID 1, set `RTLDAVIS_ISS_CHANNEL`. These are read once,
 on the first start, and written into `weewx-data/weewx.conf`; edit that file for anything later.
 
+**A Vantage Vue?** Set `RTLDAVIS_ANEMOMETER=vue`. Without it the driver treats the Vue's wind as a Vantage
+Pro's, which adds about 1 mph to speed above 6 mph and shifts direction by up to 7 degrees. The Vue values
+follow Davis's documentation and other decoders; they have not been checked against a Vue console. On an
+existing install, set `anemometer_type = vue` in `[Rtldavis]` and restart.
+
 ## 3. Start it
 
 ```bash
@@ -72,7 +77,7 @@ start after that uses the file as it is.
 tail -n 30 logs/weewx.log
 ```
 
-You should see the driver line, `driver version is 0.20+ws.12 (fork of 0.20, patched by
+You should see the driver line, `driver version is 0.20+ws.13 (fork of 0.20, patched by
 WeatheredScientist -- not stock upstream)`, then `rtldavis: US band, ISS channel 1 …`, and within
 about ten minutes the first `Added record` line: WeeWX saved its first archive record from real
 readings. WeeWX does not log each reading. `docker compose logs` carries only the startup lines,

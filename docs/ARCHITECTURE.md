@@ -116,8 +116,8 @@ prints as `<REDACTED>` (#443).
 
 | Change | Requires |
 |--------|----------|
-| gain / ppm / fc / a mounted `.py` / weewx.conf | container restart (`marvinctl restart weewx.service` on marvin; elsewhere `docker kill` + `docker start`, never `docker stop`) — no rebuild |
-| a baked `.py` / `entrypoint.sh` / Dockerfile / the Go binary | **image rebuild** + retag + redeploy |
+| gain / ppm / fc / a mounted `.py` / weewx.conf | container restart (`marvinctl restart weewx.service` on marvin; elsewhere `docker kill` + `docker start`, never `docker stop`) — no rebuild. On marvin, the deploy-hold check first (`CONSTANTS.md` §Deploy hold) |
+| a baked `.py` / `entrypoint.sh` / Dockerfile / the Go binary | **image rebuild** + retag + redeploy; on marvin, the deploy-hold check first (`CONSTANTS.md` §Deploy hold) |
 
 ## 6. Image/build provenance
 
@@ -149,7 +149,8 @@ backlogged; the `rw250-test` tag is a retired misnomer kept only for rollback.)*
 `weewx_monitor.py` is a host-side daemon (not containerized), deployed as a real `dev` git checkout
 at the tenant root (`/srv/docker/weewx/`) — self-service via `marvinctl --tenant weewx pull` plus a
 **deliberate** `restart weewx-monitor.service` (a `pull` alone updates the on-disk file but not the
-running process; see `CONSTANTS.md`'s Release mechanics row). It runs as systemd unit
+running process; see `CONSTANTS.md`'s Release mechanics row, and run its deploy-hold check before the
+`pull`). It runs as systemd unit
 `weewx-monitor.service` in `/weather.slice`, `User=t-weewx`/`Group=t-weewx` — **not** the NAS-era
 DSM-Task `weewx-monitor` user this section used to describe. Credentials
 (`ALERT_FROM`/`GMAIL_PASS`/`ALERT_TO`/`STATION_NAME`) live in a root-owned file under

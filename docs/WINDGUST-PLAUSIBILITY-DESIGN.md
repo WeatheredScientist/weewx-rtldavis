@@ -142,6 +142,13 @@ coverage. Re-run this readout after the first month with a wind event over 25 mp
 next minor image if one occurs earlier. The script is a 40-line SQLite query over `archive`; it
 belongs in `ops/` if the design is accepted.
 
+### Re-measure before the build (S228, 2026-12-15)
+
+Per message 9 frame of raw 5 mph and up, 2026-12-04 to 12-13, corrected gust minus the rolling
+11-minute maximum of corrected received wind: the largest difference is **+7 mph** with DEC-0251's
+angle and **+6 mph** with DEC-0254's, not the +2 above (per minute, mostly before the correction).
+Still under the 10 mph floor, but with less room than the table above suggests.
+
 ## 7. Tests (when approved)
 
 Replay #584's sequence (0 mph frames, the `A7 3A 30 30 3B 05 03 AF` frame, then a Type 9 frame

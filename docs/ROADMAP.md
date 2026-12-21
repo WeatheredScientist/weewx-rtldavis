@@ -207,7 +207,7 @@ rain-rejection revisit trigger) lives in **`BACKLOG.md` §Standing watches** —
 `BOOT.md` at S67 (DEC-0072), since a watch that has not fired is not in-flight work. Not duplicated
 here, and not evidence this P1 item is still "in progress." **Designed and accepted S211, not built:**
 DEC-0245 (the driver nulls an ISS 10-minute gust that received wind cannot support, #584; re-measure
-after a 25 mph event first). **In prod with v2.6.0 (12-13):** DEC-0249, confirm-on-reject with a catch-up cap of 45 (`docs/RAIN-CAP-DESIGN.md` §7 is
+after a 25 mph event first). **In prod with v2.7.0 (12-21):** DEC-0254, `windGust10` corrected at the gust's own direction (#668), and DEC-0255, the opt-in Vue wind setting. **In prod with v2.6.0 (12-13):** DEC-0249, confirm-on-reject with a catch-up cap of 45 (`docs/RAIN-CAP-DESIGN.md` §7 is
 the rollout). **In prod with v2.5.0:** DEC-0247 and DEC-0251. **`#74` calm-windDir left this list at
 S59**, closed on five consecutive clean days with a positive control.
 

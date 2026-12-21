@@ -14449,3 +14449,125 @@ Adopt all three as written, with OPS-DEC-0276: `dev` is PR-protected, so after a
 ### Alternatives considered
 
 - **Decline:** keeps one pointer that never trails, at the cost of a session and a PR for each recorded fact.
+
+---
+
+## DEC-0254 — Message 9's gust is corrected at its own direction (S228)
+
+**Status:** Accepted (owner's yes in chat, S228); built S228, not released · **Date:** 2026-12-15 (S228, Fable 5.2) · **Answers:** #668 · **Amends:** DEC-0251 item 2 (the angle) · **Applies:** DEC-0224, DEC-0247 · **Ships in:** the next image (baked driver layer, DEC-0031) · **Touches prod:** nothing until then.
+
+### Context
+
+DEC-0251 corrected the gust with `pkt[2]`, the vane's direction in the packet that delivered it, because message 9 was believed to carry no direction for the gust. The ISS repeats a gust for up to ten minutes, so its corrected value moved with the vane (#668).
+
+Message 9 does carry it: `pkt[5]`'s low nibble. Source: the `debug_rtld = 2` `data:` lines in prod's log, 2026-12-04 to 12-13 (298,080 frames).
+
+- Of 268 gusts of raw 7 mph or more whose received frame pins one sector, the nibble equals that frame's raw direction >> 4 in 258 and is within two sectors in all 268.
+- It never changed within a held gust (0 of 633, raw 5 and up).
+- kobuki's VPTools `AnemometerTX` sketch documents the field, rounded as `(dir + 8) >> 4`; these frames fit a plain `>> 4`. dekay's protocol wiki says message 9 has no direction, which these frames contradict.
+
+The high nibble is the gust's age in 20-packet periods, 56.25 s for this transmitter ID, not in minutes. #668's proposed lookup by minute would have searched the wrong frames at high ages.
+
+### Decision
+
+1. The angle is the middle of the gust's own sector: `round(calc_wind_speed_ec(gust_raw, (pkt[5] & 0xF) * 16 + 8))`.
+2. The DEC-0247 channel gate and the (0, 0) no-sensor frame are unchanged. The `W10=` debug line gains `gust_sector_raw`.
+
+### Why
+
+Replayed on the same frames. "Exact" is agreement with the correction of the received frame that carried the gust, for gusts that have one.
+
+| Angle | Raw 7 to 9 | 10 to 13 | 14 and up | State needed |
+|---|---|---|---|---|
+| Current vane (DEC-0251) | 73% | 79% | 93% | no |
+| #668's fallback, the matched frame held out | 74% | 79% | 97% | yes |
+| **The gust's own sector** | 85% | 94% | 97% | no |
+| Strongest received wind in 11 minutes | 91% | 98% | 100% | yes |
+
+Held gusts of raw 3 and up that changed value: 303 of 1,248 before, 0 after.
+
+### Is the table the right one?
+
+The question was whether the Envoy table belongs to a Vantage Vue. Most likely it is the VP2 one. Davis's VP2 console manual ships with large cups and tells Vue owners to choose OTHER; wxforum users report that LARGE applies a correction by direction and speed and OTHER none. A table that varies with direction fits LARGE. Not proven: the Envoy's cup setting when kobuki extracted the table (weewx-meteostick PR 5, 2016) is not recorded, and wxforum topic 21967 could not be read in full (bot check). An older Davis table for three directions, in a VPTools fork, does not match this one. The table reproduces a Davis receiver's display, not the true wind. The sector itself was measured on this station's VP2 and does not depend on the answer; on a Vue it is unverified.
+
+### Consequences
+
+- A held gust keeps one value. A 10-minute maximum of `windGust10` is no longer picked from several corrections.
+- In sectors 7 and 8 (raw 112 to 143, about 160 to 200 degrees) the table is steep: the middle can read up to 4 mph high at raw 20 and 5 at raw 30. Elsewhere the error is 2 mph or less up to raw 30.
+- Values stored from v2.5.0's start (2026-12-02) until the release carry the old angle. No backfill is decided.
+- DEC-0245 stays unbuilt and unchanged. Its design measured a largest difference of +2 mph, per minute and mostly on uncorrected gusts; per message on these frames it is +7 before this change and +6 after. Re-measure before fixing the margin.
+
+### Alternatives considered
+
+- **Hold the first angle while the gust is unchanged:** stops the wobble, but holds an arbitrary angle (72%, 77%, 94%).
+- **Strongest received wind in 11 minutes:** slightly more exact, at the cost of state across packets and a restart case, for 1 mph.
+- **#668's lookup by age, with the sector as the fallback:** exact for the 229 of 330 frames at raw 14 and up that have a match; the same state cost. It stays available if southerly strong wind ever matters.
+
+## DEC-0255 — A Vantage Vue gets raw wind through `anemometer_type` (S228)
+
+**Status:** Accepted (owner's "yes, build it" in chat, S228); built S228, not released · **Date:** 2026-12-15 (S228, Fable 5.2 design, Sonnet 5.5 build) · **Applies:** DEC-0251, DEC-0254 · **Ships in:** the next image (baked driver layer, DEC-0031) · **Touches prod:** nothing; the default is today's behavior.
+
+### Context
+
+`parse_raw` applied `calc_wind_speed_ec` (the Envoy table) and the Vantage Pro direction formula to every ISS and computed `wind_dir_vue` without using it. The README lists the Vue as supported. On a Vue that adds about 0.9 to 1.6 mph to speeds of 7 to 30 mph (up to 5) and misplaces direction by up to 7 degrees.
+
+### Evidence
+
+- Speed (strong): Davis Serial Protocol v2.6.1, EEPROM 195, cup size 3 = "other (no speed correction applied by console)"; the VP2 console manual says OTHER for a Vue. Meteobridge's release notes agree; nathanmsmith/rtldavis (tested on a Vue) and carluccio.de use the raw byte.
+- Direction (good, not proven): the Pro formula maps 1..254 to 9..351 degrees to skip a potentiometer's dead band; the Vue has a magnetic encoder. dekay and Luc: `raw * 1.40625 + 0.3`; kobuki: 9 bits, within 0.4 degrees of it; nathanmsmith: `raw * 360 / 255`, within 1.1 degrees. No source pairs raw Vue frames with a console reading.
+- A Vue cannot be detected from the stream: prod's VP2 sends the "Vue only" message types 2 and 7 (507 and 488 on 2026-12-07).
+
+### Decision
+
+1. `[Rtldavis] anemometer_type = vp2 | vue`, default `vp2`; env `RTLDAVIS_ANEMOMETER` seeds it on a first start. Anything else stops the start. `vue` with a nonzero `anemometer_channel` logs an error (that channel is a transmitter kit, a Pro anemometer).
+2. `vue`: `wind_speed` and `wind_gust_10` are the raw mph; `wind_dir` is `raw * 1.40625 + 0.3` (8 bits, not kobuki's 9: bit 1 of byte 4 is not settled).
+3. Unchanged for both: the calm gate (raw speed 2 or less with direction 0), QC bounds and delta, the channel gates.
+
+### Consequences and risks
+
+Switching steps the history: about 1 mph lower above 6 mph, direction up to 7 degrees different, no backfill. A Vue owner who never sets it keeps today's values (README and QUICKSTART say so). Raw direction 0 on a Vue (north, or no reading) is unresolved; above 2 mph it reports 0.3 degrees. Nothing here was checked against a Vue console: one Vue owner's hour of `debug_rtld = 2` plus console readings at several directions would close it.
+
+## DEC-0256 — A marvin outage is bridged by a lifeboat on Foundation (S229)
+
+**Status:** Accepted (owner's answers in chat, S229: approve the design, keep the kit staged, post as prod does); built S229, not run on either box · **Date:** 2026-12-18 (S229, Fable 5.2) · **Answers:** `eaglehunt-ops#553` (weewx's ask) · **Applies:** DEC-0008, DEC-0012, DEC-0115, DEC-0237, DEC-0238 · **Waits on:** ops' `OPS-DEC-0188` amendment and heartofgold's stick-move step · **Touches prod:** nothing until the owner runs `ops/lifeboat.sh leave`.
+
+### Context
+
+marvin's NVMe needs a firmware flash (heartofgold): hours of marvin down, up to a day if it has to be rebuilt. Since 2026-09-05 Foundation holds nothing weewx uses (`OPS-DEC-0188`). The owner settled on `ops#553` that Foundation's hardware and its Container Manager can run the stack and that, for a planned outage, the prod v3 and its antenna move to Foundation's front USB port (`1-3`). Not asked: the dashboard, InfluxDB or other tenants on Foundation.
+
+### Measured (2026-12-18)
+
+- Foundation: amd64, DSM 7.3.2, Container Manager present, no container running, newest weewx image `v2.4.0`, port `1-3` holds the V4L.
+- Docker Hub `:v2.6.0-amd64` is index `586d30c5…`, equal to marvin's `:marvin-live`.
+- Prod: seven mounts, 70 to 80 MiB of memory, an 84 MB archive, InfluxDB and the dashboard's proxy both on marvin.
+- weewx 5.6.0 backfills the daily summaries at start from `lastUpdate` (`engine.py:734`). marvin's nightly `weewx.sdb.bak` is a SQLite Online Backup.
+
+### Decision
+
+1. **Image:** `:vX.Y.Z-amd64` from Docker Hub, the release prod runs, pulled ahead of time.
+2. **Kit:** the live config, an archive copy and the four mounted files go from marvin to Foundation as one stream through the owner's Mac (one privileged hop out of marvin, the admin alias into Foundation), never to disk on the Mac, a share, or git. While prod runs, the archive copy is the nightly dump, so prod's live database is not opened. The kit stays staged on Foundation, root-only, between outages.
+3. **Container:** `MARVIN-DEC-0229`'s confined shape (`--user 0 --cap-drop ALL`, `no-new-privileges`, one device node, capped json-file log, `docker kill`) with a 512m memory cap and two departures: the default bridge network, and `--restart unless-stopped`.
+4. **Config:** two line-level edits on Foundation's copy only: gain 372 to 496, `[[Influx]] enable` to false.
+5. **Way back:** insert into marvin's archive only the rows newer than its last record; start prod once; refill InfluxDB with `ops/backfill_container.py` over the merged window.
+6. **Owner steps:** `ops/lifeboat.sh`, one command per step, at most one privilege prompt each.
+7. **Rehearsal:** the same container shape against the V4L with `--network none`.
+
+### Why
+
+- **The stick is the interlock.** One receiver means the two boxes can never both record, so the merge never has to reconcile overlapping rows. The strictly-newer rule turns that into a check: an older row marvin lacks stops the merge (exit 3) instead of being inserted under summaries that would then be stale.
+- **Seeding with marvin's archive** keeps day totals (rain since midnight, highs and lows) right in the loop file and the uploads. An empty archive would restart them at the lifeboat's first record.
+- **InfluxDB off, not left failing:** the store is unreachable for the whole window, and the archive is its source of truth afterward (DEC-0141's rule).
+- **Bridge network:** the owner chose to keep the public feeds at prod's cadence. `--network none` would also stop the barometer fetch.
+- **A standing kit** makes an unplanned outage recoverable without a restore step first. Foundation already holds the same config in marvin's nightly backups.
+
+### Rejected
+
+- **A row-level reconcile of both archives** (insert whatever is missing, then `rebuild-daily`): more machinery for a case the interlock rules out.
+- **Copying the whole archive back over marvin's:** it loses anything marvin recorded after the seed, which is exactly the unplanned case.
+- **The `marvin-data` share as transport:** it would park a credential-bearing file on a share whose root-squash behavior is not measured.
+- **The V4L as the lifeboat's radio:** the owner's call on `ops#553`; the prod stick and antenna move.
+- **A dashboard read path on Foundation:** not asked, and the dashboard repo's call.
+
+### Consequences and risks
+
+Nobody is paged during the window: the monitor is a marvin daemon. Unverified until the real outage: the v3 at 496 on Foundation, live uploads from the bridge, Docker's restart across a re-enumerated stick, and the first real merge plus refill. The runbook lists them.
