@@ -13,13 +13,13 @@ not any one consumer. The dashboard is a **separate repo** — no dashboard chan
 
 ## ▶ Resume here (S229)
 
-### ▶▶ FIRST: the Foundation lifeboat for marvin's NVMe flash, **Sun 2026-12-20, 1:00 PM ET** (DEC-0256, `ops#553`)
+### ▶▶ FIRST (S230): v2.7.0; the flash's all-clear is in (owner's target was around 12-20, not a go)
 
-Built S229, **not run on either box**. `docs/LIFEBOAT-RUNBOOK.md` is the order; `ops/lifeboat.sh` is every
-owner step. heartofgold's review fixes are in; it re-checks them, then `kit v2.6.0` and `rehearse` (V4L, no
-network) run Sat 12-19. Go/no-go Sunday noon on `ops#553`. **No release or deploy before the all-clear.**
-
-### ▶▶ NEXT (S230): v2.7.0, after the flash's all-clear (owner's target was around 12-20, not a go)
+**Flash done 2026-12-20 (`ops#553`):** marvin power-cycled 11:10 to 11:14 PM ET, weewx stayed on marvin and
+came back by itself; four archive minutes lost (11:11 to 11:14), no backfill. **Lifeboat (DEC-0256) is standby:**
+`kit` and the V4L `rehearse` ran live 12-20 (GREEN, then stopped); `leave`, `return` and the merge hop have
+never run live. A 12-20 kit and the v2.6.0 image stay on Foundation; any real use takes a fresh kit.
+`docs/LIFEBOAT-RUNBOOK.md` is the order.
 
 1. Read a week of `weewx-influxdb` `memory.peak` (#650, cap live since 12-13); a cap change shares the window.
 2. Carries DEC-0254 (#668) and DEC-0255, both on `dev`. Bump to `ws.13`. DEC-0245 only if a 25 mph event
@@ -118,4 +118,4 @@ S230: Sonnet unless a design call arises.
 §1 any tool's zero/green · §2 any PR, merge or handoff write · §3 NAS, marvin or campaign · §4
 judging live, dead or shipped.
 
-_Last updated: 2026-12-18 (S229)._
+_Last updated: 2026-12-20 (S229)._
