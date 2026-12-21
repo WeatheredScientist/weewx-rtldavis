@@ -155,8 +155,8 @@ cold power-down, power on, the flash readback, stick back, `return`.
 
 1. **Leave marvin.** Stops the monitor and then prod, keeps both from starting at marvin's next
    boot, and makes a final kit from the stopped archive (one Secretive touch). The monitor goes
-   too because `weewx-monitor.service` carries `Wants=weewx.service`: left enabled, it starts
-   prod at every boot (heartofgold removes that line after the flash, its `BACKLOG.md` E42). The
+   too: left running, or enabled at a boot, it mails that its input is stale while prod is down on
+   purpose, and the merge on the way back refuses unless it is stopped. The
    kit step refuses unless prod is really stopped, so the final kit is never the nightly copy. No
    deploy hold is set for the flash (its
    preflight refuses while one is), so no flag is needed. If a hold is on for another reason,
