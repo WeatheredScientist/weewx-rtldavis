@@ -3,9 +3,9 @@
 **Status:** Direction (what next, in what order). For *why* see DECISIONS.md; for *how* see
 ARCHITECTURE.md; for *what's on the bench right now* see `BOOT.md` (the single source of truth for
 the current session + active thread).
-**Last updated:** 2026-12-08 (S222 — **scheduled full reconciliation, on time**: six lines moved, detail
-in the guardrail section. Next check: S232.)
-Earlier banner entries (S56 to S212, one per targeted or full pass) are in `docs/ROADMAP-ARCHIVE.md`, Blocks 1, 7 and 8.
+**Last updated:** 2026-12-21 (S231 — **scheduled full reconciliation, on time**: detail in the
+guardrail section. Next check: S242.)
+Earlier banner entries (S56 to S212, one per targeted or full pass) are in `docs/ROADMAP-ARCHIVE.md`, Blocks 1, 7, 8 and 9.
 
 `BOOT.md` holds what's *in motion right now*; this holds the ordered, actively-sequenced plan
 (P0–P3 only, per DEC-0058). BACKLOG.md holds unordered near-term ideas **and** long-term/
@@ -19,23 +19,20 @@ a user-asked audit found it, not anything structural. Two rules to not repeat th
 - **When a DEC lands that ships, closes, or reprioritizes a line item here, update that line in
   the same session** — the same discipline CLAUDE.md already requires for DECISIONS.md ("same
   session, not deferred"). Don't wait for a docs-diet pass or an audit to notice.
-- **Next scheduled reconciliation check: by S232** (~10 sessions out). If the session counter is
-  at or past S232 and this line still says S232, that itself is the signal it's overdue — run the
-  same pass as S56, S66, S76, S86, S96, S106, S116, S126, S136, S146, S156, S172, S183, S192, S202, S212 and S222 did (diff every
+- **Next scheduled reconciliation check: by S242** (~10 sessions out). If the session counter is
+  at or past S242 and this line still says S242, that itself is the signal it's overdue — run the
+  same pass as S56, S66, S76, S86, S96, S106, S116, S126, S136, S146, S156, S172, S183, S192, S202, S212, S222 and S231 did (diff every
   open/pending item here against DECISIONS.md, CHANGELOG.md and `BOOT.md`).
-- Last full reconciliation: **S222, 2026-12-08** — **on time** (due S222). Every open line was read
-  against DEC-0249 to DEC-0253, `CHANGELOG.md` S213 to S222, `BOOT.md` and the open issues. **Six
-  lines moved:** P0.8 phase 2 (it still said confirm-on-reject was owed on the owner's yes and cap
-  choice: DEC-0249 built it with a cap of 45, on `dev` since S218, its own minor after DEC-0236's
-  window); phase 4 (pointed at `BOOT.md` job 5 for the upstream watch, now job 4); P1's header (said
-  two designs were unbuilt; one is, DEC-0245); P2's opening (called the apparatus decision deferred
-  and open; DEC-0250 retired it in S213); P3's `influx.py` line (said `0.20+ws.3` reaches prod at the
-  next restart; it has run since 2026-12-02, S215); P3's ops-issue line (filed as ops#488 on 11-26 and
-  closed 11-30, so no owner's go is owed). Classed, no line: DEC-0251 and DEC-0252 (already on P1's and
-  phase 2's lines), DEC-0253 (a process rule, `CLAUDE.md`), ERR-0013 to ERR-0015 (`docs/DATA_ERRATA.md`),
-  DEC-0236, #586 and `s202-v4l-test`'s retirement (`BOOT.md` jobs 1 and 2), #625 (weewx 5.6.0, on
-  `dev`). Not added: #475 (parked), #514 and #380 (watches), #584 (DEC-0245 is on P1's line). Verified
-  current: P0.7, P1.8, P1.9 (closed S219), phases 1, 3, 5, 6, the P0 freeze row and the P0 DB-lock row.
+- Last full reconciliation: **S231, 2026-12-21** — **on time** (due by S232). Every open or partial
+  line was read against DEC-0253 to DEC-0256, `CHANGELOG.md` S223 to S230, `BOOT.md`, the git and
+  release tags and the issue states. **Three lines moved:** P0.8 phase 2 (it ended at v2.6.0 and said
+  `:latest` = `:v2.5.0`; v2.7.0 is in prod since 12-21, `:latest` = `:v2.6.0` since 12-14, the image
+  has had librtlsdr v2.0.3 since v2.5.0 and DEC-0236 passed 12-13); P1's header text (DEC-0245's
+  margin also needs a re-measure after DEC-0254); P3's INTERFACES line (its last remainder, ops#488,
+  closed 11-30, so it is done). Classed, no line: DEC-0253 (process), DEC-0256 (a runbook, not run
+  live end to end), #650 and ops#543 (operations), #673 (a user question). Still open and verified:
+  phase 6's acceptance test, both P0 rows, the `influx-v0.20+ws.3` tag (not on origin). #579 is
+  left to its own S231 session.
 - Earlier full reconciliations (S56 to S212) are in `docs/ROADMAP-ARCHIVE.md`, Blocks 2, 7 and 8,
   verbatim, S210c's targeted pass with them. The pattern they record: a status carried past the DEC that changed it, found by diffing
   every open line against `DECISIONS.md`, `CHANGELOG.md` and `BOOT.md`.
@@ -123,20 +120,13 @@ S210c; their full text, with every PR and issue number, is `docs/ROADMAP-ARCHIVE
 - [x] **Phase 1 — what a new user copies** (#451 to #455, S158/S159). Quickstart proven on a fresh Linux
       host: container half S162 (arm64), host steps 10-23 in marvin's disposable guest (ops#427), the
       three systemd-unit checks S187 (2026-11-02, ops#439, `marvin-vm --usb-host`).
-- [~] **Phase 2 — the image, one release at a time.** v2.0.21 released S169; since then v2.1.0 (S176,
-      DEC-0222's first minor: the burst gate and `windGust10`), v2.2.0, v2.3.0, v2.4.0 (S190,
-      DEC-0229's time gate) and **v2.5.0 (S215, in prod since 2026-12-02 23:03 ET)**: DEC-0235 (device
-      pinning), DEC-0232's starter schema, DEC-0237 (#579), DEC-0240/0244 (starter conf), DEC-0247,
-      DEC-0251 (#620) and DEC-0238's librtlsdr v2.0.3 pin; DEC-0242's `influx.py` rode the same
-      restart. DEC-0252 (S217) backfilled the stored `windGust10`. `:latest` = `:v2.5.0` since
-      2026-12-04 (S217). Left: the first arm64 run against a
-      live radio (README says smoke-tested until then). **v2.6.0 (S227, in prod since 2026-12-13):**
-      confirm-on-reject (DEC-0249, cap 45) with `[StdQC]` rain 0.6, and weewx 5.6.0 (#625). Each release carries a one-line
-      reason for its number; a major needs the owner's explicit yes (DEC-0246). DEC-0242 (`influx.py` `0.20+ws.3`) rides
-      the mounted checkout, not the image. **V4L (ops#440):** the NAS stick is a Blog V4L, which the
-      image's librtlsdr (osmocom v2.0.2+2) does not support and v2.0.3 does
-      (`docs/RTLSDR-V4-AND-PINNING.md`); DEC-0236's NAS run judges a reference receiver and is not
-      evidence for that bump. Release history and merged PRs: archive Block 3.
+- [~] **Phase 2 — the image, one release at a time.** v2.0.21 (S169) through v2.7.0; **v2.7.0 is in
+      prod since 2026-12-21 12:24 PM ET** (S230: DEC-0254, DEC-0255). Before it: v2.6.0 (12-13,
+      DEC-0249 and weewx 5.6.0) and v2.5.0 (12-02, DEC-0235, DEC-0237, DEC-0238's librtlsdr v2.0.3,
+      which drives a Blog V4L). `:latest` = `:v2.6.0` since 2026-12-14; moving it to v2.7.0 is the
+      owner's, after prod proof. **Left:** the first arm64 run against a live radio (README says
+      smoke-tested until then). Each release carries a one-line reason for its number; a major needs
+      the owner's explicit yes (DEC-0246). Per-release detail: archive Blocks 3 and 9.
 - [x] **Phase 3 — tests that cannot fail, then the bugs they hide** (#456, S159, PR #464; audit 32's
       240 s init grace rode v2.0.21, audit 20 fixed in the mounted `influx.py`).
 - [x] **Phase 4 — upstream, in the owner's voice** (S180/S181: weewx-contrib#2, weewx-packages#6, a
@@ -207,7 +197,7 @@ rain-rejection revisit trigger) lives in **`BACKLOG.md` §Standing watches** —
 `BOOT.md` at S67 (DEC-0072), since a watch that has not fired is not in-flight work. Not duplicated
 here, and not evidence this P1 item is still "in progress." **Designed and accepted S211, not built:**
 DEC-0245 (the driver nulls an ISS 10-minute gust that received wind cannot support, #584; re-measure
-after a 25 mph event first). **In prod with v2.7.0 (12-21):** DEC-0254, `windGust10` corrected at the gust's own direction (#668), and DEC-0255, the opt-in Vue wind setting. **In prod with v2.6.0 (12-13):** DEC-0249, confirm-on-reject with a catch-up cap of 45 (`docs/RAIN-CAP-DESIGN.md` §7 is
+after a 25 mph event first; DEC-0254 changed `windGust10`, so its margin needs a re-measure too). **In prod with v2.7.0 (12-21):** DEC-0254, `windGust10` corrected at the gust's own direction (#668), and DEC-0255, the opt-in Vue wind setting. **In prod with v2.6.0 (12-13):** DEC-0249, confirm-on-reject with a catch-up cap of 45 (`docs/RAIN-CAP-DESIGN.md` §7 is
 the rollout). **In prod with v2.5.0:** DEC-0247 and DEC-0251. **`#74` calm-windDir left this list at
 S59**, closed on five consecutive clean days with a positive control.
 
@@ -366,17 +356,9 @@ every figure and S-number, is `docs/ROADMAP-ARCHIVE.md` Block 5 (verbatim).
       Block 5.
 
 ## P3 — Modularity toward multi-source (PRINCIPLES §1)
-- [ ] Harden INTERFACES.md as the stable contract; document it well enough for a non-Davis WeeWX or
-      CumulusMX producer to satisfy it. **Written S199 (DEC-0233): `docs/INTERFACES.md` is a
-      specification** — three surfaces (loop JSON, InfluxDB, and the SQLite archive as §3, which states
-      Finding 3's missing correction flag), a §0 rules and meanings table, a row per field with
-      InfluxDB's three tiers, one contract version (1.1), one owner; the history moved verbatim to its
-      Appendix A. The per-DEC progress list this line carried (DEC-0032, 0053, 0086, 0091, 0093, 0200,
-      0202, 0209, 0211, 0220, 0221, 0224, the S146 and S97 corrections, ops#442) is in
-      `docs/ROADMAP-ARCHIVE.md` Block 6. **DEC-0232** (S198b) gives the archive a `windGust10` column
-      (built; prod migrated and backfilled S210, 11-21 summaries rebuilt S211, `docs/WINDGUST10-MIGRATION.md`). Audited S197
-      (`docs/INTERFACES-AUDIT-S197.md`, 16 findings): parts 1 to 4 and 8 done S199, parts 5 to 7 shipped
-      as `loopjson` 1.2.0 (next line). What remains is the ops issue below.)
+- [x] Harden INTERFACES.md as the stable contract — **done S199 (DEC-0233)**: `docs/INTERFACES.md`
+      is a specification (loop JSON, InfluxDB, SQLite archive; contract 1.2 since DEC-0234). The last
+      remainder, the cross-repo drift issue (ops#488), closed 2026-11-30. Full text: archive Block 9.
 - [x] `loopjson` 1.2.0, DEC-0233 parts 5 to 7 — **shipped S201 (DEC-0234)**: the `contract` key
       (1.2), finite-only output, and `contract/` (JSON Schema, fixtures, `check_contract.py`) tied to
       the writer by tests; release `loopjson-v1.2.0`, in prod since 2026-11-12 22:42 ET.
