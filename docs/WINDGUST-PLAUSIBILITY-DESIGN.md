@@ -1,8 +1,8 @@
-# Design: wind gust plausibility (#584) — DRAFT, no DEC yet
+# Design: wind gust plausibility (#584)
 
-**Status:** B accepted as DEC-0245 (owner's menu choice, S211); not built. C and A were not chosen.
-The build waits on a re-run of §6 after a wind event over 25 mph. Drafted S211 on Sonnet; §6's measurement ran
-the same day (24 days of calm data, no strong wind in the window).
+**Status:** B accepted as DEC-0245 (owner's menu choice, S211) and **built 2026-12-21 (S231)** in
+`rtldavis.py` (`GustSupport`); not in v2.7.0, ships with the next image. C and A were not chosen.
+Sections 1 to 9 are the design as drafted in S211; §10 is what was built and what changed.
 
 ## 1. The problem
 
@@ -170,3 +170,25 @@ all pass the value through. `tests/test_sensor_qc.py` style; a positive control 
 2. C: reverse the S187 call on ERR-0012 and null Class A at archive time, or leave the dashboard's
    guard as the only defense?
 3. Run §6's measurement first and set numbers from it (recommended)?
+
+## 10. As built (S231, 2026-12-21)
+
+The rule and margin are §5's: null `wind_gust_10` when it beats the strongest accepted wind of the
+last 11 minutes by more than `max(10 mph, 50% of the gust)`. Amended conditions:
+
+- **The 25 mph trigger is dropped.** Nothing reached 25 mph between v2.5.0 (12-02) and the build
+  (top: 22 mph, 12-07), but 2026-11-26 reached 26 mph, before the gust was corrected. Giving every
+  gust of 25 mph or more that day the table's largest correction puts the difference at 8 mph at
+  most, against a threshold of at least 12.5.
+- **New: no judgment while the window holds a hole over 15 s.** On 2026-07-04 the wind rose from 3 to
+  24 mph within one minute. Losing that minute leaves 91% coverage, enough to null a real gust.
+- **Suppressed repeats count as received wind.** The driver drops a repeated reading before QC
+  (DEC-0135), 27% of our frames. Without them 9,514 of 9,742 gusts fall under the coverage limit.
+- Cold start (600 s) and coverage (90%) are as designed. A rebuilt driver starts cold.
+
+Replayed through the shipped packet loop on the frames of 12-04 to 12-13 (298,080, gusts to 22 mph):
+9,689 gusts judged, 0 rejected, largest difference +4 mph. §6's +7 and +6 come from a window just after
+a 34-minute hole, which the check does not judge. Both of #584's reports, 58 and 117 mph, are nulled.
+
+Known limits: a received spike of 44 mph or less from calm passes the 20 m/s step limit and so
+supports its own gust; real gusts over 26 mph are unmeasured.

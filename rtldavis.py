@@ -157,6 +157,8 @@
 #               its own direction (pkt[5]'s low nibble, one of 16 sectors), not at the vane's
 #               current one, so a held gust keeps one value (DEC-0254).
 #   2026-12-20  ws.12 -> ws.13 for the v2.7.0 release.
+#   2026-12-21  #584 (no version bump until the next release): message 9's gust is nulled
+#               when the wind received over the last 11 minutes cannot support it (DEC-0245).
 #
 #   Full narrative, rationale and upstreaming status: CHANGES-FROM-UPSTREAM.md.
 #   Some of these fixes are offered upstream; this fork ships them in the meantime.
@@ -221,6 +223,7 @@ Run rtld on a thread and push the output onto a queue.
 from __future__ import print_function  # Python 2/3 compatiblity
 from __future__ import with_statement
 
+from collections import deque
 from subprocess import check_output
 import signal
 import os
@@ -593,7 +596,8 @@ def dedup_key(data):
 # so rejections stay visible in weewx.log for alerting and forensics.
 #
 # Units are the driver-internal data-dict units (deg C, %, m/s, UV index,
-# W/m2). Deltas are overridable via [Rtldavis] qc_<field>_max_delta; the
+# W/m2). Deltas are overridable via [Rtldavis] qc_<field>_max_delta, the gust
+# check's margin (DEC-0245) via qc_wind_gust_10_margin; the
 # whole filter via sensor_qc = false.
 
 QC_RESEED_SECONDS = 300
@@ -653,16 +657,80 @@ FRAME_BATTERY_KEYS = (
 # Driver-internal: no sensor_map entry reads it, so it never reaches a packet.
 IMPOSSIBLE_MSG_TYPE_KEY = 'msg_type_impossible'
 
+# DEC-0245 (#584): message 9's gust is the ISS's own 10-minute maximum, and the ISS can take
+# a bad reading: an adopter's held 58 mph, later 117 mph, for ten minutes of calm. Bounds
+# cannot see that, but the wind received over the same minutes can. Units: m/s and seconds.
+GUST10_WINDOW_S = 660          # the ISS holds a gust for 10 minutes; one more for the edge
+GUST10_COLD_S = 600            # no judgment until the window holds this much
+GUST10_MAX_GAP_S = 15          # nor with a longer hole in it: a front can hide in one
+GUST10_MIN_COVERAGE = 0.9      # of the frames the transmitter sends
+GUST10_MARGIN = 10 * MPH_TO_MPS
+GUST10_MARGIN_SHARE = 0.5      # of the gust; the larger margin applies
+
+
+class GustSupport(object):
+    """Can received wind support the ISS's 10-minute gust (DEC-0245)? Pure logic; the
+    caller supplies a monotonic clock. Every doubt passes the gust: this only ever
+    rejects on a window known to be complete."""
+
+    def __init__(self, margin=GUST10_MARGIN, period=3.0):
+        self.margin = margin
+        self.period = period      # seconds between the wind transmitter's frames
+        self._samples = deque()   # (time, accepted wind_speed)
+        self._judge_from = None   # no judgment before this time
+        self._last_accepted = False
+
+    def note(self, speed, now):
+        """Record one received wind_speed after QC; None is a rejected one."""
+        self._last_accepted = speed is not None
+        if speed is None:
+            return
+        if not self._samples:
+            self._judge_from = now + GUST10_COLD_S
+        elif now - self._samples[-1][0] > GUST10_MAX_GAP_S:
+            self._judge_from = now + GUST10_WINDOW_S
+        self._samples.append((now, speed))
+        self._prune(now)
+
+    def note_repeat(self, now):
+        """The last reading arrived again, unchanged. The driver drops repeats before QC
+        (DEC-0135); in calm air they are a large share of the frames."""
+        if self._last_accepted:
+            self.note(self._samples[-1][1], now)
+
+    def _prune(self, now):
+        # The newest sample stays, however old: it is what shows the gap after it.
+        while len(self._samples) > 1 and self._samples[0][0] < now - GUST10_WINDOW_S:
+            self._samples.popleft()
+
+    def check(self, gust, now):
+        """Return the reject reason, or None to accept."""
+        if not self._samples or now < self._judge_from:
+            return None
+        self._prune(now)
+        if now - self._samples[-1][0] > GUST10_MAX_GAP_S:
+            return None
+        expected = (now - self._samples[0][0]) / self.period + 1
+        if len(self._samples) < GUST10_MIN_COVERAGE * expected:
+            return None
+        strongest = max(speed for _, speed in self._samples)
+        # The epsilon keeps a gust exactly at the margin accepted despite float rounding.
+        if gust - strongest <= max(self.margin, GUST10_MARGIN_SHARE * gust) + 1e-6:
+            return None
+        return "%.0f mph, but the strongest wind received in %d min is %.0f mph" % (
+            gust / MPH_TO_MPS, GUST10_WINDOW_S // 60, strongest / MPH_TO_MPS)
+
 
 class SensorQC(object):
     """Plausibility-filter state machine. Pure logic, no I/O -- unit-tested in
     tests/test_sensor_qc.py; the driver owns one instance and logs rejections."""
 
-    def __init__(self, limits=None, reseed_seconds=QC_RESEED_SECONDS):
+    def __init__(self, limits=None, reseed_seconds=QC_RESEED_SECONDS, gust_support=None):
         self.limits = dict(SENSOR_QC_DEFAULTS)
         if limits:
             self.limits.update(limits)
         self.reseed_seconds = reseed_seconds
+        self.gust_support = gust_support or GustSupport()   # DEC-0245
         self._baseline = {}  # key -> (value, time of last accepted or resynced)
 
     def check_bounds(self, key, value):
@@ -1739,7 +1807,11 @@ class RtldavisDriver(weewx.drivers.AbstractDevice, weewx.engine.StdService):
             opt = stn_dict.get('qc_%s_max_delta' % qc_key)
             if opt is not None:
                 qc_limits[qc_key] = (qc_default[0], qc_default[1], float(opt))
-        self._sensor_qc = SensorQC(qc_limits)
+        # DEC-0245: a new driver starts with an empty window, so weewxd's in-process
+        # retry is a cold start. The period is a placeholder until the channels are known.
+        gust_support = GustSupport(
+            margin=float(stn_dict.get('qc_wind_gust_10_margin', GUST10_MARGIN)))
+        self._sensor_qc = SensorQC(qc_limits, gust_support=gust_support)
         loginf('sensor_qc %s' % self._sensor_qc_enabled)
         self._log_humidity_raw = tobool(stn_dict.get('log_humidity_raw', False))
         self._save_pct_good_per_transmitter = tobool(stn_dict.get('save_pct_good_per_transmitter', False))
@@ -1774,6 +1846,8 @@ class RtldavisDriver(weewx.drivers.AbstractDevice, weewx.engine.StdService):
         else:
             channels['wind_channel'] = channels['anemometer']
         self.channels = channels
+        # 2.5625 s for channel 1, 62.5 ms more per channel
+        gust_support.period = 2.5 + 0.0625 * channels['wind_channel']
         # Which anemometer feeds the wind channel (DEC-0255). vp2, the default, keeps
         # the Envoy speed table and the Pro direction formula.
         anemometer_type = str(stn_dict.get('anemometer_type', 'vp2')).strip().lower()
@@ -1902,6 +1976,8 @@ class RtldavisDriver(weewx.drivers.AbstractDevice, weewx.engine.StdService):
             logerr("frame failed %s proof -- co-rejecting same-frame "
                    "fields: %s (DEC-0054)" %
                    (' + '.join(proofs), ', '.join(sorted(nulled))))
+            if 'wind_speed' in data:
+                qc.gust_support.note(None, time.monotonic())   # received, not accepted
             return True
         # Every value is in bounds, so only the delta test is left to run.
         for key in qc.limits:
@@ -1914,6 +1990,18 @@ class RtldavisDriver(weewx.drivers.AbstractDevice, weewx.engine.StdService):
                 if key == 'wind_speed':
                     # the same-packet direction byte is equally suspect
                     data['wind_dir'] = None
+        # Message 9's gust against the wind received so far, this frame's included
+        # (DEC-0245). Not proof against the frame: only the gust goes.
+        mono = time.monotonic()
+        if 'wind_speed' in data:
+            qc.gust_support.note(data['wind_speed'], mono)
+        if data.get('wind_gust_10') is not None:
+            reason = qc.gust_support.check(data['wind_gust_10'], mono)
+            if reason is not None:
+                logerr("wind_gust_10: rejecting implausible value %s (%s -- "
+                       "bad station reading, not weather; DEC-0245)" %
+                       (data['wind_gust_10'], reason))
+                data['wind_gust_10'] = None    # null-on-rejection, DEC-0006
         return False
 
     def _data_to_packet(self, data):
@@ -2466,7 +2554,10 @@ class RtldavisDriver(weewx.drivers.AbstractDevice, weewx.engine.StdService):
                         else:
                             # A repeat of the previous reading (same dedup_key):
                             # drop it. Reachable since DEC-0135 made the guard
-                            # above able to be false.
+                            # above able to be false. Its wind still counts
+                            # as received (DEC-0245).
+                            if 'wind_speed' in data and self._sensor_qc_enabled:
+                                self._sensor_qc.gust_support.note_repeat(time.monotonic())
                             dbg_parse(3, "ignoring repeat packet %s" % pkt_key)
                     elif lines:
                         # NOTE (S24 L6): effectively unreachable -- PacketFactory
