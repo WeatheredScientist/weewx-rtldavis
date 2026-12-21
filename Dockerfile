@@ -20,6 +20,8 @@ ENV DEBIAN_FRONTEND=noninteractive
 
 #--------------------------------------------
 # Install build dependencies
+# Never apt's rtl-sdr or librtlsdr0, in either stage: they bring a second librtlsdr.so.0 (2.0.2),
+# and arm64 loads that one instead of ours (see the check in the runtime stage).
 #--------------------------------------------
 RUN apt-get update && apt-get install -y \
     cmake \
@@ -32,7 +34,6 @@ RUN apt-get update && apt-get install -y \
     patch \
     python3-pip \
     python3-venv \
-    rtl-sdr \
     && rm -rf /var/lib/apt/lists/*
 
 #--------------------------------------------
@@ -256,12 +257,24 @@ RUN apt-get update && apt-get install -y \
     libusb-1.0-0 \
     python3 \
     python3-venv \
-    rtl-sdr \
     && apt-get clean autoclean \
     && apt-get autoremove --yes \
     && rm -rf /var/lib/apt/lists/* /usr/share/man /usr/share/info \
     && ln -sf /usr/bin/python3 /opt/weewx-venv/bin/python3 \
     && chmod +x /entrypoint.sh
+
+# The decoder must load the librtlsdr built above, not a distribution copy. The loader takes the
+# directories in /etc/ld.so.conf.d in file-name order, so `aarch64-linux-gnu.conf` comes before
+# `libc.conf` (/usr/local/lib) and `x86_64-linux-gnu.conf` after it: with Ubuntu's librtlsdr0
+# installed, arm64 images up to v2.7.0 ran 2.0.2 while amd64 ran v2.0.3. Checked here as well as in
+# scripts/smoke_image.sh, because marvin's release build does not run the smoke test.
+RUN ldconfig && \
+    for b in rtldavis rtl_biast rtl_eeprom rtl_test; do \
+        test "$(command -v $b)" = "/usr/local/bin/$b" && \
+        test "$(readlink -f "$(ldd /usr/local/bin/$b | awk '$1 == "librtlsdr.so.0" {print $3}')")" = \
+            /usr/local/lib/librtlsdr.so.2.0.3 || \
+        { echo "FATAL: $b does not load our librtlsdr v2.0.3"; ldd /usr/local/bin/$b; exit 1; }; \
+    done
 
 # The entrypoint dispatches on its first argument (DEC-0228): no argument or `weewxd` starts the
 # station exactly as before, `doctor` checks the dongle, `weectl ...` runs WeeWX's tool, and

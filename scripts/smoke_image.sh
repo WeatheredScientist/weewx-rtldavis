@@ -21,6 +21,33 @@ ldd_out="$(docker run --rm "$image" ldd /usr/local/bin/rtldavis)"
 echo "$ldd_out"
 if grep -q "not found" <<<"$ldd_out"; then echo "rtldavis has an unresolved library" >&2; exit 1; fi
 
+echo "== every radio program loads our librtlsdr, not a distribution copy (DEC-0238)"
+# "It links" is not enough: with Ubuntu's librtlsdr0 also installed, arm64 loaded that 2.0.2 and
+# amd64 loaded ours. The decoder and the rtl_* tools are asked through ldd; doctor.py loads the
+# library through ctypes, so it is asked which file it really mapped.
+want_lib="/usr/local/lib/librtlsdr.so.2.0.3"
+lib_out="$(docker run --rm -i "$image" bash -s <<'PROBE'
+for b in rtldavis rtl_biast rtl_eeprom rtl_test; do
+  p="$(command -v "$b")" || { echo "$b missing"; continue; }
+  lib="$(ldd "$p" | awk '$1 == "librtlsdr.so.0" {print $3}')"
+  echo "$b $(readlink -f "$lib")"
+done
+/opt/weewx-venv/bin/python3 - <<'PY'
+import sys
+sys.path.insert(0, '/opt')
+import doctor
+doctor.librtlsdr_dongles()
+with open('/proc/self/maps') as f:
+    libs = sorted({line.split()[-1] for line in f if 'librtlsdr' in line})
+print('doctor.py', ' '.join(libs) or 'none')
+PY
+PROBE
+)"
+echo "$lib_out"
+for b in rtldavis rtl_biast rtl_eeprom rtl_test doctor.py; do
+  grep -qxF "$b $want_lib" <<<"$lib_out" || { echo "$b does not load $want_lib" >&2; exit 1; }
+done
+
 echo "== WeeWX is the pinned version"
 want_weewx="$(sed -n 's/^weewx==//p' "$reqs")"
 [ -n "$want_weewx" ] || { echo "no weewx== pin in $reqs" >&2; exit 1; }

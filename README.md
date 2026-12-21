@@ -150,7 +150,7 @@ bump breaks one of those, a minor bump adds something or changes what a value me
 changes none of them. Pin a tag. `:latest` moves only after a release has run in production.
 
 The base system is recorded in each release's notes, not in the version number. The v2 images run Ubuntu 26.04,
-Python 3.14 and WeeWX 5.5. Up to v2.0.21 the major number tracked the base system (v1 was Ubuntu 22),
+Python 3.14 and WeeWX 5.6. Up to v2.0.21 the major number tracked the base system (v1 was Ubuntu 22),
 and no earlier tag was renumbered; the rule above starts at v2.1.0.
 
 Release notes are on the [Releases](https://github.com/WeatheredScientist/weewx-rtldavis/releases)

@@ -10,7 +10,7 @@ name: image
 # could run code on it.
 #
 # Runs on every PR and push (CI is free on a public repo), plus weekly: the pins (DEC-0214) fix the
-# upstream sources, but the base stage's apt packages (golang, cmake, rtl-sdr) still float with
+# upstream sources, but the base stage's apt packages (golang, cmake, libusb) still float with
 # Ubuntu 26.04, and the schedule catches a drift that breaks either architecture.
 
 on:
