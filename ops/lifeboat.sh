@@ -28,7 +28,7 @@ set -euo pipefail
 
 REPO=weatheredscientist/weewx-rtldavis
 UNIT=weewx.service
-MONITOR=weewx-monitor.service     # carries Wants=weewx.service: while enabled, it starts prod
+MONITOR=weewx-monitor.service
 CONTAINER=weewx-rtldavis-v2
 MC=(marvinctl --tenant weewx)
 TROOT=/srv/docker/weewx
@@ -187,7 +187,8 @@ leave)
     step "deploy hold"
     hold_check
     step "stop the monitor, then prod, on marvin and keep both from starting at boot"
-    # The monitor goes first: it wants prod, so while it is enabled prod comes back at every boot.
+    # The monitor goes first, so it is not left running to mail about prod being down on purpose.
+    # Disabled, so a boot during the outage does not start it; the merge also wants it stopped.
     "${MC[@]}" disable --now "$MONITOR" \
         || fail "could not disable $MONITOR. Nothing else was changed: prod still runs on marvin"
     # From here a failure leaves marvin without its monitor, and soon without prod: say so.

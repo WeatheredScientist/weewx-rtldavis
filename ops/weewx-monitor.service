@@ -27,11 +27,12 @@
 [Unit]
 Description=weewx-rtldavis monitoring (uploader alerting, RF reception, input-staleness watchdog)
 Documentation=https://github.com/WeatheredScientist/weewx-rtldavis
-# Ordering only, deliberately NOT Requires=/BindsTo=. The monitor's whole job is
-# to notice when weewx is unhealthy; tying its lifecycle to weewx.service would
-# stop it at exactly the moment it becomes useful.
+# Ordering only: deliberately no Requires=, BindsTo= or Wants= on weewx.service. The monitor's whole
+# job is to notice when weewx is unhealthy; tying its lifecycle to weewx.service would stop it at
+# exactly the moment it becomes useful. Wants= would also start weewx on every monitor start, even
+# one disabled on purpose (ops#558). weewx.service is enabled on its own, so a normal boot still
+# starts both, weewx first.
 After=weewx.service
-Wants=weewx.service
 # Paging hook folded in from the box-side override.conf drop-in it replaces (MARVIN-DEC-0155,
 # 2026-09-09; ops#351, S55).
 OnFailure=marvin-notify@%n.service
