@@ -1,5 +1,7 @@
 # A dev/test receiver on Zaphod: WSL2, Docker Engine, usbipd-win, the V4L
 
+> **2026-12-21:** the V4L goes to a Raspberry Pi 4 instead; see `docs/PI4-TESTBED-DESIGN.md` (proposed), which recommends retiring this design.
+
 **Status:** Proposed and independently reviewed. Nothing is built, and nothing on Zaphod or marvin
 has changed. The owner answered the two questions that shape it (§1): the receiver is for dev and
 test, and it reuses the V4L once the NAS no longer needs it. The DEC number is assigned when the
