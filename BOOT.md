@@ -13,7 +13,7 @@ not any one consumer. The dashboard is a **separate repo** — no dashboard chan
 
 ## ▶ Resume here (S230)
 
-### ▶▶ FIRST (S231): finish v2.7.0's publish; prod is already on it
+### ▶▶ FIRST (S231): v2.7.0 is in prod and published; what is left is small
 
 **Flash done 2026-12-20 (`ops#553`):** marvin power-cycled 11:10 to 11:14 PM ET, weewx stayed on marvin and
 came back by itself; four archive minutes lost (11:11 to 11:14), no backfill. **Lifeboat (DEC-0256) is standby:**
@@ -25,12 +25,14 @@ never run live. A 12-20 kit and the v2.6.0 image stay on Foundation; any real us
 `bac0bb8d…`, driver `0.20+ws.13`, weewx 5.6.0, two records missed (12:24, 12:25). Rollback:
 `:v2.6.0-prod-pre-v2.7.0`, tag it `:marvin-live`, restart.
 
-1. **After the promotion PR merges, each on the owner's yes:** tags `prod-baseline-20261221` and `v2.7.0`,
-   GitHub release from `docs/RELEASE-NOTES-NEXT.md` (then delete it), `:v2.7.0-amd64` push, multi-arch
-   join. `:latest` is the owner's.
-2. Close #668 (DEC-0254 is in prod); check whether #579 can close (DEC-0237, in prod since 12-02).
-3. A heartofgold `CHANGELOG.md` line for the 12-21 restart, if not yet there.
-4. #650: `1536m/768m` stays (880 MiB peak read 12-18, no OOM events 12-21); close it once recorded.
+Published 12-21: tags `v2.7.0` and `prod-baseline-20261221`, the GitHub release, Hub `:v2.7.0`
+(multi-arch `9a3e72c3…`). #668 is closed.
+
+1. Owner's: move `:latest` to v2.7.0, after prod proof.
+2. Check whether #579 can close (DEC-0237, in prod since 12-02).
+3. **ops#558:** we answered that nothing needs the monitor's `Wants=weewx.service`. After heartofgold drops it,
+   fix `ops/weewx-monitor.service` and the `Wants=` wording in `ops/lifeboat.sh` and the runbook.
+4. #650: the `1536m/768m` cap stays (recorded in `CONSTANTS.md`); close the issue.
    ops#482 answered S230: the V4L is free of port `1-3`; the Foundation cleanup and the stick's next home
    are the owner's call.
 
@@ -99,9 +101,9 @@ does not release a commit or merge: the owner answers in that session's own wind
 | Prod | marvin, `v2.7.0` since 2026-12-21 12:24 PM ET, weewx 5.6.0, gain 372, `debug_rtld = 1`. Writer 1.2.0 since 2026-11-12; `influx.py` ws.3 |
 | InfluxDB / monitor | `weewx-influxdb.service`; monitor sha `2f8a1eda…` (S193's message-only edit live at next restart), `REMEDY_MODE=none` |
 | Reception | 99.9% mean at USB `5-1` |
-| `main`/`dev` | v2.7.0 promotion PR open; until it merges `main` = v2.6.0 (`prod-baseline-20261213`) |
-| Docker Hub | `:latest` = `:v2.6.0` = multi-arch `69487098…` (12-14); v2.7.0 not published yet |
-| Trackers | repo: #475 parked, #380, #514, #586, #584, #650, #668 · ops: #553, #470, #465, #440, #110 |
+| `main`/`dev` | `main` = v2.7.0 (`prod-baseline-20261221`, tag `v2.7.0`); `dev` = `main` plus docs |
+| Docker Hub | `:latest` = `:v2.6.0` = `69487098…`; `:v2.7.0` = `9a3e72c3…` (12-21), `-amd64` = prod (`bac0bb8d…`) |
+| Trackers | repo: #475 parked, #380, #514, #586, #584, #650 · ops: #558, #553, #470, #465, #440, #110 |
 
 ## Blockers
 
