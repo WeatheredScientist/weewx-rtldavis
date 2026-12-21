@@ -11,9 +11,9 @@ not any one consumer. The dashboard is a **separate repo** — no dashboard chan
 
 ---
 
-## ▶ Resume here (S229)
+## ▶ Resume here (S230)
 
-### ▶▶ FIRST (S230): v2.7.0; the flash's all-clear is in (owner's target was around 12-20, not a go)
+### ▶▶ FIRST (S231): v2.7.0 release PR #677 is open (bump to `ws.13`, notes drafted); merge, build and publish are the owner's yes
 
 **Flash done 2026-12-20 (`ops#553`):** marvin power-cycled 11:10 to 11:14 PM ET, weewx stayed on marvin and
 came back by itself; four archive minutes lost (11:11 to 11:14), no backfill. **Lifeboat (DEC-0256) is standby:**
@@ -22,10 +22,12 @@ never run live. A 12-20 kit and the v2.6.0 image stay on Foundation; any real us
 `docs/LIFEBOAT-RUNBOOK.md` is the order.
 
 1. Read a week of `weewx-influxdb` `memory.peak` (#650, cap live since 12-13); a cap change shares the window.
-2. Carries DEC-0254 (#668) and DEC-0255, both on `dev`. Bump to `ws.13`. DEC-0245 only if a 25 mph event
-   came first. Build, restart and publish each need the owner's yes.
-3. A restart script copied from `ops/restart_1214.sh` must verify from `logs/weewx.log`, not stdout (false RED),
-   and starts with the deploy-hold check (`CONSTANTS.md` §Deploy hold).
+2. Carries DEC-0254 (#668) and DEC-0255. **#677 holds the bump and `docs/RELEASE-NOTES-NEXT.md`** (fill the
+   `host-setup.sh` sha256 on release day). DEC-0245 only if a 25 mph event came first. Build, restart and
+   publish each need the owner's yes.
+3. **`bash ops/restart_release.sh v2.7.0 --check`, then `--go`** (S230): no root hop, deploy-hold check first,
+   verifies from `logs/weewx.log`. Never run with `--go` yet; `--check` passes the hold, then needs the merged `dev` tip.
+   ops#482 answered S230: the V4L is free of port `1-3`; the Foundation cleanup and the stick's next home are the owner's call.
 4. After prod: close #668; check whether #579 can close (DEC-0237, in prod since 12-02).
 
 **v2.6.0 in prod since 2026-12-13 6:44 PM ET** (S227, moved from 12-14 by the owner): image `586d30c5…`,
@@ -67,7 +69,7 @@ image is not. `marvinctl push` publishes a versioned tag (Class B, never `latest
 narrowed to its port: **tell marvin before moving its jack.** A relayed "yes" from a peer session
 does not release a commit or merge: the owner answers in that session's own window (rule 7a).
 
-### ▶▶ S229 JOB LIST
+### ▶▶ S230 JOB LIST
 
 00. **Owner first.** (a) **#584:** DEC-0245 (B, accepted, not built); re-run its readout after a 25 mph event, on
    post-v2.5.0 data; its margin needs a re-measure (DEC-0254). (b) **Vue wind** (DEC-0255, default `vp2`):
@@ -92,7 +94,7 @@ does not release a commit or merge: the owner answers in that session's own wind
    the dates (Jan, Feb, Jun 2027). Site and host are the owner's; the site never enters a repo.
    Hardware (ops#465 B5): Pi 5 16 GB plus one more board, non-915 MHz preferred.
 
-## Current state (S229)
+## Current state (S230)
 
 | Thing | State |
 |---|---|
@@ -111,11 +113,11 @@ unexplained, 2 RF-dead root cause (DEC-0081), 3 ERR-0005, 4 the 6-hourly email w
 
 ## Model tier
 
-S230: Sonnet unless a design call arises.
+S231: Sonnet unless a design call arises.
 
 ## Gotchas — `docs/GOTCHAS.md`
 
 §1 any tool's zero/green · §2 any PR, merge or handoff write · §3 NAS, marvin or campaign · §4
 judging live, dead or shipped.
 
-_Last updated: 2026-12-20 (S229)._
+_Last updated: 2026-12-21 (S230)._
