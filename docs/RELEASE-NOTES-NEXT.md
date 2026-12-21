@@ -1,7 +1,7 @@
 # Release notes, next minor image (proposed v2.7.0): DRAFT
 
-**Not ready.** Waits on the owner's yes to build, restart and publish. Delete this file in the promotion PR,
-once the text is in the GitHub release. `TODO` marks what only release day can fill.
+**In prod since 2026-12-21.** Waits on the promotion merge and the owner's yes to tag and publish. Delete this
+file once the text is in the GitHub release.
 
 ## Release text
 
@@ -15,7 +15,7 @@ once the text is in the GitHub release. `TODO` marks what only release day can f
 
 **Not changed:** the radio settings, the data contract the `loopjson` 1.2.0 extension writes (1.2), the rain handling and the dongle handling. Driver banner `0.20+ws.13`.
 
-**Assets:** `host-setup.sh` (sha256 TODO), `docker-compose.yml`, `env.example` (save it as `.env.example`; GitHub renames dotfile assets).
+**Assets:** `host-setup.sh` (sha256 `ea6aa952b420d89864c0aae99fc5ec1dcf480abe5062373b377f708a33e440c8`), `docker-compose.yml`, `env.example` (save it as `.env.example`; GitHub renames dotfile assets).
 
 **Docker Hub:** `weatheredscientist/weewx-rtldavis:v2.7.0`, multi-arch (amd64 and arm64).
 

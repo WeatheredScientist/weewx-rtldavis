@@ -13,7 +13,7 @@ not any one consumer. The dashboard is a **separate repo** — no dashboard chan
 
 ## ▶ Resume here (S230)
 
-### ▶▶ FIRST (S231): v2.7.0 release PR #677 is open (bump to `ws.13`, notes drafted); merge, build and publish are the owner's yes
+### ▶▶ FIRST (S231): finish v2.7.0's publish; prod is already on it
 
 **Flash done 2026-12-20 (`ops#553`):** marvin power-cycled 11:10 to 11:14 PM ET, weewx stayed on marvin and
 came back by itself; four archive minutes lost (11:11 to 11:14), no backfill. **Lifeboat (DEC-0256) is standby:**
@@ -21,20 +21,18 @@ came back by itself; four archive minutes lost (11:11 to 11:14), no backfill. **
 never run live. A 12-20 kit and the v2.6.0 image stay on Foundation; any real use takes a fresh kit.
 `docs/LIFEBOAT-RUNBOOK.md` is the order.
 
-1. Read a week of `weewx-influxdb` `memory.peak` (#650, cap live since 12-13); a cap change shares the window.
-2. Carries DEC-0254 (#668) and DEC-0255. **#677 holds the bump and `docs/RELEASE-NOTES-NEXT.md`** (fill the
-   `host-setup.sh` sha256 on release day). DEC-0245 only if a 25 mph event came first. Build, restart and
-   publish each need the owner's yes.
-3. **`bash ops/restart_release.sh v2.7.0 --check`, then `--go`** (S230): no root hop, deploy-hold check first,
-   verifies from `logs/weewx.log`. Never run with `--go` yet; `--check` passes the hold, then needs the merged `dev` tip.
-   ops#482 answered S230: the V4L is free of port `1-3`; the Foundation cleanup and the stick's next home are the owner's call.
-4. After prod: close #668; check whether #579 can close (DEC-0237, in prod since 12-02).
+**v2.7.0 in prod since 2026-12-21 12:24 PM ET** (S230, `ops/restart_release.sh`, GREEN first run): image
+`bac0bb8d…`, driver `0.20+ws.13`, weewx 5.6.0, two records missed (12:24, 12:25). Rollback:
+`:v2.6.0-prod-pre-v2.7.0`, tag it `:marvin-live`, restart.
 
-**v2.6.0 in prod since 2026-12-13 6:44 PM ET** (S227, moved from 12-14 by the owner): image `586d30c5…`,
-driver `0.20+ws.12`, weewx 5.6.0, one record missed (18:45). DEC-0249, rain 0.6, the `RTLSDR_DEVICE`
-pin, the influx cap `1536m/768m` and DEC-0236's prod-off (`debug_rtld = 1`) are all live. DEC-0236 is a
-PASS (ops#440) and `weewx-v4lab` is killed. Rollback: `:v2.5.0-prod-pre-v2.6.0`, tag it `:marvin-live`,
-restart.
+1. **After the promotion PR merges, each on the owner's yes:** tags `prod-baseline-20261221` and `v2.7.0`,
+   GitHub release from `docs/RELEASE-NOTES-NEXT.md` (then delete it), `:v2.7.0-amd64` push, multi-arch
+   join. `:latest` is the owner's.
+2. Close #668 (DEC-0254 is in prod); check whether #579 can close (DEC-0237, in prod since 12-02).
+3. A heartofgold `CHANGELOG.md` line for the 12-21 restart, if not yet there.
+4. #650: `1536m/768m` stays (880 MiB peak read 12-18, no OOM events 12-21); close it once recorded.
+   ops#482 answered S230: the V4L is free of port `1-3`; the Foundation cleanup and the stick's next home
+   are the owner's call.
 
 ### What's settled (do not re-derive)
 
@@ -98,11 +96,11 @@ does not release a commit or merge: the owner answers in that session's own wind
 
 | Thing | State |
 |---|---|
-| Prod | marvin, `v2.6.0` since 2026-12-13 6:44 PM ET, weewx 5.6.0, gain 372, `debug_rtld = 1`. Writer 1.2.0 since 2026-11-12; `influx.py` ws.3 |
+| Prod | marvin, `v2.7.0` since 2026-12-21 12:24 PM ET, weewx 5.6.0, gain 372, `debug_rtld = 1`. Writer 1.2.0 since 2026-11-12; `influx.py` ws.3 |
 | InfluxDB / monitor | `weewx-influxdb.service`; monitor sha `2f8a1eda…` (S193's message-only edit live at next restart), `REMEDY_MODE=none` |
 | Reception | 99.9% mean at USB `5-1` |
-| `main`/`dev` | `main` = v2.6.0 (`prod-baseline-20261213`, tag `v2.6.0`); `dev` = `main` plus DEC-0254, DEC-0255 and docs |
-| Docker Hub | `:latest` = `:v2.6.0` = multi-arch `69487098…` (12-14); `:v2.6.0-amd64` = prod (`586d30c5…`) |
+| `main`/`dev` | v2.7.0 promotion PR open; until it merges `main` = v2.6.0 (`prod-baseline-20261213`) |
+| Docker Hub | `:latest` = `:v2.6.0` = multi-arch `69487098…` (12-14); v2.7.0 not published yet |
 | Trackers | repo: #475 parked, #380, #514, #586, #584, #650, #668 · ops: #553, #470, #465, #440, #110 |
 
 ## Blockers
