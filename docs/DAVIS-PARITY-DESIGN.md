@@ -1,9 +1,9 @@
 # Should this driver match a Davis console, or beat it?
 
-**Status:** Evaluation. The owner has settled one point: we keep our own false-gust check. §3.3 proposes a
-rule for bad wind readings; it is not agreed or built. The rest is open.
+**Status:** Evaluation. The owner has settled one point: we keep our own false-gust check. §3.3's rule for
+bad wind readings is agreed (DEC-0259) and not built. The rest is open.
 **Date:** 2026-12-21, updated 2026-12-22 with two console lookups (§6) and an injected-fault test (§5.2) · **Prompted by:** #584
-**Touches:** DEC-0029, DEC-0245, DEC-0251, DEC-0254, DEC-0255, DEC-0257, `docs/INTERFACES.md`
+**Touches:** DEC-0029, DEC-0245, DEC-0251, DEC-0254, DEC-0255, DEC-0257, DEC-0259, `docs/INTERFACES.md`
 
 ## 1. Answer
 
@@ -87,7 +87,7 @@ That has happened here. On 2026-12-03 the station reported a false 28 mph in cal
 stored gust (ERR-0014), and it was corrected by hand. Matching our 6313 would not have helped: it recorded a
 false gust then too (§6).
 
-### 3.3 Proposed rule: drop what the station contradicts, flag what only looks odd
+### 3.3 The rule: drop what the station contradicts, flag what only looks odd
 
 **A lone spike is not proof of a bad packet.** Wind does jump. The strongest reading in the ten saved days was
 one packet long: 6, 6, 7, **20**, 12, 5, 3 mph. A rule of "8 mph above both neighbors" would have deleted it.
@@ -135,12 +135,11 @@ when in doubt, publish.
 - The rule assumes the stored gust arrived undamaged. A damaged low value could drop a real gust. We have seen no
   case, and asking a second stored gust to agree would guard against it, at the cost of about 40 s more.
 
-**To settle before any code**
-1. **Late readings.** A held gust that is confirmed after the minute ends would land in the next record. Choose
-   between that and holding the record open.
-2. **What the flag is:** a log line only, or also a new optional field in the data contract.
-3. **The step limit.** Today it rejects any jump of about 45 mph or more, real or not, but lets the second of two bad
-   packets through. This rule could replace it for wind.
+**Settled with the rule (DEC-0259)**
+1. **Late readings** go into the next record. The archive record is never held open.
+2. **The flag** is a log line. A data field waits until someone needs it.
+3. **The step limit stays** until this rule is tested in stronger wind. It rejects any jump of about 45 mph or
+   more, real or not, but it is the only thing stopping large false readings that the station confirms.
 
 ## 4. Who gains and who loses
 
@@ -328,9 +327,7 @@ Test §3.3's rule, unchanged, on new packets that include stronger wind. Nothing
 
 1. **Is the goal in §1 right:** Davis's meaning for each reading, our own standard for false ones? The second
    half is settled for gusts; the general rule is not.
-2. **Do you agree with §3.3's rule?** It follows the owner's guidance of 2026-12-22 to be wary of excluding
-   transient gusts: when in doubt, keep the gust.
-3. **Is any purchase worth it?** The recommendation is no. §3.3 needs none.
+2. **Is any purchase worth it?** The recommendation is no. §3.3 needs none.
 
 ## Sources
 
