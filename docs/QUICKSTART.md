@@ -13,8 +13,8 @@ minutes on a Raspberry Pi; the console, if you have one, keeps working.
 - An RTL-SDR Blog V3 or V4 dongle and a 915 MHz antenna, vertical, on a 1 to 3 m USB extension away
   from the computer. EU stations use 868 MHz, New Zealand 921 MHz; the antenna has to match. The V3
   is what this project runs. The image's librtlsdr also supports the V4; its first live run here is
-  planned for December 2026. The V4L needs image v2.5.0 or newer on amd64, and an
-  image newer than v2.7.0 on a Raspberry Pi or other arm64 computer: up to v2.7.0 the arm64 image
+  planned for December 2026. The V4L needs image v2.5.0 or newer on amd64, and v2.8.0
+  or newer on a Raspberry Pi or other arm64 computer: up to v2.7.0 the arm64 image
   loads an older librtlsdr that does not know the V4L. Test a V4 with `doctor` below, not with the
   host's own `rtl_test`: Debian 12 and Raspberry Pi OS 12 ship a librtlsdr too old for the V4.
 - A Linux computer that stays on, with a free USB port: a Raspberry Pi 4 or 5 running the 64-bit
@@ -26,7 +26,7 @@ minutes on a Raspberry Pi; the console, if you have one, keeps working.
 Download the setup script from the release page, read it, then run it:
 
 ```bash
-curl -fsSLO https://github.com/WeatheredScientist/weewx-rtldavis/releases/download/v2.7.0/host-setup.sh
+curl -fsSLO https://github.com/WeatheredScientist/weewx-rtldavis/releases/download/v2.8.0/host-setup.sh
 ```
 
 ```bash
@@ -79,7 +79,7 @@ start after that uses the file as it is.
 tail -n 30 logs/weewx.log
 ```
 
-You should see the driver line, `driver version is 0.20+ws.13 (fork of 0.20, patched by
+You should see the driver line, `driver version is 0.20+ws.14 (fork of 0.20, patched by
 WeatheredScientist -- not stock upstream)`, then `rtldavis: US band, ISS channel 1 …`, and within
 about ten minutes the first `Added record` line: WeeWX saved its first archive record from real
 readings. WeeWX does not log each reading. `docker compose logs` carries only the startup lines,

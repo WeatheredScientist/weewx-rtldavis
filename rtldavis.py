@@ -159,6 +159,10 @@
 #   2026-12-20  ws.12 -> ws.13 for the v2.7.0 release.
 #   2026-12-21  #584 (no version bump until the next release): message 9's gust is nulled
 #               when the wind received over the last 11 minutes cannot support it (DEC-0245).
+#   2026-12-21  DEC-0258: librtlsdr's `cb transfer status:` line ends the decoder at once, so a
+#               lost dongle counts as a decoder exit and is logged as USB, not as an RF stall.
+#               Each decoder gets its own stderr queue.
+#   2026-12-21  ws.13 -> ws.14 for the v2.8.0 release.
 #
 #   Full narrative, rationale and upstreaming status: CHANGES-FROM-UPSTREAM.md.
 #   Some of these fixes are offered upstream; this fork ships them in the meantime.
@@ -268,7 +272,7 @@ DRIVER_NAME = 'Rtldavis'
 # up with every behavior change to this file (README rule 1, #406). Never
 # report a bare '0.20' from this file -- it is not stock upstream and must not
 # claim to be (see the modification notice above and CHANGES-FROM-UPSTREAM.md).
-DRIVER_VERSION = '0.20+ws.13'
+DRIVER_VERSION = '0.20+ws.14'
 DRIVER_UPSTREAM = 'lheijst 0.20'
 
 weewx.units.obs_group_dict['frequency'] = 'group_frequency'
@@ -1147,6 +1151,12 @@ HOTSWAP_GRACE_S = INIT_GRACE_S
 EXIT_AFTER_DEFAULT = 3
 _decoder_exits = 0
 
+# librtlsdr prints this when it gives up on the sample stream (the stick is gone, or its
+# USB transfers fail). The Go decoder ignores the return and sits silent, so the driver
+# ends it on this line instead of waiting for the 150 s stall timer (DEC-0258). The
+# Dockerfile checks that the library it builds still holds the string.
+STREAM_LOST_MARK = 'cb transfer status:'
+
 
 class RtldavisDecoderFatal(Exception):
     """The decoder keeps exiting and a restart of the whole container is the remedy.
@@ -1329,6 +1339,10 @@ class ProcManager():
         if n:
             loginf("reaped %d prior rtldavis child process(es)" % n)
 
+        # A queue per decoder: after a hot swap, a line the old decoder left behind
+        # must not end the new one (DEC-0258).
+        self.stderr_queue = queue.Queue()
+
         self._cmd = cmd
         loginf("startup process '%s'" % self._cmd)
         env = os.environ.copy()
@@ -1402,6 +1416,15 @@ class ProcManager():
 
     def running(self):
         return self._process.poll() is None
+
+    def end_child(self):
+        """Kill our own decoder and wait for it, so running() is False on return and
+        genLoopPackets takes its decoder-exit branch (DEC-0258)."""
+        try:
+            self._process.kill()
+            self._process.wait(timeout=5)
+        except Exception as e:
+            logerr("could not end the decoder: %s" % e)
 
     def get_stdout(self):
         # Only called from the standalone --action show-packets CLI, never
@@ -2426,6 +2449,11 @@ class RtldavisDriver(weewx.drivers.AbstractDevice, weewx.engine.StdService):
             # DEC-0235: which dongle the decoder opened (once per start), a warning
             # when the choice could change, or why it could not open one.
             loginf("Go %s" % _line.strip())
+        if STREAM_LOST_MARK in _line:
+            # DEC-0258: the decoder is alive but will never send another sample.
+            logerr("the dongle's sample stream ended (USB, not RF): %s; ending the decoder"
+                   % _line.strip())
+            self._mgr.end_child()
         if "offschedule packet:" in _line:
             # #536 (DEC-0229): rare, under one a day, so each is logged with its
             # bytes and offset. The count comes from the crc_stats line above.

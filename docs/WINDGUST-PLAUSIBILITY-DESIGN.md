@@ -1,7 +1,7 @@
 # Design: wind gust plausibility (#584)
 
 **Status:** B accepted as DEC-0245 (owner's menu choice, S211) and **built 2026-12-21 (S231)** in
-`rtldavis.py` (`GustSupport`); not in v2.7.0, ships with the next image. C and A were not chosen.
+`rtldavis.py` (`GustSupport`); ships in v2.8.0. C and A were not chosen.
 Sections 1 to 9 are the design as drafted in S211; §10 is what was built and what changed.
 
 ## 1. The problem

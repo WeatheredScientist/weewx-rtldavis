@@ -6,6 +6,11 @@ under [Pre-S16].
 
 ---
 
+## [S232] — 2026-12-21 — v2.8.0 release PR
+
+- DEC-0258 built: librtlsdr's `cb transfer status:` line ends the decoder at once and is logged as USB, not RF; each decoder gets its own stderr queue; the Dockerfile checks that the library still holds the string. Tested against a real child process, not a real dongle.
+- Bump to v2.8.0, driver `0.20+ws.14`. *Why 2.8.0:* `windGust10` can now be null (DEC-0257); no edit needed for an image-created config. Also carries the arm64 librtlsdr fix (#686). `docs/RELEASE-NOTES-NEXT.md` drafted.
+
 ## [S231] — 2026-12-21 — Docket cleared by child sessions; `:latest` = v2.7.0. No prod change
 
 - #584: the driver nulls `windGust10` when the wind received over the last 11 minutes cannot support it (DEC-0257, #687); ships in the next image.

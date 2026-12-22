@@ -11,16 +11,16 @@ not any one consumer. The dashboard is a **separate repo** — no dashboard chan
 
 ---
 
-## ▶ Resume here (S231)
+## ▶ Resume here (S232)
 
-### ▶▶ FIRST (S232): the next release, then the token
+### ▶▶ FIRST: finish v2.8.0, then the token
 
-S231 was a coordinator with seven child sessions; all landed (#681 to #687). Prod is unchanged: v2.7.0.
+Prepared in S232, not in prod yet. Prod is v2.7.0.
 
-1. **Next image, v2.8.0 proposed** (emitted `windGust10` can now be null). On `dev`, not released: the gust check
-   (DEC-0257, #584) and the arm64 fix (#686: up to v2.7.0 the arm64 image loads Ubuntu's librtlsdr 2.0.2, so no
-   V4L on a Pi). DEC-0258's small driver change can ride it. **Until it ships, new users get v2.4.0:** the
-   `host-setup.sh` on the v2.7.0 release page is stale; #686 fixed only the repo's copy.
+1. **v2.8.0:** the gust check (DEC-0257, #584), a dead dongle ends the decoder (DEC-0258), the arm64 librtlsdr fix
+   (#686). After the merge: `bash ops/restart_release.sh v2.8.0 --go`, then promote, tags, release
+   (`docs/RELEASE-NOTES-NEXT.md`), Hub, `:latest`. **Until it ships, new users get v2.4.0:** the
+   `host-setup.sh` on the v2.7.0 release page is stale.
 2. **ops#543, the InfluxDB token:** tool merged (#685), **not run**; only `--check` has. Order: heartofgold reviews the
    root hop (not asked yet), the owner says go, `bash ops/rotate_influx_token.sh --go` (about 2 records missed),
    `--delete-old` a day later, then a fresh lifeboat kit and ops `CONSTANTS.md` §5.
@@ -67,7 +67,7 @@ image is not. `marvinctl push` publishes a versioned tag (Class B, never `latest
 narrowed to its port: **tell marvin before moving its jack.** A relayed "yes" from a peer session
 does not release a commit or merge: the owner answers in that session's own window (rule 7a).
 
-### ▶▶ S231 JOB LIST
+### ▶▶ JOB LIST
 
 00. **Owner first.** **Vue wind** (DEC-0255, default `vp2`): unverified on a Vue; a Vue owner's log and console
    readings would close it.
@@ -75,7 +75,7 @@ does not release a commit or merge: the owner answers in that session's own wind
    it, weigh it against DEC-0257's margin. Real gusts above 26 mph are untested.
 2. **`s202-v4l-test`** retired to tag `record/s202-v4l-test` (S227). Cherry-pick its rtl_433 change if the
    433 MHz work starts.
-3. **DEC-0258, not built:** the driver ends the decoder on librtlsdr's `cb transfer status` line (`docs/DECODER-EXIT-DESIGN.md` §4).
+3. **DEC-0258** has never met a real unplugged dongle; its log line is `sample stream ended (USB, not RF)`.
 4. **Upstream:** `docs/UPSTREAM-THREADS.md` refreshed S217 (#639); owner replies and the devsel
    patch on the owner's go.
 5. The owner's shell sets `CHECK_SECRETS_REQUIRE_IDENTIFIERS=1`: a worktree needs
@@ -89,14 +89,14 @@ does not release a commit or merge: the owner answers in that session's own wind
 8. **Sensor box (ops#524 + ops#110): back burner** (owner, 12-13) until a station is in hand and a host has agreed;
    ops#110 stays a Jan to Feb 2027 design round. ops#465 B5 waits on the owner's free time.
 
-## Current state (S231)
+## Current state (S232)
 
 | Thing | State |
 |---|---|
 | Prod | marvin, `v2.7.0` since 2026-12-21 12:24 PM ET, weewx 5.6.0, gain 372, `debug_rtld = 1`. Writer 1.2.0 since 2026-11-12; `influx.py` ws.3 |
 | InfluxDB / monitor | `weewx-influxdb.service`; monitor sha `2f8a1eda…` (S193's message-only edit live at next restart), `REMEDY_MODE=none` |
 | Reception | 99.9% mean at USB `5-1` |
-| `main`/`dev` | `main` = v2.7.0 (`prod-baseline-20261221`, tag `v2.7.0`); `dev` = `main` plus #681 to #687, unreleased |
+| `main`/`dev` | `main` = v2.7.0 (`prod-baseline-20261221`, tag `v2.7.0`); `dev` = `main` plus #681 to #688 and v2.8.0's PR, unreleased |
 | Docker Hub | `:latest` = `:v2.7.0` = `9a3e72c3…` (moved 12-21); `-amd64` = prod (`bac0bb8d…`) |
 | Trackers | repo: #475 parked, #380, #514, #584, #586, #673 (answered 12-21) · ops: #543, #524, #470, #465, #110 |
 
@@ -115,4 +115,4 @@ S232: Sonnet for the release; a design call moves up.
 §1 any tool's zero/green · §2 any PR, merge or handoff write · §3 NAS, marvin or campaign · §4
 judging live, dead or shipped.
 
-_Last updated: 2026-12-21 (S231)._
+_Last updated: 2026-12-21 (S232)._

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 #--------------------------------------------
-# weewx-rtldavis v2.7.0
+# weewx-rtldavis v2.8.0
 # Ubuntu 26.04 LTS / Python 3.14 / weewx 5.x
 # Multistage build for minimal runtime image
 #
@@ -83,6 +83,8 @@ RUN curl -fsSL -o /tmp/src.tgz \
     echo "librtlsdr (DEC-0238): the installed library must be v2.0.3 and know the Blog V4L:" && \
     test -f /usr/local/lib/librtlsdr.so.2.0.3 && \
     grep -q "Blog V4L" /usr/local/lib/librtlsdr.so.2.0.3 && \
+    echo "and still print the line the driver ends a dead decoder on (DEC-0258):" && \
+    grep -q "cb transfer status:" /usr/local/lib/librtlsdr.so.2.0.3 && \
     cd /tmp/src/rtldavis/src/lheijst/rtldavis && \
     echo "receiveWindow (upstream default, unpatched — rw350 is an unproven experiment; 24h sweep backlogged, see ROADMAP/ARCHITECTURE §6):" && grep -R "receiveWindow" . && \
     patch -p1 --batch --forward < /tmp/rtldavis-dupgate.patch && \

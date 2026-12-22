@@ -1,6 +1,6 @@
 # Design: should the decoder exit when `ReadAsync` returns?
 
-**Status:** Proposed, 2026-12-21 (S231, Opus 5.6). Nothing is built. The owner agrees before any code.
+**Status:** Accepted as DEC-0258 (S231, Opus 5.6). §4, the driver change, was built in S232 and ships in v2.8.0; the Go patch was not.
 **Answers:** the optional follow-up in DEC-0237 (#579, item 1).
 
 **Recommendation: drop the Go patch.** It would work, and it would cut recovery from a lost dongle
