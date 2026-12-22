@@ -73,7 +73,7 @@ def test_a_one_packet_gust_the_station_confirms_is_published_and_flagged():
     assert len(log) == 1 and 'lone spike' in log[0]
 
 
-def test_the_strongest_real_gust_measured_is_published_without_a_flag():
+def test_a_real_one_packet_gust_is_published_without_a_flag():
     """2026-12-07: 6, 6, 7, 20, 12, 5, 3 mph, one packet at the peak."""
     winds = [6, 6, 7, 17, 11, 5, 3]
     out, log = _run(_frames(CALM + winds + [('gust', 17, 3)] + [3] * 3))

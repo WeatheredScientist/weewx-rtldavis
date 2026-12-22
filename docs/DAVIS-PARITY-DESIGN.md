@@ -89,8 +89,8 @@ false gust then too (§6).
 
 ### 3.3 The rule: drop what the station contradicts, flag what only looks odd
 
-**A lone spike is not proof of a bad packet.** Wind does jump. The strongest reading in the ten saved days was
-one packet long: 6, 6, 7, **20**, 12, 5, 3 mph. A rule of "8 mph above both neighbors" would have deleted it.
+**A lone spike is not proof of a bad packet.** Wind does jump. One of the strongest gusts in the ten saved
+days was one packet long: 6, 6, 7, **20**, 12, 5, 3 mph. A rule of "8 mph above both neighbors" would have deleted it.
 
 **The station can prove a packet bad.** It keeps its own strongest gust of about the last ten minutes and sends it
 in a separate packet. A real sample can never be higher than that.
@@ -136,7 +136,7 @@ when in doubt, publish.
 
 **Limits**
 - The 40% was chosen after seeing the data, so it has not had an independent test. Nearly all the strong gusts
-  came from one day, 2026-12-07, and the strongest was 20 mph. A sharp storm gust could fade faster. That is why
+  came from one day, 2026-12-07, and the strongest was 21 mph. A sharp storm gust could fade faster. That is why
   the shape only flags, and never drops.
 - The 12-03 gust would still be published, with a flag. The station confirmed it, and nothing we receive can
   show otherwise.

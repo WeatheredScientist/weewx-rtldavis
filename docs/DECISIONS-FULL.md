@@ -14637,16 +14637,16 @@ The owner's guidance: be wary of excluding transient gusts. When in doubt, keep 
 - The stored gust was never below a sample received in the 500 s before it: 8,093 comparisons.
 - No real reading was dropped. 65 were held, on 25 occasions, half for 31 s or less.
 - False samples of 12 to 117 mph that the stored gust did not share: at least 96% dropped at every size, one packet or two in a row.
-- The strongest real reading (20 mph) was one packet long, so shape alone is not proof.
+- One of the strongest real gusts (20 mph; the peak was 21) was one packet long, so shape alone is not proof.
 
 ### Rejected
 
-- **Dropping a lone spike on its shape:** "8 mph above both neighbors" deletes the strongest real gust in the data.
+- **Dropping a lone spike on its shape:** "8 mph above both neighbors" deletes that real gust.
 - **Holding the archive record open** for a late confirmation: it delays every other reading.
 - **Replacing the step limit now:** it is the only thing stopping large false readings that the station confirms.
 
 ### Consequences and risks
 
 - The 12-03 false gust (ERR-0014) would still be published, with a flag: the station confirmed it.
-- The 40% was chosen after seeing the data. Nearly all the strong gusts came from one day and peaked at 20 mph. Test on new packets from a windier day before prod.
+- The 40% was chosen after seeing the data. Nearly all the strong gusts came from one day and peaked at 21 mph. Test on new packets from a windier day before prod.
 - A damaged low stored gust could drop a real reading. None seen.
