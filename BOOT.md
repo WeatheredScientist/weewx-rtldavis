@@ -11,11 +11,12 @@ not any one consumer. The dashboard is a **separate repo** — no dashboard chan
 
 ---
 
-## ▶ Resume here (S232)
+## ▶ Resume here (S233)
 
-### ▶▶ FIRST (S233): the InfluxDB token, then the Pi 4 test bed
+### ▶▶ FIRST (S234): the InfluxDB token, then the Pi 4 test bed
 
-S232 shipped and published v2.8.0 (12-21): prod, GitHub release, Hub, `:latest`. Nothing is in flight.
+S233 built DEC-0259's bad-wind rule (#697, #698, #699): on `dev`, not released, no prod change. Nothing is in flight.
+**Watch for a windy day** (job 1): its packet log rotates off marvin, so ask the owner to copy it soon after.
 
 1. **Marvin powers off Tue 2026-12-22, 8:10 PM ET** (ops#555, may be called off): no deploy, restart or token rotation
    from 8:00 PM until the all-clear there. No lifeboat. Afterwards check that weewx came back.
@@ -49,7 +50,8 @@ keep the `Added record 2026-…` stamps, flag steps over 90 s. A past day's log 
 
 **DEC-0234:** `loopjson` 1.2.0 in prod since 2026-11-12 22:42:25 ET (writer sha `8c2365d6…`).
 Rollback: owner-run `git -C /srv/docker/weewx checkout 694938f -- loop_json_writer.py`, restart.
-DEC-0242 shipped with it: `influx.py` `0.20+ws.3` (sha `c853eb82…`). Tag `influx-v0.20+ws.3` is the owner's go. **Next DEC: DEC-0260. Next ERR: ERR-0016.**
+DEC-0242 shipped with it: `influx.py` `0.20+ws.3` (sha `c853eb82…`). Tag `influx-v0.20+ws.3` is the owner's go, from `main`:
+`dev`'s copy changed in #699 and is `ws.4` at the next release. **Next DEC: DEC-0260. Next ERR: ERR-0016.**
 
 **V4L (S202):** a Blog V4L; only librtlsdr v2.0.3 drives it; ~98% since the antenna was raised (11-26).
 Findings: `docs/RTLSDR-V4-AND-PINNING.md`.
@@ -72,8 +74,8 @@ does not release a commit or merge: the owner answers in that session's own wind
    readings would close it.
 1. **#584 stays open** (`docs/DAVIS-PARITY-DESIGN.md`): we keep our own false-gust check; our 6313 recorded a false
    gust. Waiting on cdavis289 (firmware emulator) for a packet format: show the owner any extract first. The
-   6313 corrects wind speed, close to our table (§6): keep the table. DEC-0259's bad-wind rule is built,
-   not released: test it on a windier day's packets first. Real gusts above 26 mph are untested.
+   6313 corrects wind speed, close to our table (§6): keep the table. DEC-0259's bad-wind rule is on `dev`:
+   **before any release, replay it on a windier day's packets** (the ten saved days peak at 21 mph). Real gusts above 26 mph are untested.
 2. **`s202-v4l-test`** retired to tag `record/s202-v4l-test` (S227). Cherry-pick its rtl_433 change if the
    433 MHz work starts.
 3. **DEC-0258** has never met a real unplugged dongle; its log line is `sample stream ended (USB, not RF)`.
@@ -90,14 +92,14 @@ does not release a commit or merge: the owner answers in that session's own wind
 8. **Sensor box (ops#524 + ops#110): back burner** (owner, 12-13) until a station is in hand and a host has agreed;
    ops#110 stays a Jan to Feb 2027 design round. ops#465 B5 waits on the owner's free time.
 
-## Current state (S232)
+## Current state (S233)
 
 | Thing | State |
 |---|---|
 | Prod | marvin, `v2.8.0` since 2026-12-21 8:54 PM ET, weewx 5.6.0, gain 372, `debug_rtld = 1`. Writer 1.2.0 since 2026-11-12; `influx.py` ws.3 |
 | InfluxDB / monitor | `weewx-influxdb.service`; monitor sha `2f8a1eda…` (S193's message-only edit live at next restart), `REMEDY_MODE=none` |
 | Reception | 99.9% mean at USB `5-1` |
-| `main`/`dev` | `main` = v2.8.0 (`prod-baseline-20261221b`, tag `v2.8.0`); `dev` = `main` plus docs |
+| `main`/`dev` | `main` = v2.8.0 (`prod-baseline-20261221b`, tag `v2.8.0`); `dev` = `main` plus DEC-0259 (`rtldavis.py`, `influx.py`) and docs |
 | Docker Hub | `:latest` = `:v2.8.0` = `9bc4ef14…` (12-21); `-amd64` = prod (`eaaa5e4a…`) |
 | Trackers | repo: #475 parked, #380, #514, #584, #586, #673 (answered 12-21) · ops: #543, #524, #470, #465, #110 |
 
@@ -109,11 +111,11 @@ unexplained, 2 RF-dead root cause (DEC-0081), 3 ERR-0005, 4 the 6-hourly email w
 
 ## Model tier
 
-S233: Sonnet for the token rotation; a design call moves up.
+S234: Sonnet for the token rotation; a design call moves up.
 
 ## Gotchas — `docs/GOTCHAS.md`
 
 §1 any tool's zero/green · §2 any PR, merge or handoff write · §3 NAS, marvin or campaign · §4
 judging live, dead or shipped.
 
-_Last updated: 2026-12-21 (S232)._
+_Last updated: 2026-12-22 (S233)._

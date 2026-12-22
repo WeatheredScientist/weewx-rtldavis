@@ -3,8 +3,8 @@
 **Status:** Direction (what next, in what order). For *why* see DECISIONS.md; for *how* see
 ARCHITECTURE.md; for *what's on the bench right now* see `BOOT.md` (the single source of truth for
 the current session + active thread).
-**Last updated:** 2026-12-21 (S231 — **scheduled full reconciliation, on time**: detail in the
-guardrail section. Next check: S242.)
+**Last updated:** 2026-12-22 (S233 — targeted: P1's DEC-0259 line). Last full reconciliation: S231, on
+time; detail in the guardrail section. Next check: S242.
 Earlier banner entries (S56 to S212, one per targeted or full pass) are in `docs/ROADMAP-ARCHIVE.md`, Blocks 1, 7, 8 and 9.
 
 `BOOT.md` holds what's *in motion right now*; this holds the ordered, actively-sequenced plan
@@ -152,7 +152,7 @@ S210c; their full text, with every PR and issue number, is `docs/ROADMAP-ARCHIVE
 Errors in the Go decoder itself are their own track, P1.9 below; its image changes ride phase 2's
 release or the one after.
 
-## P1 — Data integrity & Sensor-QC hardening (S18–S55c) — ✅ DONE; its follow-on gust check is built, not released (DEC-0257)
+## P1 — Data integrity & Sensor-QC hardening (S18–S55c) — ✅ DONE; its follow-on bad-wind rule is built, not released (DEC-0259)
 One continuous arc, not several separate efforts: RF/decode corruption that passes CRC has produced
 impossible values (rain, wind, humidity, temperature) since S18, and each release below closed one
 corruption class. Full decision trail in DEC-0021/0022/0024/0026/0029/0033/0037/0042/0044/0049/
@@ -195,7 +195,9 @@ here.
 signature DEC-0044, first-frost test of the signed-decode negative branch, DEC-0056's
 rain-rejection revisit trigger) lives in **`BACKLOG.md` §Standing watches** — moved there from
 `BOOT.md` at S67 (DEC-0072), since a watch that has not fired is not in-flight work. Not duplicated
-here, and not evidence this P1 item is still "in progress." **In prod with v2.8.0 (12-21):**
+here, and not evidence this P1 item is still "in progress." **On `dev`, not released:** DEC-0259, a wind
+reading the station's own stored gust contradicts is dropped (#698, #699); it needs a windier day's packets
+first. **In prod with v2.8.0 (12-21):**
 DEC-0245 as amended by DEC-0257 (the driver nulls an ISS 10-minute gust that received wind cannot support, #584). **In prod with v2.7.0 (12-21):** DEC-0254, `windGust10` corrected at the gust's own direction (#668), and DEC-0255, the opt-in Vue wind setting. **In prod with v2.6.0 (12-13):** DEC-0249, confirm-on-reject with a catch-up cap of 45 (`docs/RAIN-CAP-DESIGN.md` §7 is
 the rollout). **In prod with v2.5.0:** DEC-0247 and DEC-0251. **`#74` calm-windDir left this list at
 S59**, closed on five consecutive clean days with a positive control.
