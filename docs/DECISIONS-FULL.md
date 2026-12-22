@@ -14571,3 +14571,46 @@ marvin's NVMe needs a firmware flash (heartofgold): hours of marvin down, up to 
 ### Consequences and risks
 
 Nobody is paged during the window: the monitor is a marvin daemon. Unverified until the real outage: the v3 at 496 on Foundation, live uploads from the bridge, Docker's restart across a re-enumerated stick, and the first real merge plus refill. The runbook lists them.
+
+---
+
+## DEC-0257 — The windGust10 support check is built, with a gap limit and no 25 mph gate (S231)
+
+**Status:** Accepted (owner's yes in chat, S231: "Build it"); built S231 (#687), not released · **Date:** 2026-12-21 (S231, Opus 5.6) · **Answers:** #584 · **Amends:** DEC-0245 (its build conditions) · **Applies:** DEC-0006, DEC-0135, DEC-0254 · **Ships in:** the next minor image
+
+### Decision
+
+DEC-0245's rule and margin stand: null `wind_gust_10` when it beats the strongest accepted wind of the last 11 minutes by more than `max(10 mph, 50% of the gust)`. Three conditions change:
+
+1. **The 25 mph trigger is dropped.** 2026-11-26 reached 26 mph. Those gusts were stored uncorrected; giving each of 25 mph or more the largest correction the table allows bounds the real difference at 8 mph, against a threshold of at least 12.5.
+2. **New: no judgment while the window holds a reception gap over 15 s.** On 2026-07-04 the wind rose from 3 to 24 mph within one minute; losing that minute still leaves 91% coverage, enough to null a real gust.
+3. **Repeats suppressed by DEC-0135 count as received wind.** They are 27% of our frames; without them 9,514 of 9,742 gusts fall under the coverage limit and are never judged.
+
+### Evidence
+
+298,080 prod frames (12-04 to 12-13) replayed through the shipped code: 9,689 gusts judged, 0 rejected, largest difference +4 mph. The same windows given a false 58 mph gust: all rejected. Both of #584's reports (58 and 117 mph) are nulled. 17 of the 22 new tests fail on the old driver.
+
+### Consequences and risks
+
+- A received spike of 44 mph or less from calm passes the 20 m/s step limit and so supports its own gust.
+- Real gusts above 26 mph are unmeasured. An adopter reports that Davis's console applies its own rule before it accepts a Type 9 gust; if that rule becomes known, weigh it against this margin.
+
+---
+
+## DEC-0258 — No Go patch for a dead sample stream; the driver acts on librtlsdr's own line (S231)
+
+**Status:** Accepted (owner, with the S231 closeout); not built · **Date:** 2026-12-21 (S231, Opus 5.6) · **Answers:** DEC-0237's optional follow-up (#579) · **Design:** `docs/DECODER-EXIT-DESIGN.md`
+
+### Decision
+
+Do not patch the decoder to exit when `ReadAsync` returns. Instead, with the next driver edit, when the current child's stderr carries `cb transfer status:`, the driver logs it as an error and ends the child, so the loss becomes a counted decoder exit under DEC-0237. The Dockerfile checks that the built library still holds that string.
+
+### Why
+
+- Both options cut recovery from a lost dongle by about 3.5 minutes (computed). The driver change needs no sixth carried patch.
+- Today a dead USB stream is logged as `RF class`; this names the real cause.
+- In a harness (the real decoder, a stub librtlsdr) neither option counted an RF-dead episode (DEC-0081) as an exit.
+
+### Consequences and risks
+
+It depends on librtlsdr's wording. A `ReadAsync` that returns without the line still waits for the 150 s timer. Nobody has unplugged a real dongle. Revisit the Go patch if upstream asks for it, or if a log shows that silent return.
