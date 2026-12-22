@@ -14,6 +14,7 @@ names a class (rule 9) and instances self-describe at source; a file in no class
 | `docs/CONVENTIONS.md`: git workflow, secrets, exact gates | any gate or commit |
 | `docs/GOTCHAS.md` (sections as in BOOT) | before trusting a zero, a merge, a marvin step or a "shipped". New traps land here |
 | `docs/PRINCIPLES.md`; reviews, audits, designs, research: `docs/*REVIEW*`, `*AUDIT*`, `*DESIGN*`, `*RESEARCH*`, `ASSESSMENT.md` | weighing a decision; the next cleanup; why a design is what it is |
+| `docs/DAVIS-PARITY-DESIGN.md` | matching or beating a Davis console; a gust or rejection rule; #584 |
 | `docs/UPSTREAM-THREADS.md` | replying upstream; whether a thread moved |
 
 ## Technical
