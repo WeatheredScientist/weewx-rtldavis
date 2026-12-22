@@ -6,6 +6,10 @@ under [Pre-S16].
 
 ---
 
+## [S232] — 2026-12-21 — v2.8.0 published
+
+- Promoted to `main` (#691), tags `v2.8.0` and `prod-baseline-20261221b`, GitHub release, Hub `:v2.8.0` joined multi-arch (`9bc4ef14…`), `:latest` moved to it (owner's yes). The release stayed a draft until the Hub tag existed. New installs no longer get v2.4.0: the published `host-setup.sh` names v2.8.0.
+
 ## [S232] — 2026-12-21 — v2.8.0 in prod
 
 - `ops/restart_release.sh v2.8.0 --go` at 8:54 PM ET, GREEN on its first run: image `eaaa5e4a…`, driver `0.20+ws.14` (sha `561d0300…`), one archive record missed (20:55). Rollback `:v2.7.0-prod-pre-v2.8.0`. DEC-0257 and DEC-0258 are live.
@@ -36,9 +40,3 @@ under [Pre-S16].
 
 - Bump to v2.7.0, driver `0.20+ws.13`: Dockerfile, compose, DEPLOY, README, QUICKSTART, the systemd example, the driver ledger, CHANGES-FROM-UPSTREAM; `docs/RELEASE-NOTES-NEXT.md` drafted (DEC-0254 held-gust fix, DEC-0255 `anemometer_type`). *Why 2.7.0:* emitted `windGust10` values change; no edit needed for an image-created config. `ops/restart_release.sh` (no root hop; deploy-hold check first; verifies from `logs/weewx.log`) builds and ships it. Syntax-checked and `--check` read-only to the preflight; never run with `--go`.
 - Answered `eaglehunt-ops#482`: nothing needs the V4L on Foundation's port `1-3`; cleanup and the stick's next home are the owner's call.
-
-## [S229] — 2026-12-18 — The Foundation lifeboat for a marvin outage (DEC-0256), not run
-
-- `docs/LIFEBOAT-RUNBOOK.md` answers `eaglehunt-ops#553`: for a marvin outage the prod stick moves to Foundation's front port and `:vX.Y.Z-amd64` runs there confined, with a copy of prod's config and archive. Uploads continue; InfluxDB, the dashboard, HLF and the monitor are dark.
-- `ops/lifeboat.sh` is every owner step as one command (`check`, `kit`, `rehearse`, `leave`, `start`, `status`, `stop`, `return`, `done`). `ops/lifeboat_merge.py` merges only rows newer than marvin's last record; `ops/lifeboat_conf.py` sets gain 496 and InfluxDB off on Foundation's copy. Nothing has run on either box; the rehearsal is next.
-- heartofgold's review of the two marvin root hops (`ops#553`), fixed before any live run: the kit step reads the tenant's tree as the tenant, with size caps, and both boxes refuse a kit entry that is not a regular file or a directory; `leave` also disables `weewx-monitor.service` (it wants prod) and `return` enables it last; "prod is stopped" means `inactive` or `failed` and is checked three times; the merge holds its checks inside one `BEGIN IMMEDIATE` transaction, with an `integrity_check` of both files. A failed refill ends `RED`, with `bash ops/lifeboat.sh refill` to retry: `ops/backfill_container.py` now exits 1 when a write fails (it always exited 0), and with `--require-records` when the range is empty.
