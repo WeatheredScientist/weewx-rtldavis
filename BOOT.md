@@ -49,7 +49,7 @@ keep the `Added record 2026-…` stamps, flag steps over 90 s. A past day's log 
 
 **DEC-0234:** `loopjson` 1.2.0 in prod since 2026-11-12 22:42:25 ET (writer sha `8c2365d6…`).
 Rollback: owner-run `git -C /srv/docker/weewx checkout 694938f -- loop_json_writer.py`, restart.
-DEC-0242 shipped with it: `influx.py` `0.20+ws.3` (sha `c853eb82…`). Tag `influx-v0.20+ws.3` is the owner's go. **Next DEC: DEC-0259. Next ERR: ERR-0016.**
+DEC-0242 shipped with it: `influx.py` `0.20+ws.3` (sha `c853eb82…`). Tag `influx-v0.20+ws.3` is the owner's go. **Next DEC: DEC-0260. Next ERR: ERR-0016.**
 
 **V4L (S202):** a Blog V4L; only librtlsdr v2.0.3 drives it; ~98% since the antenna was raised (11-26).
 Findings: `docs/RTLSDR-V4-AND-PINNING.md`.
@@ -72,8 +72,8 @@ does not release a commit or merge: the owner answers in that session's own wind
    readings would close it.
 1. **#584 stays open** (`docs/DAVIS-PARITY-DESIGN.md`): we keep our own false-gust check; our 6313 recorded a false
    gust. Waiting on cdavis289 (firmware emulator) for a packet format: show the owner any extract first. The
-   6313 corrects wind speed, close to our table (§6): keep the table. §3.3 proposes a bad-wind rule: owner to agree
-   before any code. Real gusts above 26 mph are untested.
+   6313 corrects wind speed, close to our table (§6): keep the table. DEC-0259's bad-wind rule is next to
+   build, then a windier-day test. Real gusts above 26 mph are untested.
 2. **`s202-v4l-test`** retired to tag `record/s202-v4l-test` (S227). Cherry-pick its rtl_433 change if the
    433 MHz work starts.
 3. **DEC-0258** has never met a real unplugged dongle; its log line is `sample stream ended (USB, not RF)`.

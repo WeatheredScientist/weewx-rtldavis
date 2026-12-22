@@ -6,6 +6,11 @@ under [Pre-S16].
 
 ---
 
+## [S233] — 2026-12-22 — A rule for bad wind readings (DEC-0259). No prod change
+
+- `docs/DAVIS-PARITY-DESIGN.md` (#693, #694, #696): match a Davis console on conversions, keep our own false-gust check. The owner's 6313 corrects wind speed, close to our table, and recorded a false station gust as real. Injected faults: the gust check stops none up to 30 mph when a wind sample agrees.
+- DEC-0259: drop a wind reading only when the station's own stored gust contradicts it; flag a lone spike. Not built. ERR-0014's correction figure fixed (#695).
+
 ## [S232] — 2026-12-21 — v2.8.0 published
 
 - Promoted to `main` (#691), tags `v2.8.0` and `prod-baseline-20261221b`, GitHub release, Hub `:v2.8.0` joined multi-arch (`9bc4ef14…`), `:latest` moved to it (owner's yes). The release stayed a draft until the Hub tag existed. New installs no longer get v2.4.0: the published `host-setup.sh` names v2.8.0.

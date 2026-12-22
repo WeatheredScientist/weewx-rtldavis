@@ -14614,3 +14614,39 @@ Do not patch the decoder to exit when `ReadAsync` returns. Instead, with the nex
 ### Consequences and risks
 
 It depends on librtlsdr's wording. A `ReadAsync` that returns without the line still waits for the 150 s timer. Nobody has unplugged a real dongle. Revisit the Go patch if upstream asks for it, or if a log shows that silent return.
+
+---
+
+## DEC-0259 — A wind reading is dropped only when the station's own stored gust contradicts it; a lone spike is flagged, not dropped (S233)
+
+**Status:** Accepted (owner's "Agree" in chat, 2026-12-22); not built · **Date:** 2026-12-22 (S233, Opus 5.6) · **Prompted by:** #584, ERR-0012, ERR-0014 · **Adds to:** DEC-0257 (unchanged) · **Applies:** DEC-0006 · **Leaves alone:** DEC-0029's wind step limit · **Design:** `docs/DAVIS-PARITY-DESIGN.md` §3.3
+
+### Decision
+
+The owner's guidance: be wary of excluding transient gusts. When in doubt, keep the gust.
+
+1. **Drop on contradiction.** A received wind reading that rises sharply (8 mph or more, with the last accepted reading under 40% of it, no packets just missed, and not already covered by a stored gust from the last two minutes) is held until the station's next message 9. If that stored gust is lower than the reading, the reading is dropped. Otherwise it is published. After two minutes without a message 9 it is published.
+2. **Flag, never drop, on shape.** A published reading of 8 mph or more whose neighbors on both sides are under 40% of it is marked with a log line. No new field in the data contract until someone needs one.
+3. **A held reading confirmed after its minute ends goes into the next record.** The archive record is never held open.
+4. **The 20 m/s wind step limit (DEC-0029) stays** until this rule has been tested in stronger wind.
+
+### Evidence
+
+298,080 prod packets (2026-12-04 to 12-13), and a prototype outside the driver:
+
+- The stored gust was never below a sample received in the 500 s before it: 8,093 comparisons.
+- No real reading was dropped. 65 were held, on 25 occasions, half for 31 s or less.
+- False samples of 12 to 117 mph that the stored gust did not share: at least 96% dropped at every size, one packet or two in a row.
+- The strongest real reading (20 mph) was one packet long, so shape alone is not proof.
+
+### Rejected
+
+- **Dropping a lone spike on its shape:** "8 mph above both neighbors" deletes the strongest real gust in the data.
+- **Holding the archive record open** for a late confirmation: it delays every other reading.
+- **Replacing the step limit now:** it is the only thing stopping large false readings that the station confirms.
+
+### Consequences and risks
+
+- The 12-03 false gust (ERR-0014) would still be published, with a flag: the station confirmed it.
+- The 40% was chosen after seeing the data. Nearly all the strong gusts came from one day and peaked at 20 mph. Test on new packets from a windier day before prod.
+- A damaged low stored gust could drop a real reading. None seen.
