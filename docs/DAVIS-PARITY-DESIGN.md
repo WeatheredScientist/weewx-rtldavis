@@ -2,16 +2,16 @@
 
 **Status:** Evaluation. The owner has settled one point: we keep our own false-gust check. The rest is open,
 and no driver change is proposed yet.
-**Date:** 2026-12-21, updated 2026-12-22 with the first console lookup (§6) · **Prompted by:** #584
+**Date:** 2026-12-21, updated 2026-12-22 with two console lookups (§6) · **Prompted by:** #584
 **Touches:** DEC-0029, DEC-0245, DEC-0251, DEC-0254, DEC-0255, DEC-0257, `docs/INTERFACES.md`
 
 ## 1. Answer
 
 **Match Davis on what a reading means. Do not make the console the target for rejecting bad readings.**
 
-- **Match** the conversions: direction, temperature, humidity, rain counts and rain rate. Davis knows its
-  sensors, and we have no better source. The **wind speed correction** is open: our one reading from a Davis
-  console shows no sign of it.
+- **Match** the conversions: the wind speed correction, direction, temperature, humidity, rain counts and
+  rain rate. Davis knows its sensors, and we have no better source. Our own Davis console does correct wind
+  speed, and our table is closer to it than raw wind is, though not identical (§6).
 - **Aim higher** where the right answer is known without a console: false readings, missed packets and
   damaged packets. Our own Davis console recorded a false gust as real, so copying it would copy the fault.
 - **Do not claim to be closer to the real weather.** We and the console hear the same sensors. Nothing we do
@@ -49,7 +49,7 @@ receiver), **reported** (one user, method not known) or **unknown**.
 
 | Output | What we do now | What the console does | Do |
 |---|---|---|---|
-| Wind speed correction | A table by raw speed and direction (`calc_wind_speed_ec`); none for `anemometer_type = vue` | Documented: a cup setting of small, large or other, where "other" applies no correction [2][3]. Observed: our table was read out of a Davis Envoy. Unknown: that Envoy's cup setting. One 6313 reading shows no sign of a correction (§6) | **Open** until §6's next lookup |
+| Wind speed correction | A table by raw speed and direction (`calc_wind_speed_ec`); none for `anemometer_type = vue` | Documented: a cup setting of small, large or other, where "other" applies no correction [2][3]. Observed: our table was read out of a Davis Envoy. Unknown: that Envoy's cup setting. Observed: our 6313 corrects too, close to our table but not the same (§6) | **Match**; keep the table |
 | Wind direction | VP2: 9 to 351 degrees, skipping the vane's dead band. Vue: full circle. None when calm | Reported by protocol researchers [4], not by Davis. Archive direction is one of 16 points [2]; ours is a vector average in degrees | **Match** the conversion, **leave** the finer average |
 | Average wind | WeeWX's average of received samples, 1-minute records here | Documented: average over the archive interval, in whole mph [2] | **Leave alone** |
 | Archive gust `windGust` | Highest received sample in the record. The station's own gust is not used | Documented: "highest wind speed over the archive interval" [2], with no word on the source. Reported (#584, emulated firmware): the station's stored gust can raise it, after a qualification test | **Leave alone**; see 3.1 |
@@ -118,7 +118,7 @@ packets for the same period, and clocks within a few seconds.
 **We already own a Davis receiver.** A WeatherLink Console (6313) hears the same station. It is not a
 Vantage Pro2 console, so it can answer "do we match a 6313?", and only hint at the older one. Its guide says
 it stores 1- to 60-minute records locally, 5 by default, and shows any past day on its Data tab [7].
-Two lookups are done (§6). We found no documented way to copy those records off the device. The WeatherLink
+We have read it by hand twice (§6). We found no documented way to copy those records off the device. The WeatherLink
 service gives a free account the latest 15-minute record and no history; paid tiers add both [8].
 
 One weak result exists: in July the console's total since May 1 and ours balanced to 0.01 in, but only after
@@ -207,43 +207,63 @@ The owner read the 6313's high wind for two false gusts on 2026-12-22:
 This is two events on one console model. On 12-03 the sample and the stored gust were both false, so the
 reading cannot show which one the console used.
 
-**It also raised a question about the wind correction.** Working back from our 28 mph at 203.7 degrees gives a
-raw speed of 25 mph, so our table added 3. The console showed 24, below both. That fits a console that applies
-no correction, but the last 1 mph is unexplained and the raw packet was not logged.
+Working back from our 28 mph at 203.7 degrees gives a raw speed of 25 mph, so our table added 3. The console's
+24 is below both, and the raw packet was not logged. That gap is unexplained.
 
-### Next, still free: does the 6313 correct wind speed?
+### Done: does the 6313 correct wind speed?
 
-Five real gusts from the saved packets, each clearly the strongest wind within 10 minutes either side, at
-directions where our table adds 2 or 3 mph. The station's stored gust never beat the raw value:
+**Yes, and our table is closer to it than raw wind is.** The owner read 26 one-minute records from 2026-12-06,
+12-07 and 12-13, and we compared each with the packets we received in that minute:
 
-| When (ET) | Raw: no correction | Ours: corrected |
+| | Raw wind | Our corrected wind |
 |---|---|---|
-| 2026-12-06, 9:32 PM | 11 mph | 13 mph |
-| 2026-12-07, 1:17 AM | 10 mph | 12 mph |
-| 2026-12-07, 3:44 AM | 11 mph | 13 mph |
-| 2026-12-13, 12:41 PM | 12 mph | 14 mph |
-| 2026-12-13, 1:13 PM | 13 mph | 16 mph |
+| Console's high wind, mean difference | 0.9 mph higher | 0.15 mph lower |
+| Exact | 6 of 26 | 12 of 26 |
+| Within 1 mph | 21 of 26 | 21 of 26 |
+| Nearer, in the 20 records where the two differ | 6 | 14 |
+| Average wind, mean size of the difference (20 records) | 0.5 mph | 0.4 mph |
 
-**How to read them:** open the console's Data tab and pick the day. The tab shows only the values chosen with
-its data symbol, so turn on high wind there first [7]. Take the highest value within 5 minutes of each time.
+The console was above our highest raw sample in 19 of 26 records and below it in one, so it is not showing raw
+wind.
 
-**Decided in advance:** a reading counts for whichever column it is nearer, and a tie counts for neither. Four or
-more of five for one column settles it for the 6313. Fewer means no result, and we look at more gusts.
+**It does not match our table exactly.** It read 2 to 3 mph below our corrected value four times and 2 mph above
+it once. The two receivers may not catch the same packets, or the tables may differ. Only 81% of records are
+within 1 mph, short of §5.1's 95%, though this sample is too small and too light for that test: the highest
+reading is 15 mph.
 
-If the 6313 does not correct, that alone is no reason to drop our table. It came from another Davis receiver, and
-neither console can say which is nearer the real wind. It would mean "match Davis" has two answers here, and
-the owner would choose one or offer a setting.
+**How far to trust it.** The test set in advance was five gusts, needing four nearer one column. It gave no
+result:
 
-**After that:** run §5.2 on the saved packets, for the first measured false-reading rate of the check we ship.
+| Console record (ET) | Raw | Ours | 6313 | Nearer |
+|---|---|---|---|---|
+| 2026-12-06, 9:33 PM | 11 mph | 13 mph | 10 mph | Raw |
+| 2026-12-07, 1:18 AM | 10 mph | 12 mph | 10 mph | Raw |
+| 2026-12-07, 3:45 AM | 11 mph | 13 mph | 13 mph | Ours |
+| 2026-12-13, 12:42 PM | 12 mph | 14 mph | 12 mph | Raw |
+| 2026-12-13, 1:14 PM | 13 mph | 16 mph | 15 mph | Ours |
+
+The 26-record comparison came afterward, on all the readings we had, so it is good evidence but not a planned
+test. We also shifted the minute by 5 seconds, which gave the best fit; with no shift the count is still 14
+to 6.
+
+**For anyone repeating this:** the console labels a record with the end of its minute, so a gust at 9:32:06 PM
+is in the 9:33 PM record. Its Data tab shows only the values chosen with its data symbol, so turn on high wind
+there first [7].
+
+**What it means:** keep the table. Nothing here supports a driver change, and neither receiver can say which is
+nearer the real wind.
+
+### Next
+
+Run §5.2 on the saved packets, for the first measured false-reading rate of the check we ship.
 
 ## 7. Questions only the owner can answer
 
 1. **Is the goal in §1 right:** Davis's meaning for each reading, our own standard for false ones? The second
    half is settled for gusts; the general rule is not.
-2. **What does the 6313 show for the five gusts in §6?**
-3. **When a lone spike could be real or false, which mistake is worse:** publishing a false gust or losing a
+2. **When a lone spike could be real or false, which mistake is worse:** publishing a false gust or losing a
    real one? This sets any rule for the 10 to 40 mph gap.
-4. **Is any purchase worth it?** The recommendation is no until the second lookup and the replay are done.
+3. **Is any purchase worth it?** The recommendation is no until the replay is done.
 
 ## Sources
 
