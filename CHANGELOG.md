@@ -6,6 +6,10 @@ under [Pre-S16].
 
 ---
 
+## [S232] — 2026-12-21 — v2.8.0 in prod
+
+- `ops/restart_release.sh v2.8.0 --go` at 8:54 PM ET, GREEN on its first run: image `eaaa5e4a…`, driver `0.20+ws.14` (sha `561d0300…`), one archive record missed (20:55). Rollback `:v2.7.0-prod-pre-v2.8.0`. DEC-0257 and DEC-0258 are live.
+
 ## [S232] — 2026-12-21 — v2.8.0 release PR
 
 - DEC-0258 built: librtlsdr's `cb transfer status:` line ends the decoder at once and is logged as USB, not RF; each decoder gets its own stderr queue; the Dockerfile checks that the library still holds the string. Tested against a real child process, not a real dongle.

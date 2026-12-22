@@ -120,11 +120,11 @@ S210c; their full text, with every PR and issue number, is `docs/ROADMAP-ARCHIVE
 - [x] **Phase 1 — what a new user copies** (#451 to #455, S158/S159). Quickstart proven on a fresh Linux
       host: container half S162 (arm64), host steps 10-23 in marvin's disposable guest (ops#427), the
       three systemd-unit checks S187 (2026-11-02, ops#439, `marvin-vm --usb-host`).
-- [~] **Phase 2 — the image, one release at a time.** v2.0.21 (S169) through v2.7.0; **v2.7.0 is in
-      prod since 2026-12-21 12:24 PM ET** (S230: DEC-0254, DEC-0255). Before it: v2.6.0 (12-13,
+- [~] **Phase 2 — the image, one release at a time.** v2.0.21 (S169) through v2.8.0; **v2.8.0 is in
+      prod since 2026-12-21 8:54 PM ET** (S232: DEC-0257, DEC-0258, the arm64 librtlsdr fix #686).
+      Before it: v2.7.0 (12-21, S230: DEC-0254, DEC-0255), v2.6.0 (12-13,
       DEC-0249 and weewx 5.6.0) and v2.5.0 (12-02, DEC-0235, DEC-0237, DEC-0238's librtlsdr v2.0.3,
-      which drives a Blog V4L). `:latest` = `:v2.7.0` since 2026-12-21. **v2.8.0 is next:**
-      DEC-0257, DEC-0258 and the arm64 librtlsdr fix (#686). **Left:** the first arm64 run against a live radio (README says
+      which drives a Blog V4L). `:latest` = `:v2.7.0` since 2026-12-21. **Left:** the first arm64 run against a live radio (README says
       smoke-tested until then). Each release carries a one-line reason for its number; a major needs
       the owner's explicit yes (DEC-0246). Per-release detail: archive Blocks 3 and 9.
 - [x] **Phase 3 — tests that cannot fail, then the bugs they hide** (#456, S159, PR #464; audit 32's
@@ -195,7 +195,7 @@ here.
 signature DEC-0044, first-frost test of the signed-decode negative branch, DEC-0056's
 rain-rejection revisit trigger) lives in **`BACKLOG.md` §Standing watches** — moved there from
 `BOOT.md` at S67 (DEC-0072), since a watch that has not fired is not in-flight work. Not duplicated
-here, and not evidence this P1 item is still "in progress." **Built S231, ships in v2.8.0:**
+here, and not evidence this P1 item is still "in progress." **In prod with v2.8.0 (12-21):**
 DEC-0245 as amended by DEC-0257 (the driver nulls an ISS 10-minute gust that received wind cannot support, #584). **In prod with v2.7.0 (12-21):** DEC-0254, `windGust10` corrected at the gust's own direction (#668), and DEC-0255, the opt-in Vue wind setting. **In prod with v2.6.0 (12-13):** DEC-0249, confirm-on-reject with a catch-up cap of 45 (`docs/RAIN-CAP-DESIGN.md` §7 is
 the rollout). **In prod with v2.5.0:** DEC-0247 and DEC-0251. **`#74` calm-windDir left this list at
 S59**, closed on five consecutive clean days with a positive control.
