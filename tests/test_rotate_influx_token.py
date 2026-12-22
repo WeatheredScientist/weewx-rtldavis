@@ -74,7 +74,7 @@ def box(tmp_path, monkeypatch):
         monkeypatch.setattr(mod, k, str(v))
     monkeypatch.setattr(mod, 'COPIES', mod.re.compile('^' + mod.re.escape(str(paths['ARCHIVE'])) + '/|_history$'))
     monkeypatch.setattr(mod, 'SCAN_ROOTS', [str(tmp_path)])
-    monkeypatch.setattr(mod, 'processes_holding', lambda needle: [])
+    monkeypatch.setattr(mod, 'processes_holding', lambda needle, skipped: [])
     for name in ('LIVE', 'BASE'):
         paths[name].write_text(CONF % {'t': OLD})
         paths[name].chmod(0o600)
@@ -156,7 +156,7 @@ def test_an_unlisted_holder_stops_the_run_before_the_mint(box):
 
 
 def test_a_process_holding_the_token_stops_the_run(box, monkeypatch):
-    monkeypatch.setattr(box, 'processes_holding', lambda needle: ['process 7 (x), in its environ'])
+    monkeypatch.setattr(box, 'processes_holding', lambda needle, skipped: ['process 7 (x), in its environ'])
     with pytest.raises(box.Stop, match='process 7'):
         box.place()
     assert box.db.minted == 0
@@ -172,7 +172,7 @@ def test_old_archive_copies_and_shell_history_are_reported_not_refused(box, caps
 
 
 def test_a_sweep_that_cannot_see_the_live_token_is_refused(box, monkeypatch):
-    monkeypatch.setattr(box, 'file_holds', lambda path, needle: False)
+    monkeypatch.setattr(box, 'file_holds', lambda path, needle, skipped: False)
     with pytest.raises(box.Stop, match='sweep is broken'):
         box.place()
 
@@ -225,6 +225,73 @@ def test_rollback_reactivates_and_restores_both(box):
     box.rollback()
     assert box.db.auths[0]['status'] == 'active'
     assert _text(box.LIVE) == CONF % {'t': OLD} and _text(box.BASE) == CONF % {'t': OLD}
+
+
+@pytest.mark.parametrize('perms, fp', [
+    (WRITE + ['read:orgs/x/buckets/' + BUCKET_ID], None),       # an all-access token can write weewx too
+    (['write:orgs/x/buckets/00000000000000ee'], None),
+    (WRITE, 'sha256-00000000'),
+])
+def test_rollback_refuses_a_state_file_that_names_another_token(box, perms, fp):
+    """The state file is where the weewx container can write (heartofgold's review, ops#543)."""
+    box.place()
+    other = 'oth' + 'C' * 83 + '=='
+    box.db.auths.append({'id': '00000000000000ff', 'token': other, 'status': 'inactive', 'permissions': perms,
+                         'description': 'other'})
+    state = json.loads(_text(box.STATE))
+    state.update(old_id='00000000000000ff', old_fp=fp or box.fp(other))
+    with open(box.STATE, 'w') as f:
+        json.dump(state, f)
+    with pytest.raises(box.Stop, match='not the old weewx write token'):
+        box.rollback()
+    assert box.db.auths[-1]['status'] == 'inactive'
+    assert box.conf_token(box.LIVE) == NEW and box.conf_token(box.BASE) == NEW
+
+
+def test_the_sweep_says_what_it_did_not_read(box, monkeypatch, capsys):
+    (box.tmp / 'big.env').write_bytes(b'x' * (box.SCAN_MAX + 1))
+    (box.tmp / 'pic.png').write_text('x')
+    (box.tmp / '.git').mkdir()
+    (box.tmp / 'mnt').mkdir()
+    (box.tmp / 'locked').write_text('x' * 100)
+    real_lstat, real_open = os.lstat, os.open
+
+    def lstat(path, *a, **k):
+        st = real_lstat(path, *a, **k)
+        return os.stat_result(st[:2] + (st.st_dev + 1,) + st[3:]) if str(path).endswith('/mnt') else st
+
+    def open_(path, *a, **k):
+        if str(path).endswith('/locked'):
+            raise PermissionError(13, 'Permission denied', path)
+        return real_open(path, *a, **k)
+
+    monkeypatch.setattr(box.os, 'lstat', lstat)
+    monkeypatch.setattr(box.os, 'open', open_)
+    box.place()
+    out = capsys.readouterr().out
+    assert 'not read: 1 over 2 MB, 1 of a skipped type (images, archives, databases), 1 unreadable' in out
+    assert 'not entered: 1 directories named' in out
+    assert 'another filesystem: %r' % str(box.tmp / 'mnt') in out
+    assert 'found in the files and processes read' in out
+
+
+def test_a_fifo_or_link_swapped_in_after_the_lstat_neither_blocks_nor_is_followed(box, monkeypatch):
+    regular = os.lstat(box.LIVE)
+    fifo, link = box.tmp / 'fifo', box.tmp / 'link'
+    os.mkfifo(fifo)
+    os.symlink(box.LIVE, link)
+    monkeypatch.setattr(box.os, 'lstat', lambda path: regular)
+    skipped = box.Skipped()
+    assert not box.file_holds(str(fifo), OLD.encode(), skipped)
+    assert not box.file_holds(str(link), OLD.encode(), skipped)
+    assert box.file_holds(box.LIVE, OLD.encode(), skipped)
+
+
+def test_an_odd_file_name_is_printed_escaped(box):
+    (box.tmp / 'a\x1b[2Jb').write_text(OLD)
+    with pytest.raises(box.Stop) as e:
+        box.place()
+    assert '\x1b' not in str(e.value) and '\\x1b[2Jb' in str(e.value)
 
 
 def test_rollback_without_a_rotation_is_refused(box):
@@ -283,6 +350,7 @@ case "$verb" in
                 s=$(cat)
                 echo "  $s" >> "$BOX/calls"
                 case "$s" in
+                    *permissions*) PATH="$BOX/influx-bin:$PATH" sh -c "$s" ;;   # the real snippet, on fake JSON
                     *"auth inactive"*) echo inactive > "$BOX/old-status" ;;
                     *"auth active"*) echo active > "$BOX/old-status" ;;
                     *"auth delete"*) echo absent > "$BOX/old-status" ;;
@@ -304,6 +372,15 @@ echo '{"old_id": "00000000000000a1", "old_fp": "sha256-aaaaaaaa", "stamp": "2026
 '''
 
 
+# The CLI's --json shape: indented, keys sorted, a token beside the permissions.
+INFLUX_CLI = r'''#!/bin/sh
+case "$1" in
+    bucket) printf '[\n\t{\n\t\t"createdAt": "x",\n\t\t"id": "00000000000000c3",\n\t\t"name": "weewx",\n\t\t"orgID": "00000000000000d4"\n\t}\n]\n' ;;
+    auth) printf '{\n\t"id": "%s",\n\t"permissions": [\n\t\t%s\n\t],\n\t"status": "active",\n\t"token": "SECRET"\n}\n' "$4" "$(cat "$BOX/perms")" ;;
+esac
+'''
+
+
 @pytest.fixture
 def mac(tmp_path):
     box, bin_ = tmp_path / 'box', tmp_path / 'bin'
@@ -312,6 +389,10 @@ def mac(tmp_path):
     for name, text in (('marvinctl', MARVINCTL), ('ssh', SSH), ('git', '#!/bin/sh\nexit 0\n'), ('sleep', '#!/bin/sh\nexit 0\n')):
         (bin_ / name).write_text(text)
         (bin_ / name).chmod(0o755)
+    (box / 'influx-bin').mkdir()
+    (box / 'influx-bin/influx').write_text(INFLUX_CLI)
+    (box / 'influx-bin/influx').chmod(0o755)
+    (box / 'perms').write_text('"%s"' % WRITE[0])
     (box / 'calls').write_text('')
     (box / 'hold').write_text('4')
     (box / 'old-status').write_text('active\n')
@@ -424,6 +505,24 @@ def test_delete_old_deletes_only_the_old_token(mac):
     assert 'auth delete --id 00000000000000a1' in r.calls and not (mac.box / 'state').exists()
 
 
+@pytest.mark.parametrize('perms', [
+    '"%s", "read:orgs/00000000000000d4/buckets/%s"' % (WRITE[0], BUCKET_ID),
+    '"write:orgs/00000000000000d4/buckets/00000000000000ee"',
+    '"read:orgs/00000000000000d4/buckets/%s"' % BUCKET_ID,
+    '"write:orgs/00000000000000d4/buckets"',
+    '',
+])
+@pytest.mark.parametrize('mode', ['--go', '--rollback', '--delete-old'])
+def test_only_a_weewx_write_token_is_ever_deactivated_or_deleted(mac, mode, perms):
+    if mode != '--go':
+        mac('--go')
+    (mac.box / 'calls').write_text('')
+    (mac.box / 'perms').write_text(perms)
+    r = mac(mode)
+    assert r.returncode == 1 and 'left alone' in r.stderr and 'SECRET' not in r.stdout + r.stderr
+    assert 'auth inactive' not in r.calls and 'auth delete' not in r.calls
+
+
 @pytest.mark.parametrize('mode', ['--rollback', '--delete-old'])
 def test_the_follow_up_modes_need_a_rotation(mac, mode):
     r = mac(mode)
@@ -434,5 +533,5 @@ def test_every_auth_subcommand_keeps_its_output_in_the_container():
     with open(SH) as f:
         text = f.read()
     lines = [ln for ln in text.split('\n') if 'influx auth ' in ln and not ln.lstrip().startswith('#')]
-    assert len(lines) == 3
-    assert all('> /dev/null 2>&1' in ln or '| sed -n' in ln for ln in lines)
+    assert len(lines) == 4
+    assert all('> /dev/null 2>&1' in ln or '2>/dev/null | ' in ln and '| sed -n' in ln for ln in lines)

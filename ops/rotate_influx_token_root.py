@@ -13,13 +13,15 @@ place, in order; every step is safe to repeat, and a failure leaves the old toke
   1. Read the token in the live weewx.conf and in weewx.conf.rx-baseline. Both must hold the same one.
   2. That token must be active in InfluxDB and able to do exactly one thing: write the weewx bucket.
   3. Sweep the box for any OTHER file or process that holds it. One unlisted hit stops the run here,
-     before anything changes.
+     before anything changes. What the sweep did not read is counted and printed.
   4. Mint the new token (or pick up the one an interrupted run minted) and probe its scope over
      HTTP with an empty write, which stores nothing.
   5. Back both configs up into conf-archive/ and replace the one token line in each, as t-weewx,
      keeping owner and mode. If either write fails, both files get the old token back.
 
-rollback: reactivate the old token and put it back in both configs. It restarts nothing.
+rollback: reactivate the old token and put it back in both configs. It restarts nothing. The state
+file sits where the weewx container can write, so the token it names must first prove to be the old
+one: able to write the weewx bucket and nothing else, with the recorded fingerprint.
 
 The state file (conf-archive/influx-rotation.json: IDs and fingerprints only) is what lets a re-run
 continue. The Mac half removes it when the old token is deleted or a rollback is finished.
@@ -249,6 +251,13 @@ def write_only(auth, bucket_id):
     return len(perms) == 1 and perms[0].startswith('write:') and perms[0].endswith('/buckets/' + bucket_id)
 
 
+def weewx_bucket_id():
+    buckets = [b for b in influx('bucket', 'list', '--org', ORG) if b.get('name') == BUCKET]
+    if len(buckets) != 1:
+        raise Stop('expected one bucket named %s, found %d' % (BUCKET, len(buckets)))
+    return buckets[0]['id']
+
+
 def by_token(auths, token):
     return next((a for a in auths if a.get('token') == token), None)
 
@@ -259,38 +268,75 @@ def by_id(auths, auth_id):
 
 # ── the sweep ────────────────────────────────────────────────────────────────────────────────
 
-def files_to_scan():
+class Skipped:
+    """What the sweep did not read, so its answer never claims more than it looked at."""
+
+    def __init__(self):
+        self.size = self.type = self.unreadable = 0
+        self.dirs, self.mounts = [], []
+
+    def error(self, e):
+        """Something that went away since it was listed is not a gap; anything else is."""
+        if not isinstance(e, (FileNotFoundError, ProcessLookupError)):
+            self.unreadable += 1
+
+    def report(self):
+        say('  not read: %d over %d MB, %d of a skipped type (images, archives, databases), %d unreadable'
+            % (self.size, SCAN_MAX // (1024 * 1024), self.type, self.unreadable))
+        say('  not entered: %d directories named %s' % (len(self.dirs), ', '.join(sorted(SKIP_DIRS))))
+        for path in self.mounts:
+            say('  not entered, another filesystem: %r' % path)
+
+
+def files_to_scan(skipped):
     for top in SCAN_ROOTS:
         if not os.path.isdir(top):
             continue
         dev = os.stat(top).st_dev
-        for where, dirs, names in os.walk(top):
-            dirs[:] = [d for d in dirs if d not in SKIP_DIRS and os.path.join(where, d) != STORE
-                       and _same_dev(os.path.join(where, d), dev)]
+        for where, dirs, names in os.walk(top, onerror=skipped.error):
+            dirs[:] = [d for d in dirs if _enter(os.path.join(where, d), d, dev, skipped)]
             for n in names:
-                if not n.lower().endswith(SKIP_SUFFIXES):
+                if n.lower().endswith(SKIP_SUFFIXES):
+                    skipped.type += 1
+                else:
                     yield os.path.join(where, n)
 
 
-def _same_dev(path, dev):
-    try:
-        return os.lstat(path).st_dev == dev
-    except OSError:
+def _enter(path, name, dev, skipped):
+    if path == STORE:              # InfluxDB's own data: it holds every token by design
         return False
-
-
-def file_holds(path, needle):
+    if name in SKIP_DIRS:
+        skipped.dirs.append(path)
+        return False
     try:
-        st = os.lstat(path)
-        if not stat.S_ISREG(st.st_mode) or st.st_size > SCAN_MAX or st.st_size < len(needle):
+        if os.lstat(path).st_dev == dev:
+            return True
+        skipped.mounts.append(path)
+    except OSError as e:
+        skipped.error(e)
+    return False
+
+
+def file_holds(path, needle, skipped):
+    try:
+        if not stat.S_ISREG(os.lstat(path).st_mode):
             return False
-        with open(path, 'rb') as f:
-            return needle in f.read()
-    except OSError:
+        # Tenants can write in these trees: a file swapped for a link or a FIFO after the lstat must
+        # not be followed or block the open, so the opened file is checked again.
+        with open(os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), 'rb') as f:
+            st = os.fstat(f.fileno())
+            if not stat.S_ISREG(st.st_mode):
+                return False
+            if st.st_size > SCAN_MAX:
+                skipped.size += 1
+                return False
+            return needle in f.read(SCAN_MAX)
+    except OSError as e:
+        skipped.error(e)
         return False
 
 
-def processes_holding(needle):
+def processes_holding(needle, skipped):
     out = []
     for pid in filter(str.isdigit, os.listdir('/proc') if os.path.isdir('/proc') else []):
         for part in ('environ', 'cmdline'):
@@ -299,27 +345,29 @@ def processes_holding(needle):
                     if needle not in f.read():
                         continue
                 with open('/proc/%s/comm' % pid) as f:
-                    out.append('process %s (%s), in its %s' % (pid, f.read().strip(), part))
-            except OSError:
-                continue
+                    out.append('process %s (%r), in its %s' % (pid, f.read().strip(), part))
+            except OSError as e:
+                skipped.error(e)
     return out
 
 
 def sweep(token, live):
-    """(old copies nothing reads, unlisted holders) of TOKEN on this box. Paths only. LIVE's own
+    """(old copies nothing reads, unlisted holders, what was not read) for TOKEN on this box. Paths
+    only, printed with %r so a file name cannot reach the terminal as control characters. LIVE's own
     token is the positive control: a sweep that cannot see that one proves nothing."""
     needle = token.rstrip('=').encode()
-    if not file_holds(LIVE, live.rstrip('=').encode()):
+    skipped = Skipped()
+    if not file_holds(LIVE, live.rstrip('=').encode(), skipped):
         raise Stop('the sweep is broken: it does not see the token in %s' % LIVE)
     deadline = time.monotonic() + SCAN_SECONDS
-    copies, unlisted = [], processes_holding(needle)
-    for path in files_to_scan():
+    copies, unlisted = [], processes_holding(needle, skipped)
+    for path in files_to_scan(skipped):
         if time.monotonic() > deadline:
             raise Stop('the sweep did not finish in %d s; nothing was changed' % SCAN_SECONDS)
-        if path in (LIVE, BASE) or not file_holds(path, needle):
+        if path in (LIVE, BASE) or not file_holds(path, needle, skipped):
             continue
-        (copies if COPIES.search(path) else unlisted).append(path)
-    return copies, unlisted
+        (copies if COPIES.search(path) else unlisted).append('%r' % path)
+    return copies, unlisted, skipped
 
 
 # ── the two modes ────────────────────────────────────────────────────────────────────────────
@@ -327,10 +375,7 @@ def sweep(token, live):
 def place():
     live, base = conf_token(LIVE), conf_token(BASE)
     say('  live conf %s, rx-baseline %s' % (fp(live), fp(base)))
-    buckets = [b for b in influx('bucket', 'list', '--org', ORG) if b.get('name') == BUCKET]
-    if len(buckets) != 1:
-        raise Stop('expected one bucket named %s, found %d' % (BUCKET, len(buckets)))
-    bucket_id = buckets[0]['id']
+    bucket_id = weewx_bucket_id()
     auths = influx('auth', 'list')
 
     state = load_state()
@@ -357,12 +402,13 @@ def place():
         raise Stop('the old token can do more than write %s, so something else may use it' % BUCKET)
 
     say('== sweep: who else holds %s' % fp(old['token']))
-    copies, unlisted = sweep(old['token'], live)
+    copies, unlisted, skipped = sweep(old['token'], live)
+    skipped.report()
     for path in copies:
         say('  old copy, nothing reads it: %s' % path)
     if unlisted:
         raise Stop('something not on the list holds this token; nothing was changed:\n    ' + '\n    '.join(unlisted))
-    say('  no unlisted file or process holds it')
+    say('  no unlisted holder found in the files and processes read')
 
     if new is None:
         save_state(state)          # first, so an interrupted mint is found again by its label
@@ -401,6 +447,8 @@ def rollback():
     old = by_id(influx('auth', 'list'), state['old_id'])
     if old is None:
         raise Stop('the old token no longer exists in InfluxDB; it cannot be put back')
+    if not write_only(old, weewx_bucket_id()) or fp(old['token']) != state.get('old_fp'):
+        raise Stop('the state file names a token that is not the old weewx write token; nothing was changed')
     if old.get('status') != 'active':
         influx('auth', 'active', '--id', old['id'])
     if not can_write(old['token'], BUCKET):

@@ -93,6 +93,20 @@ auth_status() {
         'echo "${s:-absent}"' | "${MC[@]}" exec "$INFLUX" -- sh
 }
 
+# need_weewx_write ID WHAT: the state file sits where the weewx container can write, so before an
+# authorization it names is deactivated or deleted, check it can do exactly one thing: write the weewx
+# bucket. Only a yes or a no leaves the container.
+need_weewx_write() {
+    local answer
+    # shellcheck disable=SC2016  # ${b} and $p are for the shell inside the container
+    answer=$(printf '%s\n' \
+        "b=\$(influx bucket list --org eaglehunt --name weewx --json 2>/dev/null | tr -d '[:space:]' | sed -n 's/.*[{,]\"id\":\"\([0-9a-f]\{16\}\)\".*/\1/p')" \
+        "p=\$(influx auth list --id $1 --json 2>/dev/null | tr -d '[:space:]' | sed -n 's/.*\"permissions\":\[\([^]]*\)\].*/\1/p')" \
+        'case "${b:-none} $p" in "$b \"write:orgs/"*"/buckets/$b\"") case "$p" in *,*) echo no ;; *) echo yes ;; esac ;; *) echo no ;; esac' \
+        | "${MC[@]}" exec "$INFLUX" -- sh) || answer=
+    [ "$answer" = yes ] || fail "$2 token ($1) did not prove to be a write-only token for the weewx bucket, so it was left alone. Bring it to a session"
+}
+
 now_et() { TZ=America/New_York date '+%Y-%m-%d %H:%M:%S'; }
 
 # wait_published SINCE N: up to 5 minutes for N records published to InfluxDB after SINCE, no Influx
@@ -200,6 +214,7 @@ case "$MODE" in
 
     step "revoke: deactivate the old token"
     trap - EXIT
+    need_weewx_write "$old_id" "the old"
     reactivate() {
         auth_do active "$old_id" || true
         [ "$(auth_status "$old_id" || true)" = active ] && echo "The old token is active again." >&2 \
@@ -234,7 +249,12 @@ case "$MODE" in
     wait_published "$started_at" 3 || fail "weewx is not publishing to InfluxDB. The archive is not affected; bring it to a session"
     if [ -n "$new_id" ]; then
         need_id "$new_id" "the new"
-        auth_do delete "$new_id" || true
+        [ "$new_id" != "$(state old_id)" ] || fail "rolled back, but the state file names one authorization as both old and new; nothing was deleted"
+        st=$(auth_status "$new_id") || fail "rolled back, but could not ask InfluxDB about the new token; it was not deleted"
+        if [ "$st" != absent ]; then
+            need_weewx_write "$new_id" "the new"
+            auth_do delete "$new_id" || true
+        fi
         [ "$(auth_status "$new_id")" = absent ] || fail "rolled back, but the unused new token ($new_id) was not deleted. Run --rollback again"
         echo "  the unused new token is deleted"
     fi
@@ -253,6 +273,7 @@ case "$MODE" in
     [ "$(conf_fp "$LIVE")" = "$(state new_fp)" ] && [ "$(conf_fp "$BASE")" = "$(state new_fp)" ] || fail "a config does not hold the new token"
     wait_published "$(now_et)" 1 || fail "weewx is not publishing; nothing was deleted"
     if [ "$st" = inactive ]; then
+        need_weewx_write "$old_id" "the old"
         step "delete authorization $old_id (cannot be undone)"
         auth_do delete "$old_id" || true
         [ "$(auth_status "$old_id")" = absent ] || fail "InfluxDB still lists it; run this again"
