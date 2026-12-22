@@ -1,8 +1,8 @@
 # Should this driver match a Davis console, or beat it?
 
-**Status:** Evaluation. The owner has settled one point: we keep our own false-gust check. The rest is open,
-and no driver change is proposed yet.
-**Date:** 2026-12-21, updated 2026-12-22 with two console lookups (§6) · **Prompted by:** #584
+**Status:** Evaluation. The owner has settled one point: we keep our own false-gust check. §3.3 proposes a
+rule for bad wind readings; it is not agreed or built. The rest is open.
+**Date:** 2026-12-21, updated 2026-12-22 with two console lookups (§6) and an injected-fault test (§5.2) · **Prompted by:** #584
 **Touches:** DEC-0029, DEC-0245, DEC-0251, DEC-0254, DEC-0255, DEC-0257, `docs/INTERFACES.md`
 
 ## 1. Answer
@@ -80,20 +80,67 @@ our guess, not something #584 says.
 
 ### 3.2 The 10-minute gust
 
-Our check handles one kind of fault and not the other. These are synthetic packets run through the shipped
-driver on 2026-12-21, from calm air at one wind direction:
+Our check stops a false stored gust that no received wind supports. It does not stop one that a wind sample
+agrees with: up to 30 mph, every one we injected got through (§5.2).
 
-| False reading | Result |
+That has happened here. On 2026-12-03 the station reported a false 28 mph in calm air, in both the sample and the
+stored gust (ERR-0014), and it was corrected by hand. Matching our 6313 would not have helped: it recorded a
+false gust then too (§6).
+
+### 3.3 Proposed rule: drop what the station contradicts, flag what only looks odd
+
+**A lone spike is not proof of a bad packet.** Wind does jump. The strongest reading in the ten saved days was
+one packet long: 6, 6, 7, **20**, 12, 5, 3 mph. A rule of "8 mph above both neighbors" would have deleted it.
+
+**The station can prove a packet bad.** It keeps its own strongest gust of about the last ten minutes and sends it
+in a separate packet. A real sample can never be higher than that.
+
+| Case | Meaning | Action |
+|---|---|---|
+| We receive a spike; the station's next stored gust is lower | Our copy is bad. 2026-10-31: 30 mph against 4 | **Drop the sample** (new) |
+| The stored gust is high; we received nothing near it and missed little | The stored value is bad | Drop it (today's check) |
+| Both agree, but the spike stands alone | The station measured it: a gust, a bird or a sensor fault | **Publish it, and flag it** (new) |
+
+**How it would run.** A reading is held only if all of these are true:
+- it is 8 mph or more
+- the last accepted reading is under 40% of it
+- no packets were just missed
+- no stored gust in the last two minutes already covers it
+
+It waits for the next stored gust, then is published or dropped. After two minutes without one, it is
+published. All other wind goes straight through.
+
+**The flag** marks a published reading of 8 mph or more when the readings on both sides are under 40% of it.
+
+**What the saved packets show** (a prototype outside the driver, one packet at a time):
+
+| Test | Result |
 |---|---|
-| Stored gust only, no matching sample, 10 to 117 mph raw | Nulled every time |
-| Sample and stored gust agree, 10 to 40 mph raw | **Both published** |
-| Sample and stored gust agree, 43 mph raw and up | Both nulled |
+| Stored gust compared with samples from the last 500 s | 8,093 comparisons, never below one |
+| Real readings dropped | 0 of 298,080 |
+| Real readings held | 65, on 25 occasions; half waited 31 s or less, the longest about two minutes |
+| False samples dropped, 12 to 117 mph raw, stored gust unaffected | At least 96% at every size, for one bad packet and for two in a row |
+| Real readings of 8 mph or more that the flag would mark | 0 of 3,371 |
+| False spikes from calm that the flag would mark | 99.9% or more, 12 to 40 mph raw |
 
-The middle row has happened here. On 2026-12-03 the station reported a false 28 mph in calm air, in both the
-sample and the stored gust (ERR-0014), and it was corrected by hand. Matching our 6313 would not have helped:
-it recorded a false gust then too (§6). A better rule might: one high sample with calm on both sides, about
-2.5 s apart, is suspicious. But a rule like that can also delete a real gust, which is why §5 sets the pass
-mark first.
+The false samples that still get through arrive beside missed packets or in stronger wind. That is on purpose:
+when in doubt, publish.
+
+**Limits**
+- The 40% was chosen after seeing the data, so it has not had an independent test. Nearly all the strong gusts
+  came from one day, 2026-12-07, and the strongest was 20 mph. A sharp storm gust could fade faster. That is why
+  the shape only flags, and never drops.
+- The 12-03 gust would still be published, with a flag. The station confirmed it, and nothing we receive can
+  show otherwise.
+- The rule assumes the stored gust arrived undamaged. A damaged low value could drop a real gust. We have seen no
+  case, and asking a second stored gust to agree would guard against it, at the cost of about 40 s more.
+
+**To settle before any code**
+1. **Late readings.** A held gust that is confirmed after the minute ends would land in the next record. Choose
+   between that and holding the record open.
+2. **What the flag is:** a log line only, or also a new optional field in the data contract.
+3. **The step limit.** Today it rejects any jump of about 45 mph or more, real or not, but lets the second of two bad
+   packets through. This rule could replace it for wind.
 
 ## 4. Who gains and who loses
 
@@ -139,15 +186,35 @@ Console values are whole mph, so nothing tighter is meaningful for wind.
 
 This needs no console and no reference instrument, because the right answer is known in advance.
 
-1. **Injected faults.** Take recorded packets, add false readings of known size, and count how many get
-   through. Report separately for sample only, stored gust only, and both.
-2. **Real wind left alone.** Replay the untouched packets and count real gusts lost. Today: 0 of 9,689
-   readings. A gust repeats for ten minutes, so that is really a few hundred separate gusts. Zero losses in
-   328 gusts only shows the true rate is probably under 1%.
+**1. Injected faults: how the shipped driver does.** On 2026-12-22 we replayed the ten saved days with false gusts
+added at 457 moments, at 12 sizes. This is the share that got through when the wind had been 5 mph or less for
+11 minutes, about 356 per size:
+
+| False gust, raw | Stored gust only | One sample and stored gust agree |
+|---|---|---|
+| 15 mph | 7% | **100%** |
+| 20 to 30 mph | under 1% | **100%** |
+| 40 mph | under 1% | 87% |
+| 45 mph | under 1% | 20% |
+| 58 mph and up | under 1% | 1% |
+
+- **Stored gust only** passes the mark below. The few that got through at 58 mph and up came with missed packets.
+- **Both agree** fails it. The step limit does the stopping there, not the gust check.
+- **`windGust` has the same gap:** one false sample up to 30 mph was published every time.
+- **Two bad packets in a row defeat the step limit at any size.** The second matches the first and is accepted.
+  All 339 pairs of 58 mph got through where the two packets differed in some other way. We have no record of
+  this happening for real.
+
+These are made-up faults in light wind. They show how the driver responds, not how often real faults happen.
+
+**2. Real wind left alone.** Replaying the untouched packets rejects no real gust: 0 of 9,689 readings. A gust
+repeats for ten minutes, so that is really a few hundred separate gusts. Zero losses in 328 gusts only shows the
+true rate is probably under 1%.
 
 **Pass marks for any new rule:** it stops at least 90% of injected faults of 15 mph or more from calm, loses
 no real gust in the recordings, and passes the value through whenever packets are missing. Tune it on half of
-the days and judge it on the other half.
+the days and judge it on the other half. §3.3's rule meets the first three marks for samples the station
+contradicts. It has not met the last one: we looked at all ten days while choosing it.
 
 Do not scale up our light wind to imitate a storm and call it a test. It checks the arithmetic, not how real
 gusts behave.
@@ -255,15 +322,15 @@ nearer the real wind.
 
 ### Next
 
-Run §5.2 on the saved packets, for the first measured false-reading rate of the check we ship.
+Test §3.3's rule, unchanged, on new packets that include stronger wind. Nothing is needed from the console.
 
 ## 7. Questions only the owner can answer
 
 1. **Is the goal in §1 right:** Davis's meaning for each reading, our own standard for false ones? The second
    half is settled for gusts; the general rule is not.
-2. **When a lone spike could be real or false, which mistake is worse:** publishing a false gust or losing a
-   real one? This sets any rule for the 10 to 40 mph gap.
-3. **Is any purchase worth it?** The recommendation is no until the replay is done.
+2. **Do you agree with §3.3's rule?** It follows the owner's guidance of 2026-12-22 to be wary of excluding
+   transient gusts: when in doubt, keep the gust.
+3. **Is any purchase worth it?** The recommendation is no. §3.3 needs none.
 
 ## Sources
 
