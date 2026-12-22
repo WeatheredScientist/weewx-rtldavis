@@ -264,6 +264,7 @@ root copy as the `influx` extension; the image no longer downloads upstream's.
 
 | 7 | Type-checker annotations and CLI test-block cleanup | 2026-07-26 | S49, so the mypy gate passes: `# type: ignore[...]` comments on the Python 2/3 import shims, the `__main__` test block's local `queue` renamed to `q` so it no longer shadows the module, and trailing whitespace stripped. No behavior change in the uploader. |
 | 8 | License tag | 2026-10-29 | `SPDX-License-Identifier` is `GPL-3.0-only`, not `-or-later` (DEC-0226): upstream's header says GPLv3 and its license file is the plain GPLv3 text. A notice line in the header says so. No code change. |
+| 9 | **Loop packets in the same second no longer overwrite each other** | 2026-12-22 | Points are stamped to the whole second, and InfluxDB keeps only the last write of a field at one time in one series. With `binding = loop`, each later packet in a second now goes one nanosecond after the one before it, so a wind reading cleared late (driver item 34, DEC-0259) survives the packet that follows it. Archive points are unchanged. |
 
 Items 1, 2, 3 and 5 are unambiguous upstream bugs. Item 2 is a security fix. Item 6 was original functionality and is gone.
 
