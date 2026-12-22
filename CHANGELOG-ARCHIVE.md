@@ -7,6 +7,34 @@ Nothing here is rewritten — text moves, history stays greppable.
 
 ---
 
+## [S228] — 2026-12-15 — #668: a held gust keeps one `windGust10` (DEC-0254), not released
+
+- `[Rtldavis] anemometer_type = vp2 | vue` (DEC-0255; `RTLDAVIS_ANEMOMETER` on a first start). Default `vp2`: output unchanged. `vue`: raw speed and gust, the Vue vane formula. From Davis's documents and community decoders, not checked against a Vue.
+
+- Message 9's gust is corrected at its own direction (`pkt[5]`'s low nibble, one of 16 sectors), not the vane's current one. Replayed on 298,080 prod frames: 303 of 1,248 held gusts changed value before, none after. No version bump until the next release. DEC-0245 is untouched; its margin needs a re-measure.
+
+- The owner set v2.7.0 for around 2026-12-20, to carry both, with #650's memory reading in the same window (#669, #670 merged).
+
+## [S227] — 2026-12-13 — v2.6.0 in prod (driver `0.20+ws.12`, weewx 5.6.0)
+
+- Restart moved from 12-14 to 12-13 by the owner (#662); `:marvin-live` is `586d30c5…` since 6:44 PM ET, one record missed. DEC-0249 confirm-on-reject, `[StdQC]` rain 0.6, the `RTLSDR_DEVICE` pin, the influx cap and DEC-0236's prod-off are live. Rollback `:v2.5.0-prod-pre-v2.6.0`.
+- The script printed RED on a good start: its verify step counted `marvinctl logs` (stdout), but weewx logs to `logs/weewx.log`. Verified by hand. A one-off script, not fixed.
+- `weewx-v4lab` killed (owner); `s202-v4l-test` retired to tag `record/s202-v4l-test`.
+
+## 2026-12-13 — DEC-0236 readout: PASS
+
+- The NAS V4L stream decoded 91.2% of prod's frames over 12-06 to 12-13 ET, 0.15 byte disagreements per 10,000, no stalls or restarts, peak 119 MB (ops#440). Daily coverage was under 90% on the last three days.
+
+## [S226] — 2026-12-11 — Sensor-box design round queued; 7b and the step 8 reboot read (#659)
+
+- `BOOT.md` job 8: the ops#524 box (HLF-spec T/RH, barometer, mains plus wifi, calibrated beside the Davis; wind and a V4L link later) is designed with ops#110 after 12-14; BOOT trimmed under the tier cap (#659). ops#465 B5 hardware answer: a Pi 5 16 GB plus one more board, non-915 MHz preferred, after 12-14.
+- ops#440 answers: step 8's reboot and step 7c each moved up to 12-11, no objection. heartofgold's 7b pin installed 11:10:58 AM ET, the reboot done 11:35 AM ET; prod recorded again with 11:32 to 11:34 missing (about 4 minutes, far under DEC-0236's 1 h bar: the window stands, the readout notes it). Next action: Mon 12-14, the v2.6.0 restart.
+
+## [S225] — 2026-12-09 — The S224 leftovers closed out; BOOT leads with the 12-14 restart (#655, #657)
+
+- ops#513 closed with a comment; its fog trigger (the owner's 2026-12-09 decision: no sensor swap, a thick-fog reading that stays low is the warranty case) is a standing watch in `BACKLOG.md` (#655). ops#519 answered and left open for the other two repos; #654 and the other session's S224 closeout (#656) merged.
+- `BOOT.md` rewritten around the restart: preconditions met (#653, heartofgold `b5f099d`), the 12-13 readout, `ops/restart_1214.sh v2.6.0 --check` then `--go`, what follows on green (#657). The restart is S226. Branch cleanup: ten merged remote branches and two local ones deleted, `s202-v4l-test` kept. Numbered S225 by the owner's call; DEC-0253 alone would not have claimed it (no code, DEC or prod change).
+
 ## [S224] — 2026-12-09 — ops#513 and ops#519 answered; closeout names the tier-cap test (#654)
 
 - ops#513: the rain-dropout ask answered from the archive (287,483 records, 05-19 to 12-09, read through the dashboard's series proxy) and 31 days of prod logs. No rain-linked humidity dropouts; 4 `rejecting implausible` lines, all `wind_speed`. 07-04's console "--" has no gap in our archive (flat 80.6, 20:40 to 20:48); prod logs start 11-09, so the raw packets are unseen. The owner's decision stands: no swap, the fog case is the trigger.
@@ -6788,3 +6816,225 @@ defaults false), which likely absorbs offset anyway.
   (DEC-0024 Layer B).
 - **Next investigation (still open):** diff the bundled `src.tgz` rtldavis Go source vs upstream
   `lheijst/rtldavis` to understand which version is actually deployed.
+
+## BACKLOG.md resolved and stale blocks, rehomed S231 — 2026-12-21
+
+_Moved verbatim from `BACKLOG.md` at `512af45`: closed, superseded, or about the NAS that weewx no longer uses._
+
+### Open threads
+
+- **Errata → dashboard contract (cross-repo, dash S69 Q3).** The owner wants corrected points visibly
+  asterisked on the water-balance chart. **Half-solved:** InfluxDB corrected points now carry a sparse
+  `rain_qc = 1` flag (DEC-0032, documented in INTERFACES.md), so the dashboard can render the marker
+  straight from the data with no parallel list. The dashboard side still has to *read* it.
+
+### Watches retired S231
+
+- **RF-dead pause/resume incident rate (DEC-0087, new S79)** — first fired S81 (2026-08-13
+  19:40:05, arm H) and immediately escalated to a hard abort at the 120-min ceiling — not the
+  self-resolving case the mechanism was built for, but a bug in it (DEC-0089: `recovered_since()`
+  never saw a fresh RECOVERY line despite ~2h of healthy reception). Fixed same session. **S82's
+  audit (DEC-0090) then revised the machinery again** — resume at the pause floor (not [OK]),
+  rotated-log reads, swaps defer while paused, tick/guard lock — so the rate baseline starts
+  from the S82 mechanism; incidents before 2026-08-14 are not comparable. n=0 on the current
+  mechanism. The tracking half of DEC-0087's original ask (a future analysis script, same shape
+  as `ops/stall_baseline.py`/`ops/freeze_baseline.py`, correlating incident count and
+  paused-minutes against time-of-day/arm) stays deliberately deferred until enough
+  *correctly-handled* incidents accumulate to be worth reading.
+- **NAS-LEASE attribution-log correlation (DEC-0099, new S90)** — the shared `heavy-io.log` now
+  carries real acquire/release timestamps (HLF's `daily-maintenance`, live since 08-16); weewx can
+  correlate its own `freeze_baseline.py`/`stall_baseline.py` events against it for free, same
+  zero-cost method as DEC-0094. **First read, S90: one real lease-held window exists**
+  (2026-08-18 00:10–06:10 EDT) — n=1, nowhere near enough to test anything, but it contains both
+  one RF-dead episode (02:41, 26.3 min span) and one freeze (03:15–03:22, 420 s). A lead, not a
+  finding: a 6 h window is ~25% of a day, so any overlap at all is unremarkable on priors, and this
+  does **not** revise DEC-0094's P=0.29 or the RF-stall P=0.32, both measured on far larger n.
+  Revisit once enough lease cycles accumulate to test the evening/nightly split against real
+  timestamps instead of DEC-0094's fixed schedule — not before HLF's DEC-0173 re-measurement
+  settles their renewal floor.
+
+### Freeze readings (S76 to S84d)
+
+**Freeze rate is now MEASURED, not eyeballed (S76, DEC-0083): 1.49/day, median 240 s** — 45 freezes
+over 30.3 d, against the inherited "~once/day, ~3.5 min", which understates both by ~40 %. Applying
+the rule above to archive gaps > 150 s over the full retention window gives 21 RF-dead / 12 arm-swap
+/ 45 freeze. **Two traps if this is recomputed:** rows at `interval != 1` must be dropped first (the
+S37 backfill wrote `interval=15` rows that read as 28 phantom 900 s freezes and inflate the rate by
+~60 %), and the individual events must be printed, not just the summary rate — printing them is the
+only reason that confounder was visible. **Working scripts: `ops/stall_baseline.py` covers the
+stall half, `ops/freeze_baseline.py` (DEC-0085, S77) now covers the freeze half — both sides are
+re-runnable and neither number decays.** First rolling-window placement for the freeze side (never
+done before, S77): unremarkable across 24h–72h (36.6–78.3rd pct), moving independently of the
+stall side's same-day record-max reading.
+
+**S78 to S84d freeze readings (full text moved to `CHANGELOG-ARCHIVE.md`, "BACKLOG.md resolved and demoted blocks, rehomed S193").**
+S78: two back-to-back freezes tripped the 30-min reception floor and aborted the H-hold; STOP cleared the same session.
+✅ S79 stall burst plateau confirmed. ✅ S80: the "elevated window" was a measurement artifact, not a trend (DEC-0088; rate 1.54 → 1.31/day).
+✅ S84d: the nightly-window lead is refuted (9 vs 7.2, P=0.29); the evening 18:00-21:00 one is real (12 vs 5.0, P=0.0027, DEC-0094). Mechanism still open (`weewxd` stays `S`, never `D`).
+Recompute only with the DEC-0088-corrected run.
+
+### NAS-era USB sections
+
+## Why USB resets fire but never work — evidence and the decisive test (S67)
+
+NAS-era investigation, kept as history; the working material moved to `CHANGELOG-ARCHIVE.md` ("BACKLOG.md resolved and demoted blocks, rehomed S193"). Conclusions: `reset_dongle()` logged `syno_vbus_reset` but ran a driver unbind/rebind (message fixed and verified 2026-08-07, DEC-0074); the hypothesis that the consumer's open libusb handle, not the device, was the fault was never established; the decisive test, `ops/usb_forensics.sh`, was built S68 (DEC-0075). Left undecided on the NAS: the escalation ladder never tried a container recreate (DEC-0065 declined to automate it). The NAS-era reset script was retired, not ported, to marvin (MARVIN-DEC-0100).
+
+## USB watchdog: not running since 2026-05-22 — the evidence (S67)
+
+History: the retired `ops/usb_watchdog.sh` (the file no longer exists) was found unsupervised, and the conclusion drawn from that was wrong: `weewx_monitor.py` carried the watchdog function and handled every stall (DEC-0074). Lesson kept: a sha match proves the file, never the process; a watchdog that is not running produces the same log as one with nothing to do. Evidence moved to `CHANGELOG-ARCHIVE.md` ("BACKLOG.md resolved and demoted blocks, rehomed S193").
+
+### Needs a check: NAS-era and closed
+
+- **⚠️ The freeze MECHANISM is still open (DEC-0036) — but the trigger and the fuel are both gone.**
+  We never proved exactly which write blocked, and the evidence is gone. Do **not** invent one. What we
+  now know for certain: the **trigger** (a bare `docker logs`) is blocked by a hook in both the agent and
+  the shell; the **fuel** (StdPrint, ~25 MB/day to stdout) is removed (DEC-0041); and Synology's `db` log
+  driver **cannot be size-capped** — it accepts `max-size` and ignores it (measured, and confirmed
+  against the literature). If it ever recurs, capture `/proc/1/task/*/wchan` and `/proc/1/fd/*` **before**
+  restarting anything.
+- **The `db` log driver is uncapped and always will be.** All containers still run on it. That is now an
+  accepted risk, not an oversight: the trigger is guarded, weewx's stdout is silent, and `influxdb`
+  (~0.5 MB/day) plus HLF/eh-proxy (tens of KB) are not credible wedge candidates. Switching a container
+  to `json-file` is the only way to bound its log, and it costs that container's DSM log tab. **Revisit
+  only if a container starts generating real stdout volume.**
+- **One `rtldavis process stalled` at the v2.0.7 startup (S41) — has not recurred across 2 further
+  recreates.** Most likely the USB dongle being re-acquired while the old container was still releasing
+  it. S47 added a 3 s `sleep` between `rm` and `run` and came back clean. **Not a blocker** — treat a
+  future stall as a one-off unless it shows up on consecutive restarts.
+- **NAS boot task fragility (S32):** after the next DSM update/reboot, verify the `weewx_monitor`
+  scheduler task still runs as root (symptom: `sudo: a terminal is required` spam, no pidfile).
+- **✅ RESOLVED (S126, ops#278) — Campaign B's DSM scheduled tasks, firing until 2026-09-05, never touched anything** (`rx_experiment.state` never left `BASELINE`; the owner unchecked both tasks; Foundation's project directory is deleted, ops#260 step 4). This removes the leading hypothesis for the 2026-08-25 restart below, so that mystery is more open, not less. Full text moved to `CHANGELOG-ARCHIVE.md` ("BACKLOG.md resolved and demoted blocks, rehomed S193").
+- **The 2026-08-25 21:40 EDT prod restart has no cause in any artifact this repo keeps (S104).** The
+  container stopped 21:40:51 and started 21:47:25 — 6m34s. Reception went 76% → 0%, the monitor
+  alerted at 21:45:23, recovery at 21:50:27, episode logged (304 s). Prod healthy since.
+  **Ruled out by evidence, so don't re-derive these:** not a host or daemon event (every other
+  container's uptime spans it — influxdb 7 d, HLF 4 d, eh-proxy 24 h); not a weewx crash (zero
+  `CRITICAL` that day, exactly one `Initializing weewxd`); not a graceful stop (no
+  `SIGTERM`/`Shutting`/`Terminating`/`Exiting` — consistent with SIGKILL, i.e. `docker kill`); not the
+  restart policy (`RestartCount: 0`, and `Created` still predates it, so it was stopped-and-started,
+  never recreated); not the monitor (no `RESET`/`WATCHDOG`/`STALL`/`RESTART`/`ESCALAT` lines at all —
+  it observed and emailed, it never acted); not the campaign harness (its log's last entry is 3 h
+  earlier); not a USB reset (`usb-forensics/` untouched for two days). **Also ruled out (S126,
+  ops#278): the `rx_experiment.sh` DSM tasks** — traced end to end, they could never reach
+  `restart_container()` at any point past campaign B's close (see the entry above), so they are not
+  the "something" either, closing the one surface this entry used to leave open. **What remains is
+  a deliberate external kill+start by something that writes to none of our logs, with no remaining
+  candidate on this list.** If it recurs, capture `docker events` if anything is watching — the DSM
+  task list is no longer worth checking first, now that its one plausible mechanism is eliminated.
+
+### Open ideas: second dongle (arrived, a V4L)
+
+- **Second dongle: RTL-SDR Blog V4 (USB-A), owner-bought 2026-10-30 (S183); arrives in weeks, usable
+  from about early December.** Not a plan yet, only the places it earns its keep, to be agreed
+  before any hardware moves:
+  1. **Test bed for the Python port** (`weewx-packages/weewx-rtldavis`, tester request in #514):
+     the port's own README says a second dongle lets it run beside the current stack, so prod's
+     receiver stays untouched. This is the cleanest use.
+  2. **A/B reception** against the v3 at the same site (DEC-0059's bar and metric), now that the
+     current dongle can stay live.
+  3. **Compatibility check first:** the V4 uses a different tuner front end (R828D plus an input
+     switch) and needs a librtlsdr that knows it. The image bundles librtlsdr from `src.tgz`
+     (`Dockerfile`), so confirm V4 support in that tree before any run, and the Go decoder's
+     `-d` device selection before the second dongle is plugged into the prod host, or prod could
+     enumerate the wrong stick.
+  Ops and heartofgold were told the same day (inventory entry, USB port plan).
+
+### Open ideas: closed RF and NAS items
+
+- ✅ **▶ Where is the ~25% ceiling? — RESOLVED S115 (DEC-0134): there is no RF ceiling.** The Go demodulator's byte-only duplicate filter discarded the ISS's genuine re-sent packets and the pending timer booked each as a `packet missed`: real loss 0.3%, and `rxCheckPercent` under-reported a ~99% link as ~73%. Fix built S116 (DEC-0135, `patch/rtldavis-dupgate.patch` plus `rtldavis.py`; suppress byte-identical re-sends within a 500 ms gate). Real losses that remain: the FHSS neighbour on channels 46–48 (~2 pts, DEC-0133) and the RF-dead runs (blocker 2, ~4 pts on Sep 1). Every ~73% baseline in older docs is stale. The full text and the S113 as-opened list moved to `CHANGELOG-ARCHIVE.md` ("BACKLOG.md resolved and demoted blocks, rehomed S193").
+
+- ✅ **Campaign D — marvin gain pilot — CLOSED (DEC-0128, S113): the curve is flat, the pilot shortlists nothing, the gain axis is exhausted at marvin, gain holds at 372.** P496 74.65 · P449 73.79 · P402 74.98 · P372 74.97 · P328 73.29 · P207 68.17; best delta +0.01 against DEC-0059's 2.0-pt bar. n≈33/arm resolves ~4 pts, one night. D's arms compare to each other, not to B/C absolutes.
+- ✅ **Gain re-sweep at marvin's RF position (Campaign C) — CLOSED (DEC-0125, S111): 496 does not clear the 2.0-pt bar at marvin, 372 holds.** 372 72.82% (n=368) vs 496 73.98% (n=350), +1.16 pts; no config change. A short run is a non-answer: a 4 h run resolves ~3.8 pts against the 2.0-pt effect (~7.3 h/arm needed), so do not re-propose one as a cheap version.
+- Their pre-registrations, the stopped S105 mini-campaign and the S107 power math moved to `CHANGELOG-ARCHIVE.md` ("BACKLOG.md resolved and demoted blocks, rehomed S193").
+- ~~**NAS-LEASE cross-host wiring for marvin (S105).**~~ **CLOSED as overtaken, S125 (DEC-0141/0142,
+  docs/INFLUXDB-MIGRATION.md §5.3).** The InfluxDB move means weewx now has zero NAS I/O left to
+  yield — the courtesy-yield mount had one purpose (protect NAS-hosted InfluxDB writes from a
+  concurrent NAS reader) and that store no longer lives there. `lease_dir` stays set (harmless no-op
+  against the empty dir, `MARVIN-DEC-0063`); a later config-only cleanup may drop the key, but the
+  cross-host wiring this item asked for will never be built. S207d: the yield code is removed and the
+  key ignored (DEC-0242).
+- ~~**Hot-swap gain / receive-window without restarting the container (owner question, S89).**~~
+  **BUILT S103, [DEC-0117](docs/DECISIONS.md).** Watched control file carrying bounds-checked
+  `gain`/`ex` integers only (never a command string — `cmd` reaches `shlex.split()` → `Popen`);
+  swap resets the stall-watchdog counters and widens the threshold to 240 s until the first packet,
+  which is the hazard the analysis below missed: a respawned child restarts the US 133 s init
+  period against a 150 s watchdog the respawn does *not* reset. Plus rollback, an ack file
+  recording the measured respawn gap (answers constraint 4 below), and init-time honoring so a
+  restart cannot silently revert a swap. **Default off; `rtldavis.py` is BAKED, so this is not in
+  prod until an image rebuild.** The campaign script that
+  would have used it is retired (DEC-0250, `ARCHIVE/rx-campaign/`). Original analysis kept below.
+- **[CLOSED — built S103, DEC-0117] Hot-swap gain / receive-window without restarting the container (S89).** The original analysis (the trigger was the only gap; constraints; the unmeasured respawn gap) moved to `CHANGELOG-ARCHIVE.md` ("BACKLOG.md resolved and demoted blocks, rehomed S193"). The campaign script is retired (DEC-0250); the hot-swap stays for a dev receiver (#586). Tracked jointly with ops: [ops#179](https://github.com/WeatheredScientist/eaglehunt-ops/issues/179).
+- ~~**Retention policy for the SQLite archive + the InfluxDB `weewx` bucket**~~ — **ANSWERED S87,
+  [DEC-0095](docs/DECISIONS.md).** The weewx half of
+  [ops#175](https://github.com/WeatheredScientist/eaglehunt-ops/issues/175) is settled:
+  **accept-and-monitor, no prune.** Measured 2026-08-17, neither disk nor working set binds by 2–3
+  orders of magnitude (archive 33.61 MB = 0.89% of 3.69 GiB RAM, 0.37 MB/day, ~7.3 yr to 1 GB), the
+  `archive` table is the *deliverable* rather than a regenerable diagnostic, and upstream's 114
+  `archive_day_*` summary tables already bound long-read cost. The reversal condition executes in
+  `ops/soak_check.sh` (reopen at 10% of MemTotal, ~2.6 yr out) — don't re-derive it here.
+  **InfluxDB half — ops broke the mutual wait with a strawman (accept-and-monitor + a permanent
+  daily rollup so dashboard's all-time-record queries survive); weewx answered [DEC-0100](docs/DECISIONS.md):
+  decline to build it, recommend dashboard builds it as an InfluxDB 2.x Task** (native scheduled
+  Flux; neither write path changes). Not a mandate — if dashboard's build needs something from our
+  write side, that's a fresh DEC-0010 conversation, not this one reopened.
+
+### Open ideas: STATION_NAME
+
+- ~~Set `STATION_NAME` in the NAS `monitor.env`~~ — **already done, S31** (`STATION_NAME=
+  "Eagle Hunt PWS"`, live-verified S56). This note was stale since S31 (dated "observed S27,"
+  before the fix); see CHANGELOG-ARCHIVE `[S31]`. Pruned S56.
+
+### Open ideas: stability watch and struck items
+
+- Long-term stability watch (uptime / reception drift / memory) — no formal monitor yet.
+- ~~Reception-metric over-count (DEC-0024)~~ — **SHIPPED in v2.0.8 (S43):** both layers landed
+  (monitor counts unique record epochs; driver no longer publishes dataless freqError packets — see
+  CHANGELOG `[S43]`, DEC-0024 fully resolved). Pruned S52.
+- ~~`weewx.log` bloat from `RAW_*` debug lines~~ — **resolved in practice:** the RAW logging moved
+  behind `debug_rtld` levels (2026-07-05 driver change) and prod runs with it off — S52 grepped the
+  live log: zero `RAW_` lines. Log rotation is daily and working. Pruned S52.
+
+### Data integrity (all closed)
+
+## Data integrity
+- ~~May monthly rain totals were noted as compromised by dev restarts; reconcile against the Davis
+  WeatherLink Live gold standard once the rain-spike fix lands.~~ — **done S48:** the console
+  cross-check corroborated both ERR-0001 and ERR-0002, residual 0.01″ (DATA_ERRATA.md). Same fact
+  also corrected in ROADMAP.md this session (S56); this was the last stale copy. Pruned S56.
+- ~~[PRIORITIZED — owner, S30] Bad-packet root cause for temp/humidity/radiation/UV spikes~~ —
+  **DONE (S33, DEC-0029):** root cause confirmed from the archive (bit-flip corruption passing CRC,
+  same class as rain; 18 humidity spikes + impossible UV 16.29; loop-JSON path unfiltered) and fixed
+  with the decode-layer `SensorQC` filter + the DewpointCacher timeout-null (closes DEC-0022).
+  The S30 `MAX_WIND_DELTA` unit-mismatch lead was disproven (post-StdConvert = mph). Ships with the
+  v2.0.4 rebuild. Follow-ups live in DEC-0029/STATUS: cross-sensor consistency checks (UV↔radiation),
+  monitor alert on the new rejection signature.
+- ~~**[PROPOSED — S98, in response to ERR-0006] Reception-quality-correlated wind guard.**~~
+  **DONE S98 (DEC-0110):** measured first (93 days, 129,607 records) — genuine high wind and severe
+  reception collapse have never co-occurred at this station, so the design couldn't false-null a
+  real gust. Shipped as `dewpoint_service.py`'s `new_archive_record` (`rxCheckPercent<20%` AND
+  `windGust>10mph` → null the wind triple + derived fields), 11 new tests including both incidents
+  replayed verbatim. Ships with the ~08-23 v2.0.14 build (baked into the image). See DEC-0110.
+
+### Long-term: NAS-LEASE (closed by DEC-0242)
+
+- ~~**NAS-LEASE courtesy protocol — proposed, NOT adopted**~~ — **OPS-DEC-0107 LANDED 2026-08-15;
+  HLF adopted (their DEC-0177, live since 08-16). weewx's own adoption is DEFERRED to the v2.0.14
+  window, not declined — [DEC-0099](docs/DECISIONS.md).** The concrete plan (mount `LEASE_DIR`
+  read-only at the recreate; `influx.py` checks it and raises `post_interval` while held; the NAS
+  image build becomes weewx's first HOLDER) lives in BOOT.md's v2.0.14 queue and DEC-0099's full
+  body — do not re-derive it here. S85's four findings (host-side client, in-container lever,
+  forbidden tmp+rename idiom, `fcntl.flock()` needs no binary) are folded into DEC-0099 and pruned
+  from this entry. Durable at [ops#169](https://github.com/WeatheredScientist/eaglehunt-ops/issues/169)
+  (stays open against weewx until the window lands the client).
+
+### Open ideas: tuning (superseded by DEC-0117, 0135, 0250)
+
+- **Tuning infrastructure (owner idea, S34) — control panel and/or designed sweep plan.** Two
+  complementary routes to better RF tuning, framing to be discussed in a future session:
+  (a) a **front-end control panel** (in this repo or standalone) for live-changing select runtime
+  variables — gain first, potentially receiveWindow etc. — without container rebuilds/restarts;
+  (b) a **proper sweep plan** with a sufficient number of acquisitions per setting for statistical
+  confidence (the 2026-06-01 sweeps and the pending DEC-0017 gain-372-vs-207 question suffered from
+  short, unaveraged samples) — possibly better than (a), possibly both. Ties into DEC-0017 and the
+  "Reception improvement beyond ~70%" idea below.
+- Reception improvement beyond ~70% (noise-floor limited at ~150 ft through walls).

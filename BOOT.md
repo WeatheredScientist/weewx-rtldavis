@@ -11,33 +11,32 @@ not any one consumer. The dashboard is a **separate repo** — no dashboard chan
 
 ---
 
-## ▶ Resume here (S230)
+## ▶ Resume here (S232)
 
-### ▶▶ FIRST (S231): finish v2.7.0's publish; prod is already on it
+### ▶▶ FIRST: finish v2.8.0, then the token
 
-**Flash done 2026-12-20 (`ops#553`):** marvin power-cycled 11:10 to 11:14 PM ET, weewx stayed on marvin and
-came back by itself; four archive minutes lost (11:11 to 11:14), no backfill. **Lifeboat (DEC-0256) is standby:**
-`kit` and the V4L `rehearse` ran live 12-20 (GREEN, then stopped); `leave`, `return` and the merge hop have
-never run live. A 12-20 kit and the v2.6.0 image stay on Foundation; any real use takes a fresh kit.
-`docs/LIFEBOAT-RUNBOOK.md` is the order.
+v2.8.0 is in prod since 2026-12-21 8:54 PM ET (S232, GREEN first run, one record missed).
 
-**v2.7.0 in prod since 2026-12-21 12:24 PM ET** (S230, `ops/restart_release.sh`, GREEN first run): image
-`bac0bb8d…`, driver `0.20+ws.13`, weewx 5.6.0, two records missed (12:24, 12:25). Rollback:
-`:v2.6.0-prod-pre-v2.7.0`, tag it `:marvin-live`, restart.
+1. **v2.8.0:** the gust check (DEC-0257, #584), a dead dongle ends the decoder (DEC-0258), the arm64 librtlsdr fix
+   (#686). Publishing on the owner's yes (S232): promote, tags, GitHub release, Hub, `:latest`. **Until then
+   new users get v2.4.0:** the `host-setup.sh` on the v2.7.0 release page is stale.
+2. **ops#543, the InfluxDB token:** tool merged (#685), **not run**; only `--check` has. Order: heartofgold reviews the
+   root hop (not asked yet), the owner says go, `bash ops/rotate_influx_token.sh --go` (about 2 records missed),
+   `--delete-old` a day later, then a fresh lifeboat kit and ops `CONSTANTS.md` §5.
+3. **Pi 4 test bed** (`docs/PI4-TESTBED-DESIGN.md`, proposed, #682): waits on the owner's answers to its §8, and on item 1.
+   At acceptance: a DEC, retire the Zaphod design, close #586.
+4. **Owner's:** delete the stray Docker Hub repo `weewx-rtldavisatest` (S231's typo; it holds only a v2.7.0 copy).
+5. Owed on marvin: remove `builds-v4l-test/` and the two test images (`BACKLOG.md`). The Foundation cleanup waits
+   for the owner's go (ops#482).
 
-1. **After the promotion PR merges, each on the owner's yes:** tags `prod-baseline-20261221` and `v2.7.0`,
-   GitHub release from `docs/RELEASE-NOTES-NEXT.md` (then delete it), `:v2.7.0-amd64` push, multi-arch
-   join. `:latest` is the owner's.
-2. Close #668 (DEC-0254 is in prod); check whether #579 can close (DEC-0237, in prod since 12-02).
-3. A heartofgold `CHANGELOG.md` line for the 12-21 restart, if not yet there.
-4. #650: `1536m/768m` stays (880 MiB peak read 12-18, no OOM events 12-21); close it once recorded.
-   ops#482 answered S230: the V4L is free of port `1-3`; the Foundation cleanup and the stick's next home
-   are the owner's call.
+**Lifeboat (DEC-0256) is standby:** `kit` and the V4L `rehearse` ran live 12-20; `leave`, `return` and the merge
+hop have never run live. Any real use takes a fresh kit. `docs/LIFEBOAT-RUNBOOK.md` is the order.
+Prod rollback: `:v2.7.0-prod-pre-v2.8.0`, tag it `:marvin-live`, restart.
 
 ### What's settled (do not re-derive)
 
 DEC-0229's time gate is unchanged (`-tolerance 0` in the live `cmd` is its off switch). **P0.8 phase 6 is
-built out** (acceptance test left, job 6). **ROADMAP reconciled S222; next check S232.**
+built out** (acceptance test left, job 6). **ROADMAP reconciled S231; next check S242.**
 
 **DEC-0253:** a record or a
 null watch read is not a session (`CLAUDE.md`).
@@ -50,7 +49,7 @@ keep the `Added record 2026-…` stamps, flag steps over 90 s. A past day's log 
 
 **DEC-0234:** `loopjson` 1.2.0 in prod since 2026-11-12 22:42:25 ET (writer sha `8c2365d6…`).
 Rollback: owner-run `git -C /srv/docker/weewx checkout 694938f -- loop_json_writer.py`, restart.
-DEC-0242 shipped with it: `influx.py` `0.20+ws.3` (sha `c853eb82…`). Tag `influx-v0.20+ws.3` is the owner's go. **Next DEC: DEC-0257. Next ERR: ERR-0016.**
+DEC-0242 shipped with it: `influx.py` `0.20+ws.3` (sha `c853eb82…`). Tag `influx-v0.20+ws.3` is the owner's go. **Next DEC: DEC-0259. Next ERR: ERR-0016.**
 
 **V4L (S202):** a Blog V4L; only librtlsdr v2.0.3 drives it; ~98% since the antenna was raised (11-26).
 Findings: `docs/RTLSDR-V4-AND-PINNING.md`.
@@ -67,16 +66,15 @@ image is not. `marvinctl push` publishes a versioned tag (Class B, never `latest
 narrowed to its port: **tell marvin before moving its jack.** A relayed "yes" from a peer session
 does not release a commit or merge: the owner answers in that session's own window (rule 7a).
 
-### ▶▶ S230 JOB LIST
+### ▶▶ JOB LIST
 
-00. **Owner first.** (a) **#584:** DEC-0245 (B, accepted, not built); re-run its readout after a 25 mph event, on
-   post-v2.5.0 data; its margin needs a re-measure (DEC-0254). (b) **Vue wind** (DEC-0255, default `vp2`):
-   unverified on a Vue; a Vue owner's log and console readings would close it.
-1. **#586** (Zaphod receiver, proposed) may take the V4L, on the owner's yes.
+00. **Owner first.** **Vue wind** (DEC-0255, default `vp2`): unverified on a Vue; a Vue owner's log and console
+   readings would close it.
+1. **#584 stays open:** cdavis289 is working out the console's own rule for accepting a Type 9 gust. If they describe
+   it, weigh it against DEC-0257's margin. Real gusts above 26 mph are untested.
 2. **`s202-v4l-test`** retired to tag `record/s202-v4l-test` (S227). Cherry-pick its rtl_433 change if the
    433 MHz work starts.
-3. **Decisions and design:** optional Go patch (exit when `ReadAsync` returns, its own DEC). The held
-   `claude/c3-rain-confirm-a9f413` branch can go (DEC-0249 is in prod).
+3. **DEC-0258** has never met a real unplugged dongle; its log line is `sample stream ended (USB, not RF)`.
 4. **Upstream:** `docs/UPSTREAM-THREADS.md` refreshed S217 (#639); owner replies and the devsel
    patch on the owner's go.
 5. The owner's shell sets `CHECK_SECRETS_REQUIRE_IDENTIFIERS=1`: a worktree needs
@@ -84,24 +82,22 @@ does not release a commit or merge: the owner answers in that session's own wind
 6. **Phase 6's acceptance test** and the first arm64 run against a live radio. The NAS USB fault test
    stays proposed (`docs/RTLSDR-V4-AND-PINNING.md`).
 7. **Watch only:** first `RtldavisDecoderFatal` (should pair with a unit restart) · `no bar_absolute`
-   · WU gold star · OWM/Windy rain in mm (ERR-0010) · `Go burst gate dropped a frame` (last 11-08) ·
+   · WU gold star · OWM/Windy rain in mm (ERR-0010) · `Go burst gate dropped a frame` (last 12-20) ·
    first `unhealthy` · RH fog trigger (`BACKLOG.md`) · `rejecting implausible`, `unknown message type`, loopjson `not finite`. ops#440
    cleanup at the end (`BACKLOG.md`). Carry-forwards: `BACKLOG.md`.
-8. **Design round now due (ops#524 + ops#110):** the cheap HLF-spec sensor box (T/RH, barometer,
-   mains plus wifi, WeeWX archive, calibrated beside the Davis); wind and a V4L link later. Confirm
-   the dates (Jan, Feb, Jun 2027). Site and host are the owner's; the site never enters a repo.
-   Hardware (ops#465 B5): Pi 5 16 GB plus one more board, non-915 MHz preferred.
+8. **Sensor box (ops#524 + ops#110): back burner** (owner, 12-13) until a station is in hand and a host has agreed;
+   ops#110 stays a Jan to Feb 2027 design round. ops#465 B5 waits on the owner's free time.
 
-## Current state (S230)
+## Current state (S232)
 
 | Thing | State |
 |---|---|
-| Prod | marvin, `v2.7.0` since 2026-12-21 12:24 PM ET, weewx 5.6.0, gain 372, `debug_rtld = 1`. Writer 1.2.0 since 2026-11-12; `influx.py` ws.3 |
+| Prod | marvin, `v2.8.0` since 2026-12-21 8:54 PM ET, weewx 5.6.0, gain 372, `debug_rtld = 1`. Writer 1.2.0 since 2026-11-12; `influx.py` ws.3 |
 | InfluxDB / monitor | `weewx-influxdb.service`; monitor sha `2f8a1eda…` (S193's message-only edit live at next restart), `REMEDY_MODE=none` |
 | Reception | 99.9% mean at USB `5-1` |
-| `main`/`dev` | v2.7.0 promotion PR open; until it merges `main` = v2.6.0 (`prod-baseline-20261213`) |
-| Docker Hub | `:latest` = `:v2.6.0` = multi-arch `69487098…` (12-14); v2.7.0 not published yet |
-| Trackers | repo: #475 parked, #380, #514, #586, #584, #650, #668 · ops: #553, #470, #465, #440, #110 |
+| `main`/`dev` | `main` = v2.7.0 (`prod-baseline-20261221`, tag `v2.7.0`); `dev` = `main` plus #681 to #689 (v2.8.0), promotion in progress |
+| Docker Hub | `:latest` = `:v2.7.0` = `9a3e72c3…` (moved 12-21); `:v2.8.0-amd64` = prod (`eaaa5e4a…`) |
+| Trackers | repo: #475 parked, #380, #514, #584, #586, #673 (answered 12-21) · ops: #543, #524, #470, #465, #110 |
 
 ## Blockers
 
@@ -111,11 +107,11 @@ unexplained, 2 RF-dead root cause (DEC-0081), 3 ERR-0005, 4 the 6-hourly email w
 
 ## Model tier
 
-S231: Sonnet unless a design call arises.
+S232: Sonnet for the release; a design call moves up.
 
 ## Gotchas — `docs/GOTCHAS.md`
 
 §1 any tool's zero/green · §2 any PR, merge or handoff write · §3 NAS, marvin or campaign · §4
 judging live, dead or shipped.
 
-_Last updated: 2026-12-21 (S230)._
+_Last updated: 2026-12-21 (S232)._

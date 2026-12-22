@@ -57,7 +57,7 @@ kernel's TV driver from claiming it, lets your user open it, installs Docker if 
 creates a `weewx` folder, in the directory you run it from, with a `docker-compose.yml` and a `.env`.
 
 ```bash
-curl -fsSLO https://github.com/WeatheredScientist/weewx-rtldavis/releases/download/v2.7.0/host-setup.sh
+curl -fsSLO https://github.com/WeatheredScientist/weewx-rtldavis/releases/download/v2.8.0/host-setup.sh
 ```
 
 ```bash
@@ -80,7 +80,7 @@ cd weewx && docker compose up -d
 ```
 
 **4. Check it.** `tail -f logs/weewx.log` should show
-`driver version is 0.20+ws.13 (fork of 0.20, patched by WeatheredScientist -- not stock upstream)`,
+`driver version is 0.20+ws.14 (fork of 0.20, patched by WeatheredScientist -- not stock upstream)`,
 then an `rtldavis: US band, ISS channel 1, rain bucket 0` line, then, within about ten minutes, an
 `Added record` line and, once uploads are enabled, `Published record` lines. WeeWX does not log each
 reading.
@@ -139,8 +139,8 @@ Four numbers move independently:
 
 | What | Looks like | Moves when |
 |---|---|---|
-| Image tag | `v2.7.0` | every release, by the rule below |
-| Driver | `0.20+ws.13` | upstream's 0.20 plus this project's patch level; rises with every driver behavior change. The startup line says which one is running |
+| Image tag | `v2.8.0` | every release, by the rule below |
+| Driver | `0.20+ws.14` | upstream's 0.20 plus this project's patch level; rises with every driver behavior change. The startup line says which one is running |
 | Data contract | `loop_json_writer/1.1.0` | the shape or meaning of `loop-data.txt` and `current.json` changes (the `writer` key in both files) |
 | Extensions | `loopjson-v1.1.0`, `influx-v0.20+ws.2` | each extension releases on its own tag |
 
@@ -150,7 +150,7 @@ bump breaks one of those, a minor bump adds something or changes what a value me
 changes none of them. Pin a tag. `:latest` moves only after a release has run in production.
 
 The base system is recorded in each release's notes, not in the version number. The v2 images run Ubuntu 26.04,
-Python 3.14 and WeeWX 5.5. Up to v2.0.21 the major number tracked the base system (v1 was Ubuntu 22),
+Python 3.14 and WeeWX 5.6. Up to v2.0.21 the major number tracked the base system (v1 was Ubuntu 22),
 and no earlier tag was renumbered; the rule above starts at v2.1.0.
 
 Release notes are on the [Releases](https://github.com/WeatheredScientist/weewx-rtldavis/releases)

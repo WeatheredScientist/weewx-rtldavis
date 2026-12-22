@@ -72,8 +72,25 @@ def test_librtlsdr_pin_replaces_the_bundled_copy():
     order = [text.index(s) for s in (
         "tar zxf src.tgz", "rm -rf /tmp/src/librtlsdr ", "tar zxf /tmp/librtlsdr.tgz", "cmake ../",
         "test -f /usr/local/lib/librtlsdr.so.2.0.3",
-        'grep -q "Blog V4L" /usr/local/lib/librtlsdr.so.2.0.3')]
+        'grep -q "Blog V4L" /usr/local/lib/librtlsdr.so.2.0.3',
+        'grep -q "cb transfer status:" /usr/local/lib/librtlsdr.so.2.0.3')]
     assert order == sorted(order)
+
+
+def test_only_our_librtlsdr_is_installed_and_the_build_checks_it():
+    # Up to v2.7.0 apt's rtl-sdr brought librtlsdr0 2.0.2 along, and arm64's loader preferred it
+    text = _dockerfile()
+    code = "\n".join(ln for ln in text.splitlines() if not ln.lstrip().startswith("#"))
+    installs = re.findall(r"apt-get install -y(.*?)&&", code, re.S)
+    assert len(installs) == 2, installs
+    for block in installs:
+        assert not re.search(r"\b(rtl-sdr|librtlsdr\S*)", block), block
+    runtime = code[code.index(" AS minimal"):]
+    assert runtime.index("apt-get install") < runtime.index("RUN ldconfig && ")
+    lib = "/usr/local/lib/librtlsdr.so.2.0.3"
+    assert lib in runtime
+    with open(os.path.join(ROOT, "scripts", "smoke_image.sh")) as f:
+        assert 'want_lib="%s"' % lib in f.read(), "smoke_image.sh expects another librtlsdr"
 
 
 def test_dupgate_assertion_kept():

@@ -13,6 +13,10 @@ container). Everything marked *inferred* is reasoning from source that has not m
 > RTL-SDR Blog V4L (R828S), which the image's librtlsdr does not support. See the V4L addendum at
 > the end.
 
+> **2026-12-21 correction: §1's library table holds for amd64 only.** On arm64 the loader picked
+> Ubuntu's `librtlsdr0` 2.0.2 over the image's own build, in every release up to v2.7.0, so a V4L is
+> not expected to work there. The apt copy was not harmless; the Dockerfile no longer installs it.
+
 1. **The image already supports the V4. No image change is needed for it, and the v3 path is
    untouched.** BOOT's lead ("needs librtlsdr newer than bookworm's 0.6.0") is true of bookworm hosts
    and wrong for this image, which builds osmocom librtlsdr v2.0.2+2.
@@ -278,7 +282,8 @@ after, and prod's start line checked for the v3.
 - **The #514 A/B.** Same-host runs need A to D first. cdavis289's run used `-d <serial>` on the Go
   decoder, which this bug ignores; their result still stands if each container saw one stick.
   Mentioning it upstream is the owner's call.
-- **The apt `rtl-sdr` duplicate in the image:** a cleanup, not a V4 matter.
+- **The apt `rtl-sdr` duplicate in the image:** removed 2026-12-21; on arm64 it was the copy in use
+  (see the correction at the top).
 
 ## As built (S201a, after the owner's "Approve both")
 
