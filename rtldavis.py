@@ -163,6 +163,9 @@
 #               lost dongle counts as a decoder exit and is logged as USB, not as an RF stall.
 #               Each decoder gets its own stderr queue.
 #   2026-12-21  ws.13 -> ws.14 for the v2.8.0 release.
+#   2026-12-22  #584 (no version bump until the next release): a sharp rise in wind is held
+#               for message 9 and dropped only if the station's own gust is lower; a lone
+#               spike the station confirms is published and logged (DEC-0259).
 #
 #   Full narrative, rationale and upstreaming status: CHANGES-FROM-UPSTREAM.md.
 #   Some of these fixes are offered upstream; this fork ships them in the meantime.
@@ -635,8 +638,8 @@ SENSOR_QC_DEFAULTS = {
 # so they describe the link, not the frame's contents.
 FRAME_WEATHER_KEYS = (
     'temperature', 'humidity', 'wind_speed', 'wind_dir', 'wind_speed_ec',
-    'wind_speed_raw', 'wind_gust_10', 'uv', 'solar_radiation', 'rain_rate',
-    'temp_1', 'temp_2', 'humid_1', 'humid_2',
+    'wind_speed_raw', 'wind_gust_10', 'wind_gust_10_raw', 'uv', 'solar_radiation',
+    'rain_rate', 'temp_1', 'temp_2', 'humid_1', 'humid_2',
 )
 
 # DEC-0203 (#394): the battery-low flag is bit 3 of the condemned frame's own
@@ -670,6 +673,110 @@ GUST10_MAX_GAP_S = 15          # nor with a longer hole in it: a front can hide 
 GUST10_MIN_COVERAGE = 0.9      # of the frames the transmitter sends
 GUST10_MARGIN = 10 * MPH_TO_MPS
 GUST10_MARGIN_SHARE = 0.5      # of the gust; the larger margin applies
+
+
+# DEC-0259 (#584): message 9 is the station's own record of its strongest wind, so a received
+# reading above it was damaged on the way here. A sharp rise waits for that proof. Its shape
+# alone never drops it: real gusts can be one packet long.
+WIND_HOLD_MIN = 8 * MPH_TO_MPS      # slower readings are never held or flagged
+WIND_HOLD_SHARE = 0.4               # sharp: the reading before is under this share of it
+WIND_HOLD_S = 120                   # then it is published unconfirmed
+WIND_GUST_ALIVE_S = 300             # no stored gust for this long: none to wait for
+WIND_KEYS = ('wind_speed', 'wind_dir', 'wind_speed_ec', 'wind_speed_raw')
+
+
+class WindHold(object):
+    """Holds a sharp rise in wind until the station's next stored gust (DEC-0259). Pure logic,
+    no I/O; the caller supplies a monotonic clock. Every doubt publishes the reading."""
+
+    def __init__(self, period=3.0):
+        self.period = period      # seconds between the wind transmitter's frames
+        self._heard = None        # time of the last frame that carried wind
+        self._last = None         # last published speed
+        self._gust = None         # (time, raw speed) of the last stored gust
+        self._held = []           # readings waiting: dicts of WIND_KEYS + time, lone
+        self._newest = None       # the last reading taken
+        self._runs = []           # the last three distinct readings, for the lone-spike flag
+
+    def _missed(self, now):
+        return self._heard is None or now - self._heard > 1.2 * self.period
+
+    def heard(self, now):
+        """A frame arrived with no new wind reading: a repeat, or one QC rejected."""
+        self._heard = now
+
+    def reading(self, data, now):
+        """Take one reading that passed QC. Return (held, lone): whether to hold it, and the
+        published lone spike this reading completes, or None."""
+        speed, missed = data['wind_speed'], self._missed(now)
+        self._heard = now
+        entry = {k: data.get(k) for k in WIND_KEYS}
+        entry.update(time=now, lone=False)
+        age = None if self._gust is None else now - self._gust[0]
+        held = (not missed and self._sharp(self._last, speed)
+                and age is not None and age <= WIND_GUST_ALIVE_S
+                and not (age <= WIND_HOLD_S and self._gust[1] >= data['wind_speed_raw']))
+        entry['held'] = held
+        self._newest = entry
+        if held:
+            self._held.append(entry)
+        else:
+            self._last = speed
+        return held, self._lone(entry, missed)
+
+    @staticmethod
+    def _sharp(before, speed):
+        # The epsilon keeps 8 mph itself in, despite float rounding.
+        return (before is not None and speed >= WIND_HOLD_MIN - 1e-6
+                and before < WIND_HOLD_SHARE * speed)
+
+    def _lone(self, entry, missed):
+        if missed:
+            self._runs = []
+        elif self._runs:
+            run = self._runs[-1]
+            # The transmitter can send one reading twice: still one spike.
+            if len(run) == 1 and all(run[0][k] == entry[k]
+                                     for k in ('wind_speed_raw', 'wind_dir')):
+                run.append(entry)
+                return None
+        self._runs = self._runs[-2:] + [[entry]]
+        if len(self._runs) < 3:
+            return None
+        before, spike, after = (run[0]['wind_speed'] for run in self._runs)
+        if not (self._sharp(before, spike) and self._sharp(after, spike)):
+            return None
+        run = self._runs[1]
+        if any(e['held'] for e in run):
+            run[0]['lone'] = True       # logged if the station confirms it
+            return None
+        return run[0]
+
+    def stored_gust(self, raw, now):
+        """Message 9's gust. Return (confirmed, dropped) readings. Zero means ten calm
+        minutes, but also a station that never fills the field in, so it counts only after
+        a gust that was not zero."""
+        if raw == 0 and self._gust is None:
+            return [], []
+        self._gust = (now, raw)
+        confirmed = [e for e in self._held if e['wind_speed_raw'] <= raw]
+        dropped = [e for e in self._held if e['wind_speed_raw'] > raw]
+        self._release(confirmed)
+        self._held = []
+        return confirmed, dropped
+
+    def expired(self, now):
+        """Readings that waited too long; the caller publishes them."""
+        out = [e for e in self._held if now - e['time'] > WIND_HOLD_S]
+        self._held = [e for e in self._held if now - e['time'] <= WIND_HOLD_S]
+        self._release(out)
+        return out
+
+    def _release(self, entries):
+        for e in entries:
+            e['held'] = False
+        if entries and entries[-1] is self._newest:
+            self._last = entries[-1]['wind_speed']
 
 
 class GustSupport(object):
@@ -735,6 +842,7 @@ class SensorQC(object):
             self.limits.update(limits)
         self.reseed_seconds = reseed_seconds
         self.gust_support = gust_support or GustSupport()   # DEC-0245
+        self.wind_hold = WindHold()                         # DEC-0259
         self._baseline = {}  # key -> (value, time of last accepted or resynced)
 
     def check_bounds(self, key, value):
@@ -1871,6 +1979,7 @@ class RtldavisDriver(weewx.drivers.AbstractDevice, weewx.engine.StdService):
         self.channels = channels
         # 2.5625 s for channel 1, 62.5 ms more per channel
         gust_support.period = 2.5 + 0.0625 * channels['wind_channel']
+        self._sensor_qc.wind_hold.period = gust_support.period
         # Which anemometer feeds the wind channel (DEC-0255). vp2, the default, keeps
         # the Envoy speed table and the Pro direction formula.
         anemometer_type = str(stn_dict.get('anemometer_type', 'vp2')).strip().lower()
@@ -2001,6 +2110,7 @@ class RtldavisDriver(weewx.drivers.AbstractDevice, weewx.engine.StdService):
                    (' + '.join(proofs), ', '.join(sorted(nulled))))
             if 'wind_speed' in data:
                 qc.gust_support.note(None, time.monotonic())   # received, not accepted
+                qc.wind_hold.heard(time.monotonic())
             return True
         # Every value is in bounds, so only the delta test is left to run.
         for key in qc.limits:
@@ -2017,7 +2127,7 @@ class RtldavisDriver(weewx.drivers.AbstractDevice, weewx.engine.StdService):
         # (DEC-0245). Not proof against the frame: only the gust goes.
         mono = time.monotonic()
         if 'wind_speed' in data:
-            qc.gust_support.note(data['wind_speed'], mono)
+            self._hold_wind(data, mono)
         if data.get('wind_gust_10') is not None:
             reason = qc.gust_support.check(data['wind_gust_10'], mono)
             if reason is not None:
@@ -2026,6 +2136,58 @@ class RtldavisDriver(weewx.drivers.AbstractDevice, weewx.engine.StdService):
                        (data['wind_gust_10'], reason))
                 data['wind_gust_10'] = None    # null-on-rejection, DEC-0006
         return False
+
+    _late_wind = ()       # held readings now cleared, to publish (DEC-0259)
+
+    def _hold_wind(self, data, now):
+        """DEC-0259: hold a sharp rise until the station's next stored gust confirms or
+        contradicts it. Readings to publish late wait in _late_wind for genLoopPackets."""
+        hold, support = self._sensor_qc.wind_hold, self._sensor_qc.gust_support
+        late = hold.expired(now)
+        if data['wind_speed'] is None:          # rejected above
+            hold.heard(now)
+            support.note(None, now)
+        else:
+            speed = data['wind_speed']
+            held, lone = hold.reading(data, now)
+            if held:
+                support.note_repeat(now)        # received; its speed counts once confirmed
+                for k in WIND_KEYS:
+                    if k in data:
+                        data[k] = None
+            else:
+                support.note(speed, now)
+            if lone is not None:
+                self._log_lone_spike(lone)
+        if data.get('wind_gust_10_raw') is not None:
+            confirmed, dropped = hold.stored_gust(data['wind_gust_10_raw'], now)
+            late += confirmed
+            for e in dropped:
+                logerr("wind_speed: rejecting implausible value %s (%s mph raw, but the station's "
+                       "own strongest wind is %s mph raw -- damaged reading, not weather; "
+                       "DEC-0259)" % (e['wind_speed'], e['wind_speed_raw'],
+                                      data['wind_gust_10_raw']))
+        for e in late:
+            support.note(e['wind_speed'], now)
+            if e['lone']:
+                self._log_lone_spike(e)
+        self._late_wind = (*self._late_wind, *late)
+
+    @staticmethod
+    def _log_lone_spike(entry):
+        loginf("wind_speed: lone spike of %.0f mph published; the readings on both sides are "
+               "under %d%% of it (a gust, or a bad station reading; DEC-0259)" %
+               (entry['wind_speed'] / MPH_TO_MPS, WIND_HOLD_SHARE * 100))
+
+    def _late_wind_packets(self):
+        """The held readings now cleared, as wind-only packets stamped now: one confirmed
+        after its archive record closed goes into the next (DEC-0259)."""
+        late, self._late_wind = self._late_wind, ()
+        for e in late:
+            packet = {k: e[v] for k, v in self.sensor_map.items() if v in WIND_KEYS}
+            packet['dateTime'] = int(time.time() + 0.5)
+            packet['usUnits'] = weewx.METRICWX
+            yield packet
 
     def _data_to_packet(self, data):
         frame_corrupt = self._sensor_qc_enabled and self._apply_sensor_qc(data)
@@ -2576,6 +2738,8 @@ class RtldavisDriver(weewx.drivers.AbstractDevice, weewx.engine.StdService):
                         if pkt_key != self._last_pkt:
                             self._last_pkt = pkt_key
                             packet = self._data_to_packet(data)
+                            for late in self._late_wind_packets():
+                                yield late
                             if packet is not None:
                                 dbg_parse(3, "pkt= %s" % packet)
                                 yield packet
@@ -2586,6 +2750,7 @@ class RtldavisDriver(weewx.drivers.AbstractDevice, weewx.engine.StdService):
                             # as received (DEC-0245).
                             if 'wind_speed' in data and self._sensor_qc_enabled:
                                 self._sensor_qc.gust_support.note_repeat(time.monotonic())
+                                self._sensor_qc.wind_hold.heard(time.monotonic())
                             dbg_parse(3, "ignoring repeat packet %s" % pkt_key)
                     elif lines:
                         # NOTE (S24 L6): effectively unreachable -- PacketFactory
@@ -2853,6 +3018,8 @@ class RtldavisDriver(weewx.drivers.AbstractDevice, weewx.engine.StdService):
                 gust_raw = pkt[3]  # mph
                 gust_index_raw = pkt[5] >> 4    # its age, in 20-packet periods
                 gust_sector_raw = pkt[5] & 0xF  # its direction: raw byte >> 4
+                if data['channel'] == self.channels['wind_channel']:
+                    data['wind_gust_10_raw'] = gust_raw     # for WindHold (DEC-0259); not mapped
                 # Only the channel that carries the wind (DEC-0247, like message 1
                 # above): an ISS with a separate anemometer, or any other
                 # transmitter, does not own this gust.

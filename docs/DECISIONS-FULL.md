@@ -14619,7 +14619,7 @@ It depends on librtlsdr's wording. A `ReadAsync` that returns without the line s
 
 ## DEC-0259 — A wind reading is dropped only when the station's own stored gust contradicts it; a lone spike is flagged, not dropped (S233)
 
-**Status:** Accepted (owner's "Agree" in chat, 2026-12-22); not built · **Date:** 2026-12-22 (S233, Opus 5.6) · **Prompted by:** #584, ERR-0012, ERR-0014 · **Adds to:** DEC-0257 (unchanged) · **Applies:** DEC-0006 · **Leaves alone:** DEC-0029's wind step limit · **Design:** `docs/DAVIS-PARITY-DESIGN.md` §3.3
+**Status:** Accepted (owner's "Agree" in chat, 2026-12-22); built S233, not released · **Date:** 2026-12-22 (S233, Opus 5.6) · **Prompted by:** #584, ERR-0012, ERR-0014 · **Adds to:** DEC-0257 (unchanged) · **Applies:** DEC-0006 · **Leaves alone:** DEC-0029's wind step limit · **Design:** `docs/DAVIS-PARITY-DESIGN.md` §3.3
 
 ### Decision
 

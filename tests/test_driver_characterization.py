@@ -36,7 +36,10 @@ from conftest import DEFAULT_CHANNELS, make_driver
 # interpolation adds 60 DEBUG lines (dbg_parse "rx0=..."); nothing else moved.
 # Changed again in S228 (DEC-0254, #668): that correction uses the gust's own sector, so the
 # same values move, the W10 DEBUG line gains gust_sector_raw, and one rx0= line goes.
-EXPECTED_SHA256 = "d83831448033348fbb7b7710f639e9a3178958a52119841373af145a9706e588"
+# Changed again in S233 (DEC-0259, #584): the stream's random winds jump sharply, so readings
+# above the station's own stored gust are held, then dropped (23 ERROR lines), and message 9's
+# data dict gains wind_gust_10_raw; nothing else moved.
+EXPECTED_SHA256 = "843267c3f8535a7c45ff8760ac3068f38a1b849d0160b3f0590d386e0d204f8c"
 
 T0 = 1_800_000_000.0
 MSG_TYPES = [0x8, 0x8, 0xA, 0xA, 0xE, 0xE, 0x5, 0x4, 0x6, 0x9, 0x2, 0x7, 0x3, 0xC,

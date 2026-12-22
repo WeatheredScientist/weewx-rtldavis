@@ -1,7 +1,7 @@
 # Should this driver match a Davis console, or beat it?
 
 **Status:** Evaluation. The owner has settled one point: we keep our own false-gust check. §3.3's rule for
-bad wind readings is agreed (DEC-0259) and not built. The rest is open.
+bad wind readings is agreed and built (DEC-0259), not released. The rest is open.
 **Date:** 2026-12-21, updated 2026-12-22 with two console lookups (§6) and an injected-fault test (§5.2) · **Prompted by:** #584
 **Touches:** DEC-0029, DEC-0245, DEC-0251, DEC-0254, DEC-0255, DEC-0257, DEC-0259, `docs/INTERFACES.md`
 
@@ -110,6 +110,10 @@ in a separate packet. A real sample can never be higher than that.
 It waits for the next stored gust, then is published or dropped. After two minutes without one, it is
 published. All other wind goes straight through.
 
+Two conditions were added when it was built. If no stored gust has arrived for five minutes, nothing is
+held, because there is nothing to wait for. A stored gust of zero counts only after one that was not
+zero, because some stations may never fill that field in.
+
 **The flag** marks a published reading of 8 mph or more when the readings on both sides are under 40% of it.
 
 **What the saved packets show** (a prototype outside the driver, one packet at a time):
@@ -122,6 +126,10 @@ published. All other wind goes straight through.
 | False samples dropped, 12 to 117 mph raw, stored gust unaffected | At least 96% at every size, for one bad packet and for two in a row |
 | Real readings of 8 mph or more that the flag would mark | 0 of 3,371 |
 | False spikes from calm that the flag would mark | 99.9% or more, 12 to 40 mph raw |
+
+**As built** (the driver itself, same packets): 44 real readings held and none dropped. Every wind and
+`windGust10` value matches the old driver's. In 24 of 13986 minutes the peak differs, because a held
+reading counts in the minute it is cleared. At least 95.6% of false samples were dropped at every size.
 
 The false samples that still get through arrive beside missed packets or in stronger wind. That is on purpose:
 when in doubt, publish.
