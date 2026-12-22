@@ -7,6 +7,15 @@ Nothing here is rewritten — text moves, history stays greppable.
 
 ---
 
+## [S231] — 2026-12-21 — Docket cleared by child sessions; `:latest` = v2.7.0. No prod change
+
+- #584: the driver nulls `windGust10` when the wind received over the last 11 minutes cannot support it (DEC-0257, #687); ships in the next image.
+- The arm64 image loads our librtlsdr v2.0.3 instead of Ubuntu's 2.0.2 (apt `rtl-sdr` dropped, checked in the build and the smoke test); `host-setup.sh` installs the current release instead of v2.4.0, and a test compares every version pin (#686). Not released.
+- `ops/rotate_influx_token.sh`, a one-command InfluxDB write-token rotation (#685): prepared, not run.
+- The monitor units (ops and public example) drop `Wants=`, so starting the monitor no longer starts weewx (ops#558, #681).
+- `docs/DECODER-EXIT-DESIGN.md`: the Go exit-on-`ReadAsync` patch is dropped for a small driver change (DEC-0258, #684). `docs/PI4-TESTBED-DESIGN.md` proposes a Pi 4 test bed for the V4L (#682). ROADMAP reconciled, next check S242; BACKLOG watches swept (#683).
+- Docker Hub `:latest` moved to v2.7.0 (owner). The first try hit a zsh modifier (`$R:latest`) and created a stray public repo, `weewx-rtldavisatest`; the owner deletes it. Closed #579 and #650; replies posted on #514, #584 and #673. 13 merged branches cleared.
+
 ## [S230] — 2026-12-21 — v2.7.0 published
 
 - Promoted to `main` (#679), tags `v2.7.0` and `prod-baseline-20261221`, GitHub release, Hub `:v2.7.0` joined multi-arch (`9a3e72c3…`). Closed #668. Answered `eaglehunt-ops#558` (nothing needs the monitor's `Wants=weewx.service`). `:latest` not moved (owner's).

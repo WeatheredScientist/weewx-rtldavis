@@ -11,18 +11,19 @@ not any one consumer. The dashboard is a **separate repo** — no dashboard chan
 
 ---
 
-## ▶ Resume here (S233)
+## ▶ Resume here (S234)
 
-### ▶▶ FIRST (S234): the InfluxDB token, then the Pi 4 test bed
+### ▶▶ FIRST (S235): delete the old InfluxDB token, then the Pi 4 test bed
 
-S233 built DEC-0259's bad-wind rule (#697, #698, #699): on `dev`, not released, no prod change. Nothing is in flight.
+S234 replaced weewx's InfluxDB write token (ops#543; #701, #702) and answered #673. DEC-0259's bad-wind rule is on `dev`, not released.
 **Watch for a windy day** (job 1): its packet log rotates off marvin, so ask the owner to copy it soon after.
 
-1. **Marvin powers off Tue 2026-12-22, 8:10 PM ET** (ops#555, may be called off): no deploy, restart or token rotation
-   from 8:00 PM until the all-clear there. No lifeboat. Afterwards check that weewx came back.
-2. **ops#543, the InfluxDB token:** tool merged (#685), **not run**; only `--check` has. Order: heartofgold reviews the
-   root hop (not asked yet), the owner says go, `bash ops/rotate_influx_token.sh --go` (about 2 records missed),
-   `--delete-old` a day later, then a fresh lifeboat kit and ops `CONSTANTS.md` §5.
+1. **After marvin's power-off test** (Tue 2026-12-22, 8:10 PM ET, ops#555): once the all-clear is posted, check that weewx
+   came back. No deploy, restart or token step from 8:00 PM until then.
+2. **ops#543, the last step:** weewx writes on `sha256-61568236`; the leaked `sha256-ef8e9af8` has been **off, not deleted**,
+   since 12-22 5:41 PM ET. From 12-23, 5:45 PM ET: look for refused logins in the `weewx-influxdb` log, then the owner runs
+   `bash ops/rotate_influx_token.sh --delete-old` (cannot be undone). Then a fresh lifeboat kit (the staged one holds the
+   old token) and the row in ops `CONSTANTS.md` §5.
 3. **Pi 4 test bed** (`docs/PI4-TESTBED-DESIGN.md`, proposed, #682): waits on the owner's answers to its §8;
    the arm64 image it needs is out.
    At acceptance: a DEC, retire the Zaphod design, close #586.
@@ -92,16 +93,16 @@ does not release a commit or merge: the owner answers in that session's own wind
 8. **Sensor box (ops#524 + ops#110): back burner** (owner, 12-13) until a station is in hand and a host has agreed;
    ops#110 stays a Jan to Feb 2027 design round. ops#465 B5 waits on the owner's free time.
 
-## Current state (S233)
+## Current state (S234)
 
 | Thing | State |
 |---|---|
 | Prod | marvin, `v2.8.0` since 2026-12-21 8:54 PM ET, weewx 5.6.0, gain 372, `debug_rtld = 1`. Writer 1.2.0 since 2026-11-12; `influx.py` ws.3 |
 | InfluxDB / monitor | `weewx-influxdb.service`; monitor sha `2f8a1eda…` (S193's message-only edit live at next restart), `REMEDY_MODE=none` |
 | Reception | 99.9% mean at USB `5-1` |
-| `main`/`dev` | `main` = v2.8.0 (`prod-baseline-20261221b`, tag `v2.8.0`); `dev` = `main` plus DEC-0259 (`rtldavis.py`, `influx.py`) and docs |
+| `main`/`dev` | `main` = v2.8.0 (`prod-baseline-20261221b`, tag `v2.8.0`); `dev` = `main` plus DEC-0259 (`rtldavis.py`, `influx.py`), the token tool and docs |
 | Docker Hub | `:latest` = `:v2.8.0` = `9bc4ef14…` (12-21); `-amd64` = prod (`eaaa5e4a…`) |
-| Trackers | repo: #475 parked, #380, #514, #584, #586, #673 (answered 12-21) · ops: #543, #524, #470, #465, #110 |
+| Trackers | repo: #475 parked, #380, #514, #584, #586, #673 (new user installing) · ops: #543, #524, #470, #465, #110 |
 
 ## Blockers
 
@@ -111,11 +112,11 @@ unexplained, 2 RF-dead root cause (DEC-0081), 3 ERR-0005, 4 the 6-hourly email w
 
 ## Model tier
 
-S234: Sonnet for the token rotation; a design call moves up.
+S235: Sonnet for the token deletion; a design call moves up.
 
 ## Gotchas — `docs/GOTCHAS.md`
 
 §1 any tool's zero/green · §2 any PR, merge or handoff write · §3 NAS, marvin or campaign · §4
 judging live, dead or shipped.
 
-_Last updated: 2026-12-22 (S233)._
+_Last updated: 2026-12-22 (S234)._

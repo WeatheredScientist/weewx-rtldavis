@@ -93,14 +93,16 @@ That is the install. WeeWX records to `weewx-data/archive/weewx.sdb` every five 
 
 Set `WEEWX_DRIVER=simulator` in `.env` before the first start: made-up weather, so you can wire up
 uploads or a dashboard now. With no USB device at all, also comment out the `devices:` lines in
-`docker-compose.yml`. When the radio arrives, delete `weewx-data/weewx.conf`, remove the line, and
-start again.
+`docker-compose.yml`. When the radio arrives, run `docker compose down`, remove the line, put back any
+`devices:` lines you commented out, delete `weewx-data/weewx.conf` and `weewx-data/archive/weewx.sdb`
+(the made-up records), and start again.
 
 ## Something wrong?
 
 | You see | Do |
 |---|---|
 | `not a device node` and the container restarts | The container sees no RTL2832U. Plug the dongle in; with `docker run`, pass `--device /dev/bus/usb`; a VM needs a USB controller with the dongle attached |
+| `logs/weewx.log` does not exist | WeeWX stopped before it could write it. `docker compose logs --tail 30` says why: a `seed: ERROR` line names a value in `.env` to fix, and `not writable` means `PUID`/`PGID` do not own `weewx-data/`. Then `docker compose up -d` again |
 | `usb_claim_interface error -6` or `Device or resource busy` | The kernel TV driver has the dongle. Re-run the setup script, then reboot. If `doctor` says another program holds it, stop that program |
 | `Permission denied` opening the dongle | The udev rule did not apply. Re-run the setup script, unplug and re-plug; check `PUID`/`PGID` in `.env` match `id -u` and `id -g` |
 | Driver line appears, no `LOOP` after ten minutes (that is, no `Added record` line in `weewx.log`) | Radio, not software. Check the USB cable and re-plug; antenna vertical and away from the computer; band and channel match the ISS; try `-gain 0` (auto) in `[Rtldavis]` |
