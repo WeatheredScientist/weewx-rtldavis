@@ -79,10 +79,33 @@ load_state() { STATE_JSON=$("${MC[@]}" cat "$T/$STATE" </dev/null 2>/dev/null ||
 state() { printf '%s\n' "$STATE_JSON" | sed -n "s/.*\"$1\": \"\([0-9a-z-]*\)\".*/\1/p"; }
 need_id() { [[ "$1" =~ ^[0-9a-f]{16}$ ]] || fail "$T/$STATE does not name $2 authorization; bring it to a session"; }
 
-# `influx auth` subcommands print raw tokens, so they run in a shell inside the container that keeps
-# all of their output there and lets only the status word out.
+# auth_api METHOD [ID [STATUS]]: one request to InfluxDB's authorizations API, made inside the container
+# with the CLI's own operator login. Only the HTTP code comes out: the answer's body holds raw tokens,
+# and the login goes from a shell builtin to curl's stdin, never onto a command line.
+auth_api() {
+    local body=
+    [ -z "${3:-}" ] || body="-H 'Content-Type: application/json' -d '{\"status\":\"$3\"}'"
+    {
+        cat <<'EOF'
+t=$(awk '/^[[:space:]]*\[/ { k = ""; a = 0 }
+    /^[[:space:]]*token[[:space:]]*=/ { k = $0; sub(/^[^"]*"/, "", k); sub(/".*/, "", k) }
+    /^[[:space:]]*active[[:space:]]*=[[:space:]]*true/ { a = 1 }
+    a && k != "" { print k; exit }' "${INFLUX_CONFIGS_PATH:-/etc/influxdb2/influx-configs}")
+EOF
+        printf '%s\n' "printf 'header = \"Authorization: Token %s\"\\n' \"\$t\" | curl -s --max-time 15 -o /dev/null -w '%{http_code}' -K - -X $1 $body http://localhost:8086/api/v2/authorizations${2:+/$2} 2>/dev/null"
+    } | "${MC[@]}" exec "$INFLUX" -- sh
+}
+# `influx auth active` and `influx auth inactive` send no login in the CLI prod has (they are defined
+# without the login options, so the server answers "token required"): those two go through the API.
+# `influx auth delete` works. Its output stays in the container, because it prints the raw token.
 auth_do() {      # auth_do active|inactive|delete ID
-    printf 'influx auth %s --id %s > /dev/null 2>&1\n' "$1" "$2" | "${MC[@]}" exec "$INFLUX" -- sh
+    local code
+    if [ "$1" = delete ]; then
+        printf 'influx auth delete --id %s > /dev/null 2>&1\n' "$2" | "${MC[@]}" exec "$INFLUX" -- sh
+        return
+    fi
+    code=$(auth_api PATCH "$2" "$1") || true
+    [ "$code" = 200 ] || { echo "  InfluxDB answered HTTP ${code:-nothing} to setting $2 $1" >&2; return 1; }
 }
 # auth_status ID: active, inactive, or absent. Fails when InfluxDB cannot be asked, so that an outage
 # is never read as "the token is gone".
@@ -150,7 +173,9 @@ preflight() {
     fi
     "${MC[@]}" exec "$INFLUX" -- influx bucket list --org eaglehunt --name weewx </dev/null >/dev/null 2>&1 \
         || fail "the InfluxDB CLI inside $INFLUX does not answer (its operator config is what mints and revokes)"
-    echo "  no campaign; the InfluxDB CLI answers"
+    code=$(auth_api GET) || true
+    [ "$code" = 200 ] || fail "InfluxDB's authorizations API answered HTTP ${code:-nothing} to the operator login, so the old token could not be turned off"
+    echo "  no campaign; the InfluxDB CLI and its authorizations API answer"
     live=$(conf_fp "$LIVE")
     base=$(conf_fp "$BASE")
     [ -n "$live" ] && [ -n "$base" ] || fail "could not read one token fingerprint from each config"
@@ -218,7 +243,7 @@ case "$MODE" in
     reactivate() {
         auth_do active "$old_id" || true
         [ "$(auth_status "$old_id" || true)" = active ] && echo "The old token is active again." >&2 \
-            || echo "The old token could NOT be reactivated: --rollback tries again as root." >&2
+            || echo "The old token could NOT be reactivated: --rollback tries again." >&2
     }
     auth_do inactive "$old_id" || true
     if [ "$(auth_status "$old_id" || true)" != inactive ]; then
@@ -240,8 +265,16 @@ case "$MODE" in
 --rollback)
     load_state
     [ -n "$STATE_JSON" ] || fail "no rotation is in progress, so there is nothing to roll back"
+    old_id=$(state old_id)
     new_id=$(state new_id)
-    step "root hop: reactivate the old token and put it back in both configs (one ssh marvin-sudo)"
+    need_id "$old_id" "the old"
+    st=$(auth_status "$old_id") || fail "could not ask InfluxDB about the old token; nothing was changed"
+    if [ "$st" = inactive ]; then
+        step "reactivate the old token"
+        need_weewx_write "$old_id" "the old"
+        auth_do active "$old_id" || fail "the old token could not be reactivated; the configs were left alone"
+    fi
+    step "root hop: put the old token back in both configs (one ssh marvin-sudo)"
     root_half rollback
     [ "$(conf_fp "$LIVE")" = "$(state old_fp)" ] || fail "the live conf does not read back as the old token"
     restart_weewx

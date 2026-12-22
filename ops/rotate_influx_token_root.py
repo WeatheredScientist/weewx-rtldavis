@@ -19,7 +19,8 @@ place, in order; every step is safe to repeat, and a failure leaves the old toke
   5. Back both configs up into conf-archive/ and replace the one token line in each, as t-weewx,
      keeping owner and mode. If either write fails, both files get the old token back.
 
-rollback: reactivate the old token and put it back in both configs. It restarts nothing. The state
+rollback: put the old token back in both configs. The Mac half has turned it on again first (the
+CLI's `auth active` sends no login, so it cannot be done here). It restarts nothing. The state
 file sits where the weewx container can write, so the token it names must first prove to be the old
 one: able to write the weewx bucket and nothing else, with the recorded fingerprint.
 
@@ -450,7 +451,7 @@ def rollback():
     if not write_only(old, weewx_bucket_id()) or fp(old['token']) != state.get('old_fp'):
         raise Stop('the state file names a token that is not the old weewx write token; nothing was changed')
     if old.get('status') != 'active':
-        influx('auth', 'active', '--id', old['id'])
+        raise Stop('the old token is not active, so it was not put back; run the whole --rollback from the Mac')
     if not can_write(old['token'], BUCKET):
         raise Stop('the old token cannot write %s; the configs were left alone' % BUCKET)
     for path in (LIVE, BASE):
