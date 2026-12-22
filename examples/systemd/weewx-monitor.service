@@ -13,7 +13,6 @@ Description=weewx-rtldavis monitor (alerts by email)
 # Ordering only: the monitor must keep running when weewx is down, since
 # that is when it is useful.
 After=weewx-rtldavis.service
-Wants=weewx-rtldavis.service
 
 [Service]
 Type=simple
