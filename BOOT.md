@@ -70,8 +70,9 @@ does not release a commit or merge: the owner answers in that session's own wind
 
 00. **Owner first.** **Vue wind** (DEC-0255, default `vp2`): unverified on a Vue; a Vue owner's log and console
    readings would close it.
-1. **#584 stays open:** cdavis289 is working out the console's own rule for accepting a Type 9 gust. If they describe
-   it, weigh it against DEC-0257's margin. Real gusts above 26 mph are untested.
+1. **#584 stays open** (`docs/DAVIS-PARITY-DESIGN.md`): we keep our own false-gust check; our 6313 recorded a false
+   gust. Waiting on cdavis289 (firmware emulator) for a packet format: show the owner any extract first. Owner's: the
+   five gust readings in its §6, on the wind correction. Real gusts above 26 mph are untested.
 2. **`s202-v4l-test`** retired to tag `record/s202-v4l-test` (S227). Cherry-pick its rtl_433 change if the
    433 MHz work starts.
 3. **DEC-0258** has never met a real unplugged dongle; its log line is `sample stream ended (USB, not RF)`.
