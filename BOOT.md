@@ -72,7 +72,8 @@ does not release a commit or merge: the owner answers in that session's own wind
    readings would close it.
 1. **#584 stays open** (`docs/DAVIS-PARITY-DESIGN.md`): we keep our own false-gust check; our 6313 recorded a false
    gust. Waiting on cdavis289 (firmware emulator) for a packet format: show the owner any extract first. The
-   6313 corrects wind speed, close to our table (§6): keep the table. Real gusts above 26 mph are untested.
+   6313 corrects wind speed, close to our table (§6): keep the table. §3.3 proposes a bad-wind rule: owner to agree
+   before any code. Real gusts above 26 mph are untested.
 2. **`s202-v4l-test`** retired to tag `record/s202-v4l-test` (S227). Cherry-pick its rtl_433 change if the
    433 MHz work starts.
 3. **DEC-0258** has never met a real unplugged dongle; its log line is `sample stream ended (USB, not RF)`.
