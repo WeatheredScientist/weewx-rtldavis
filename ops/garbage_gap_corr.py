@@ -19,6 +19,7 @@ two kinds of line are read, everything else is ignored:
 
   <date> <time>,ms user.rtldavis ERROR <key>: rejecting implausible value ...
   <date> <time>,ms user.rtldavis ERROR unknown message type 0x<n>
+  (but not the DEC-0245 gust rejects: a bad station reading, not a bad frame)
   <date> <time>,ms weewx.manager INFO Added record <date> <time> ... to database ...
 
 From marvin, with no shell on the host, fetch the extracts with the read-only
@@ -53,6 +54,9 @@ import re
 import sys
 
 LINE = re.compile(r"^(\S+) (\S+),\d+ (\S+) (\w+) (.*)$")
+# The gust check's reject line (#584): a bad reading taken on the station, in a frame that was
+# received correctly. A bounds reject of the same field carries DEC-0029 and still counts.
+STATION_GUST = "DEC-0245"
 RECORD = re.compile(r"Added record (\S+ \S+) ")
 
 
@@ -66,6 +70,8 @@ def parse(paths: list[str]) -> tuple[list[tuple[dt.datetime, str]], list[dt.date
                 if not m:
                     continue
                 src, msg = m[3], m[5]
+                if STATION_GUST in msg:
+                    continue
                 if src == "user.rtldavis" and ("rejecting" in msg or "unknown message type" in msg):
                     when = dt.datetime.strptime(m[1] + " " + m[2], "%Y-%m-%d %H:%M:%S")
                     rejections.append((when, msg))

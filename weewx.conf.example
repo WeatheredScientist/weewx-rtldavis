@@ -123,6 +123,10 @@ version = 5.5.2
     #qc_temp_2_max_delta = 4.0
     #qc_humid_1_max_delta = 10.0
     #qc_humid_2_max_delta = 10.0
+    # The station's own 10-minute gust (windGust10) is nulled when it beats the
+    # strongest wind received in the last 11 minutes by more than this many m/s
+    # (10 mph) or half the gust, whichever is larger (DEC-0245).
+    #qc_wind_gust_10_margin = 4.47
     # solar_radiation and rain_rate have bounds but no delta, so no key.
 
     # Optional keys, all off by default. Shown commented out with the driver's real default.
