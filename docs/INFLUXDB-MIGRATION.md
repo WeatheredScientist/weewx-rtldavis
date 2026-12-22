@@ -30,7 +30,7 @@ the gitignored local-infra doc and in the sibling repos' private constants.
 | Env | `DOCKER_INFLUXDB_INIT_*` (setup-mode vars, ignored once initialised) — **values never read; they are the admin password + operator token** | inspect, keys only |
 | Org / buckets | `eaglehunt` · `weewx` (retention 0) · `eh_rollup` (retention 0, dashboard DEC-0266) · system `_monitoring`, `_tasks` | dashboard `influx/README.md`, metrics bucket ids |
 | Task | `eh-daily-rollup` (dashboard-owned, nightly 05:15 UTC = 01:15 EDT, inside the task store) | dashboard `influx/README.md` |
-| Tokens (fingerprints only) | weewx write `sha256-ef8e9af8` · eh-proxy read · event-detect read `weewx` + rw `eh_rollup` `sha256-15442ba6` · CLI operator config in `influx-configs` | ops `CONSTANTS.md` §5, `marvinctl conf … Influx` |
+| Tokens (fingerprints only) | weewx write `sha256-ef8e9af8` (replaced 2026-12-22 by `sha256-61568236`, S234) · eh-proxy read · event-detect read `weewx` + rw `eh_rollup` `sha256-15442ba6` · CLI operator config in `influx-configs` | ops `CONSTANTS.md` §5, `marvinctl conf … Influx` |
 
 | Consumer (all on marvin) | Where the URL lives | Repoint = |
 |---|---|---|

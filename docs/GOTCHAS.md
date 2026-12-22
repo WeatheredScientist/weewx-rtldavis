@@ -325,6 +325,9 @@ alone did not catch.
   Influx` came back with `token = <REDACTED:...>` but a real LAN IP in `server_url` unredacted,
   reaching this session's transcript. Don't trust this command to fully protect a section with
   more than one sensitive-shaped key; the fix is heartofgold's own tool, filed not fixed here.
+- **`influx auth active` and `influx auth inactive` always fail in `influxdb:2.7.12`'s CLI** (S234): they
+  are defined without the login options, so the server answers `token required`. `list`, `create` and
+  `delete` work. Use `PATCH /api/v2/authorizations/<id>` (`auth_api` in `ops/rotate_influx_token.sh`).
 - **The container's plain `python3` lacks `configobj`** (and presumably other weewx deps) — only
   importable via `/opt/weewx-venv/bin/python3`, the venv weewx itself runs from (S136). A one-off
   script piped into `marvinctl exec ... -- python3` fails with `ModuleNotFoundError` on anything
