@@ -1,24 +1,27 @@
 # Should this driver match a Davis console, or beat it?
 
-**Status:** Evaluation for the owner. Nothing is decided or built, and no driver change is proposed yet.
-**Date:** 2026-12-21 · **Prompted by:** #584 · **Touches:** DEC-0029, DEC-0245, DEC-0251, DEC-0254,
-DEC-0255, DEC-0257, `docs/INTERFACES.md`
+**Status:** Evaluation. The owner has settled one point: we keep our own false-gust check. The rest is open,
+and no driver change is proposed yet.
+**Date:** 2026-12-21, updated 2026-12-22 with the first console lookup (§6) · **Prompted by:** #584
+**Touches:** DEC-0029, DEC-0245, DEC-0251, DEC-0254, DEC-0255, DEC-0257, `docs/INTERFACES.md`
 
 ## 1. Answer
 
 **Match Davis on what a reading means. Do not make the console the target for rejecting bad readings.**
 
-- **Match** the conversions: the wind speed correction, direction, temperature, humidity, rain counts and
-  rain rate. Davis knows its sensors, and we have no better source.
+- **Match** the conversions: direction, temperature, humidity, rain counts and rain rate. Davis knows its
+  sensors, and we have no better source. The **wind speed correction** is open: our one reading from a Davis
+  console shows no sign of it.
 - **Aim higher** where the right answer is known without a console: false readings, missed packets and
-  damaged packets. A console that shows a false 58 mph gust is not worth copying.
+  damaged packets. Our own Davis console recorded a false gust as real, so copying it would copy the fault.
 - **Do not claim to be closer to the real weather.** We and the console hear the same sensors. Nothing we do
   can fix a worn anemometer or a sheltered site. The claim we can earn is "fewer false readings, and no real
   ones lost."
 
-For `windGust10`, keep today's check. If the console's own rule becomes known, treat it as evidence to test,
-not as a replacement. That is weaker than what we wrote on #584, where we said we would rather match the
-console than keep our margin.
+For `windGust10`, we keep our own check. That is now our
+[stated position on #584](https://github.com/WeatheredScientist/weewx-rtldavis/issues/584#issuecomment-7938698050),
+replacing the earlier one that we would rather match the console. The older console's rule, if it becomes
+known, is evidence to test, not a replacement.
 
 ## 2. "Match" and "better" are different tests
 
@@ -46,11 +49,11 @@ receiver), **reported** (one user, method not known) or **unknown**.
 
 | Output | What we do now | What the console does | Do |
 |---|---|---|---|
-| Wind speed correction | A table by raw speed and direction (`calc_wind_speed_ec`); none for `anemometer_type = vue` | Documented: a cup setting of small, large or other, where "other" applies no correction [2][3]. Observed: our table was read out of a Davis Envoy. Unknown: that Envoy's cup setting, and whether a 6313 applies the same table | **Match** |
+| Wind speed correction | A table by raw speed and direction (`calc_wind_speed_ec`); none for `anemometer_type = vue` | Documented: a cup setting of small, large or other, where "other" applies no correction [2][3]. Observed: our table was read out of a Davis Envoy. Unknown: that Envoy's cup setting. One 6313 reading shows no sign of a correction (§6) | **Open** until §6's next lookup |
 | Wind direction | VP2: 9 to 351 degrees, skipping the vane's dead band. Vue: full circle. None when calm | Reported by protocol researchers [4], not by Davis. Archive direction is one of 16 points [2]; ours is a vector average in degrees | **Match** the conversion, **leave** the finer average |
 | Average wind | WeeWX's average of received samples, 1-minute records here | Documented: average over the archive interval, in whole mph [2] | **Leave alone** |
-| Archive gust `windGust` | Highest received sample in the record. The station's own gust is not used | Documented: "highest wind speed over the archive interval" [2], with no word on the source. Reported (#584): the station's stored gust can raise it, after a qualification test | **Leave alone**; see 3.1 |
-| 10-minute gust `windGust10` | The station's stored gust, corrected at its own direction, nulled when received wind cannot support it | Documented: a 10-minute gust and its direction exist in the live data [2]. Unknown: whether it is filtered, and what happens to 58 or 117 mph | **Improve**; see 3.2 |
+| Archive gust `windGust` | Highest received sample in the record. The station's own gust is not used | Documented: "highest wind speed over the archive interval" [2], with no word on the source. Reported (#584, emulated firmware): the station's stored gust can raise it, after a qualification test | **Leave alone**; see 3.1 |
+| 10-minute gust `windGust10` | The station's stored gust, corrected at its own direction, nulled when received wind cannot support it | Documented: a 10-minute gust and its direction exist in the live data [2]. Unknown: whether it is filtered, and what an older console does with 58 or 117 mph | **Improve**; see 3.2 |
 | Rain | Counter steps of 0.01 in or 0.2 mm; damaged steps rejected, real jumps recovered once confirmed | Documented: clicks per interval [2]. Unknown: its handling of damaged counts | **Match** the total, **improve** the rejection |
 | Rain rate | The station's own rate; the record holds the average | Documented: the station computes it from the time between tips and resets it after about 15 minutes [1]. The archive holds the **highest** rate, not the average [2] | **Match** the live value, **document** the archive difference |
 | Temperature, humidity | Decoded as sent; the record holds the average | Documented: archive temperature is the average or the final value, by a setting; humidity is the final value [2]. Offsets are set by the user | **Match** the decoding, **leave** the averaging |
@@ -58,7 +61,7 @@ receiver), **reported** (one user, method not known) or **unknown**.
 | Heat index, dew point, ET | WeeWX's formulas | Documented: Davis's own formulas [1] | **Leave alone** |
 | Archive interval | Any; 60 s here | Documented: 1, 5, 10, 15, 30, 60 or 120 minutes on a VP2 [2] | **Leave alone** |
 | Missed packets | No value; the live file keeps the last one for up to 5 minutes, then drops it | Documented: a VP2 console dashes out missing readings after 10 minutes without packets [3] | **Improve** (already done) |
-| Bad readings | Sensor limits, step limits, whole-packet rejection, gust check; each logged | Unknown. Davis's protocol manual describes no rejection rule | **Improve**, judged by known faults |
+| Bad readings | Sensor limits, step limits, whole-packet rejection, gust check; each logged | Observed: a 6313 recorded a false station gust as real (§6). Davis's protocol manual describes no rejection rule | **Improve**, judged by known faults |
 
 ### 3.1 The archive gust
 
@@ -87,10 +90,10 @@ driver on 2026-12-21, from calm air at one wind direction:
 | Sample and stored gust agree, 43 mph raw and up | Both nulled |
 
 The middle row has happened here. On 2026-12-03 the station reported a false 28 mph in calm air, in both the
-sample and the stored gust (ERR-0014), and it was corrected by hand. Matching a console would probably not
-help, because the two readings support each other. A better rule might: one high sample with calm on both
-sides, about 2.5 s apart, is suspicious. But a rule like that can also delete a real gust, which is why §5
-sets the pass mark first.
+sample and the stored gust (ERR-0014), and it was corrected by hand. Matching our 6313 would not have helped:
+it recorded a false gust then too (§6). A better rule might: one high sample with calm on both sides, about
+2.5 s apart, is suspicious. But a rule like that can also delete a real gust, which is why §5 sets the pass
+mark first.
 
 ## 4. Who gains and who loses
 
@@ -115,8 +118,8 @@ packets for the same period, and clocks within a few seconds.
 **We already own a Davis receiver.** A WeatherLink Console (6313) hears the same station. It is not a
 Vantage Pro2 console, so it can answer "do we match a 6313?", and only hint at the older one. Its guide says
 it stores 1- to 60-minute records locally, 5 by default, and shows any past day on its Data tab [7].
-We found no documented way to copy those records off the device. The WeatherLink service gives a free account
-the latest 15-minute record and no history; paid tiers add both [8].
+Two lookups are done (§6). We found no documented way to copy those records off the device. The WeatherLink
+service gives a free account the latest 15-minute record and no history; paid tiers add both [8].
 
 One weak result exists: in July the console's total since May 1 and ours balanced to 0.01 in, but only after
 1.14 in of rain we had missed was estimated from other data (`docs/DATA_ERRATA.md`).
@@ -171,46 +174,80 @@ processing differences in §3.
 
 | Source | Settles |
 |---|---|
-| **On hand** | Injected faults, replay, the 6313's response to our known false gusts, rain totals |
-| **Needs cdavis289** | The older console's gust rule, and its answer to 58 and 117 mph. We have asked how the firmware is run and read; no reply as of 2026-12-21. Their finding is one user's until we know that |
+| **On hand** | Injected faults, replay, the 6313's wind correction and its response to known false gusts, rain totals |
+| **Needs cdavis289** | The older console's gust rule, and its answer to 58 and 117 mph |
 | **Needs a Vue owner** | Vue wind speed and direction |
 | **Needs a purchase** | A Vantage Pro2 console with a data logger (its live data includes the 10-minute gust [2]); any reference instrument; a paid WeatherLink tier |
 | **Cannot be verified here** | Gusts over 26 mph until we get some; whether one past spike was real; being closer to the real weather in general |
 
-**A deadline:** the ten days of detailed packets behind these numbers (2026-12-04 to 12-13) are in log files
-that rotate after 30 days. The first is deleted at midnight ending 2027-01-03, ET. We did not check whether
-another copy exists.
+**What cdavis289 has.** They run the original Vantage Pro2 Wireless 3.88 console firmware in an emulator, feed it
+live or recorded packets with their arrival times, and read the results from its memory
+([their reply](https://github.com/WeatheredScientist/weewx-rtldavis/issues/584#issuecomment-7937934636)). So the
+calculations are Davis's own, but the emulator has not been checked against a physical console, and results
+from it stay "reported" until it is. They want to replay the 58 and 117 mph gusts, which needs the packets
+before and after, because the rule depends on what came earlier. We have
+[offered extracts](https://github.com/WeatheredScientist/weewx-rtldavis/issues/584#issuecomment-7938714216) of our
+own packets.
 
-## 6. Smallest useful first experiment
+**Our packets are saved.** The logs for 2026-12-03 to 12-13 are copied to the owner's NAS, in
+`Projects/weewx-rtldavis/packet-logs-2026-12/`, so the originals can rotate away. Only 12-04 to 12-13 hold every
+packet.
 
-**Look up two known false gusts on the 6313.** It costs nothing, changes nothing and takes the owner about ten
-minutes: open the console's Data tab, pick the day, and read the high wind around each time.
+## 6. Experiments with the console we own
 
-| When (ET) | What our archive had | What the console's answer means |
+### Done: two known false gusts
+
+The owner read the 6313's high wind for two false gusts on 2026-12-22:
+
+| When (ET) | Our archive | 6313 | Meaning |
+|---|---|---|---|
+| 2026-12-03, 8:37 AM | 28 mph in calm air, sent by the station | 24 mph | It accepted the station's false gust |
+| 2026-10-31, 10:04 AM | 30 mph in a light breeze; the station's own stored gust said 4 | 3 mph, from the north | Consistent with an error on our receiving side, as ERR-0012 recorded |
+
+This is two events on one console model. On 12-03 the sample and the stored gust were both false, so the
+reading cannot show which one the console used.
+
+**It also raised a question about the wind correction.** Working back from our 28 mph at 203.7 degrees gives a
+raw speed of 25 mph, so our table added 3. The console showed 24, below both. That fits a console that applies
+no correction, but the last 1 mph is unexplained and the raw packet was not logged.
+
+### Next, still free: does the 6313 correct wind speed?
+
+Five real gusts from the saved packets, each clearly the strongest wind within 10 minutes either side, at
+directions where our table adds 2 or 3 mph. The station's stored gust never beat the raw value:
+
+| When (ET) | Raw: no correction | Ours: corrected |
 |---|---|---|
-| **2026-12-03, 8:37 AM** (check 8:30 to 8:50) | 28 mph in calm air, sent by the station | **About 28:** the 6313 accepts a false station gust, so matching it means repeating it. **25 or 26:** it accepts it without our wind correction. **5 or less:** something kept it out, and the console's rule deserves real effort |
-| **2026-10-31, 10:04 AM** (check 10:00 to 10:10) | 30 mph in a light breeze; the station's own stored gust said 4 | **5 or less:** the damage was on our side, as we recorded. **About 30:** our diagnosis was wrong |
+| 2026-12-06, 9:32 PM | 11 mph | 13 mph |
+| 2026-12-07, 1:17 AM | 10 mph | 12 mph |
+| 2026-12-07, 3:44 AM | 11 mph | 13 mph |
+| 2026-12-13, 12:41 PM | 12 mph | 14 mph |
+| 2026-12-13, 1:13 PM | 13 mph | 16 mph |
 
-It is two events on one console model, so it is a strong hint and not proof. On 12-03 the sample and the
-stored gust were both false, so the console's number cannot show which of them it used. If the console was off or missed
-packets then, the answer is "no result", not "rejected".
+**How to read them:** open the console's Data tab and pick the day. The tab shows only the values chosen with
+its data symbol, so turn on high wind there first [7]. Take the highest value within 5 minutes of each time.
 
-**Then, still free:** copy the ten days of logs somewhere safe, and run §5.2 on them. That gives the first
-measured false-reading rate for the check we already ship.
+**Decided in advance:** a reading counts for whichever column it is nearer, and a tie counts for neither. Four or
+more of five for one column settles it for the 6313. Fewer means no result, and we look at more gusts.
+
+If the 6313 does not correct, that alone is no reason to drop our table. It came from another Davis receiver, and
+neither console can say which is nearer the real wind. It would mean "match Davis" has two answers here, and
+the owner would choose one or offer a setting.
+
+**After that:** run §5.2 on the saved packets, for the first measured false-reading rate of the check we ship.
 
 ## 7. Questions only the owner can answer
 
-1. **Is the goal in §1 right:** Davis's meaning for each reading, our own standard for false ones?
-2. **What does the 6313 show at the two times in §6?**
+1. **Is the goal in §1 right:** Davis's meaning for each reading, our own standard for false ones? The second
+   half is settled for gusts; the general rule is not.
+2. **What does the 6313 show for the five gusts in §6?**
 3. **When a lone spike could be real or false, which mistake is worse:** publishing a false gust or losing a
    real one? This sets any rule for the 10 to 40 mph gap.
-4. **Should we correct what we told #584?** Suggested wording: we would like to know the console's rule and will
-   test it, but we may not adopt it.
-5. **Is any purchase worth it?** My recommendation is no until the lookup and the replay are done.
+4. **Is any purchase worth it?** The recommendation is no until the second lookup and the replay are done.
 
 ## Sources
 
-Read 2026-12-21. Our own figures come from the driver code, the DEC entries above and `docs/DATA_ERRATA.md`.
+Read 2026-12-21 and 12-22. Our own figures come from the driver code, the DEC entries above and `docs/DATA_ERRATA.md`.
 
 1. Davis, [Application Note 28, Derived Variables, Rev G](https://shop.lambrecht.net/cdn/shop/files/App_Note_28_Rev_G_Derived_Variables.pdf) (reseller's copy).
 2. Davis, [Serial Communication Reference Manual 2.6.1](https://www.davisinstruments.com/support/weather/download/VantageSerialProtocolDocs_v261.pdf), pp. 20, 26, 31 to 33, 42.
