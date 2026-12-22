@@ -13,17 +13,17 @@ not any one consumer. The dashboard is a **separate repo** — no dashboard chan
 
 ## ▶ Resume here (S232)
 
-### ▶▶ FIRST: finish v2.8.0, then the token
+### ▶▶ FIRST (S233): the InfluxDB token, then the Pi 4 test bed
 
-v2.8.0 is in prod since 2026-12-21 8:54 PM ET (S232, GREEN first run, one record missed).
+S232 shipped and published v2.8.0 (12-21): prod, GitHub release, Hub, `:latest`. Nothing is in flight.
 
-1. **v2.8.0:** the gust check (DEC-0257, #584), a dead dongle ends the decoder (DEC-0258), the arm64 librtlsdr fix
-   (#686). Publishing on the owner's yes (S232): promote, tags, GitHub release, Hub, `:latest`. **Until then
-   new users get v2.4.0:** the `host-setup.sh` on the v2.7.0 release page is stale.
+1. **Marvin powers off Tue 2026-12-22, 8:10 PM ET** (ops#555, may be called off): no deploy, restart or token rotation
+   from 8:00 PM until the all-clear there. No lifeboat. Afterwards check that weewx came back.
 2. **ops#543, the InfluxDB token:** tool merged (#685), **not run**; only `--check` has. Order: heartofgold reviews the
    root hop (not asked yet), the owner says go, `bash ops/rotate_influx_token.sh --go` (about 2 records missed),
    `--delete-old` a day later, then a fresh lifeboat kit and ops `CONSTANTS.md` §5.
-3. **Pi 4 test bed** (`docs/PI4-TESTBED-DESIGN.md`, proposed, #682): waits on the owner's answers to its §8, and on item 1.
+3. **Pi 4 test bed** (`docs/PI4-TESTBED-DESIGN.md`, proposed, #682): waits on the owner's answers to its §8;
+   the arm64 image it needs is out.
    At acceptance: a DEC, retire the Zaphod design, close #586.
 4. **Owner's:** delete the stray Docker Hub repo `weewx-rtldavisatest` (S231's typo; it holds only a v2.7.0 copy).
 5. Owed on marvin: remove `builds-v4l-test/` and the two test images (`BACKLOG.md`). The Foundation cleanup waits
@@ -95,8 +95,8 @@ does not release a commit or merge: the owner answers in that session's own wind
 | Prod | marvin, `v2.8.0` since 2026-12-21 8:54 PM ET, weewx 5.6.0, gain 372, `debug_rtld = 1`. Writer 1.2.0 since 2026-11-12; `influx.py` ws.3 |
 | InfluxDB / monitor | `weewx-influxdb.service`; monitor sha `2f8a1eda…` (S193's message-only edit live at next restart), `REMEDY_MODE=none` |
 | Reception | 99.9% mean at USB `5-1` |
-| `main`/`dev` | `main` = v2.7.0 (`prod-baseline-20261221`, tag `v2.7.0`); `dev` = `main` plus #681 to #689 (v2.8.0), promotion in progress |
-| Docker Hub | `:latest` = `:v2.7.0` = `9a3e72c3…` (moved 12-21); `:v2.8.0-amd64` = prod (`eaaa5e4a…`) |
+| `main`/`dev` | `main` = v2.8.0 (`prod-baseline-20261221b`, tag `v2.8.0`); `dev` = `main` plus docs |
+| Docker Hub | `:latest` = `:v2.8.0` = `9bc4ef14…` (12-21); `-amd64` = prod (`eaaa5e4a…`) |
 | Trackers | repo: #475 parked, #380, #514, #584, #586, #673 (answered 12-21) · ops: #543, #524, #470, #465, #110 |
 
 ## Blockers
@@ -107,7 +107,7 @@ unexplained, 2 RF-dead root cause (DEC-0081), 3 ERR-0005, 4 the 6-hourly email w
 
 ## Model tier
 
-S232: Sonnet for the release; a design call moves up.
+S233: Sonnet for the token rotation; a design call moves up.
 
 ## Gotchas — `docs/GOTCHAS.md`
 

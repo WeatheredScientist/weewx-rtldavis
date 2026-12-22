@@ -124,7 +124,7 @@ S210c; their full text, with every PR and issue number, is `docs/ROADMAP-ARCHIVE
       prod since 2026-12-21 8:54 PM ET** (S232: DEC-0257, DEC-0258, the arm64 librtlsdr fix #686).
       Before it: v2.7.0 (12-21, S230: DEC-0254, DEC-0255), v2.6.0 (12-13,
       DEC-0249 and weewx 5.6.0) and v2.5.0 (12-02, DEC-0235, DEC-0237, DEC-0238's librtlsdr v2.0.3,
-      which drives a Blog V4L). `:latest` = `:v2.7.0` since 2026-12-21. **Left:** the first arm64 run against a live radio (README says
+      which drives a Blog V4L). `:latest` = `:v2.8.0` since 2026-12-21. **Left:** the first arm64 run against a live radio (README says
       smoke-tested until then). Each release carries a one-line reason for its number; a major needs
       the owner's explicit yes (DEC-0246). Per-release detail: archive Blocks 3 and 9.
 - [x] **Phase 3 — tests that cannot fail, then the bugs they hide** (#456, S159, PR #464; audit 32's
