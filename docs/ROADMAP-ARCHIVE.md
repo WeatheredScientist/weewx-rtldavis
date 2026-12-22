@@ -970,3 +970,64 @@ in the guardrail section. Next check: S222.)
   line: DEC-0230, DEC-0231, DEC-0239 (CI and tier gates), DEC-0236 and #586 (`BOOT.md` job 2), C1
   (held) and C4 (accepted, DEC-0229) of the outside review. Not added: #475 (parked), #514 and #380
   (watches), ops#465 (weewx's part is done: DEC-0243, DEC-0244).
+
+## Block 9 (S231) — Text replaced by the S231 reconciliation
+
+_From `docs/ROADMAP.md` at `512af45`, verbatim: the banner, the S222 guardrail entry, P0.8 phase 2 and
+P3's INTERFACES bullet._
+
+_Banner:_
+
+**Last updated:** 2026-12-08 (S222 — **scheduled full reconciliation, on time**: six lines moved, detail
+in the guardrail section. Next check: S232.)
+
+_Guardrail: S222 entry:_
+
+- **Next scheduled reconciliation check: by S232** (~10 sessions out). If the session counter is
+  at or past S232 and this line still says S232, that itself is the signal it's overdue — run the
+  same pass as S56, S66, S76, S86, S96, S106, S116, S126, S136, S146, S156, S172, S183, S192, S202, S212 and S222 did (diff every
+  open/pending item here against DECISIONS.md, CHANGELOG.md and `BOOT.md`).
+- Last full reconciliation: **S222, 2026-12-08** — **on time** (due S222). Every open line was read
+  against DEC-0249 to DEC-0253, `CHANGELOG.md` S213 to S222, `BOOT.md` and the open issues. **Six
+  lines moved:** P0.8 phase 2 (it still said confirm-on-reject was owed on the owner's yes and cap
+  choice: DEC-0249 built it with a cap of 45, on `dev` since S218, its own minor after DEC-0236's
+  window); phase 4 (pointed at `BOOT.md` job 5 for the upstream watch, now job 4); P1's header (said
+  two designs were unbuilt; one is, DEC-0245); P2's opening (called the apparatus decision deferred
+  and open; DEC-0250 retired it in S213); P3's `influx.py` line (said `0.20+ws.3` reaches prod at the
+  next restart; it has run since 2026-12-02, S215); P3's ops-issue line (filed as ops#488 on 11-26 and
+  closed 11-30, so no owner's go is owed). Classed, no line: DEC-0251 and DEC-0252 (already on P1's and
+  phase 2's lines), DEC-0253 (a process rule, `CLAUDE.md`), ERR-0013 to ERR-0015 (`docs/DATA_ERRATA.md`),
+  DEC-0236, #586 and `s202-v4l-test`'s retirement (`BOOT.md` jobs 1 and 2), #625 (weewx 5.6.0, on
+  `dev`). Not added: #475 (parked), #514 and #380 (watches), #584 (DEC-0245 is on P1's line). Verified
+  current: P0.7, P1.8, P1.9 (closed S219), phases 1, 3, 5, 6, the P0 freeze row and the P0 DB-lock row.
+
+_P0.8 phase 2:_
+
+- [~] **Phase 2 — the image, one release at a time.** v2.0.21 released S169; since then v2.1.0 (S176,
+      DEC-0222's first minor: the burst gate and `windGust10`), v2.2.0, v2.3.0, v2.4.0 (S190,
+      DEC-0229's time gate) and **v2.5.0 (S215, in prod since 2026-12-02 23:03 ET)**: DEC-0235 (device
+      pinning), DEC-0232's starter schema, DEC-0237 (#579), DEC-0240/0244 (starter conf), DEC-0247,
+      DEC-0251 (#620) and DEC-0238's librtlsdr v2.0.3 pin; DEC-0242's `influx.py` rode the same
+      restart. DEC-0252 (S217) backfilled the stored `windGust10`. `:latest` = `:v2.5.0` since
+      2026-12-04 (S217). Left: the first arm64 run against a
+      live radio (README says smoke-tested until then). **v2.6.0 (S227, in prod since 2026-12-13):**
+      confirm-on-reject (DEC-0249, cap 45) with `[StdQC]` rain 0.6, and weewx 5.6.0 (#625). Each release carries a one-line
+      reason for its number; a major needs the owner's explicit yes (DEC-0246). DEC-0242 (`influx.py` `0.20+ws.3`) rides
+      the mounted checkout, not the image. **V4L (ops#440):** the NAS stick is a Blog V4L, which the
+      image's librtlsdr (osmocom v2.0.2+2) does not support and v2.0.3 does
+      (`docs/RTLSDR-V4-AND-PINNING.md`); DEC-0236's NAS run judges a reference receiver and is not
+      evidence for that bump. Release history and merged PRs: archive Block 3.
+
+_P3 INTERFACES bullet:_
+
+- [ ] Harden INTERFACES.md as the stable contract; document it well enough for a non-Davis WeeWX or
+      CumulusMX producer to satisfy it. **Written S199 (DEC-0233): `docs/INTERFACES.md` is a
+      specification** — three surfaces (loop JSON, InfluxDB, and the SQLite archive as §3, which states
+      Finding 3's missing correction flag), a §0 rules and meanings table, a row per field with
+      InfluxDB's three tiers, one contract version (1.1), one owner; the history moved verbatim to its
+      Appendix A. The per-DEC progress list this line carried (DEC-0032, 0053, 0086, 0091, 0093, 0200,
+      0202, 0209, 0211, 0220, 0221, 0224, the S146 and S97 corrections, ops#442) is in
+      `docs/ROADMAP-ARCHIVE.md` Block 6. **DEC-0232** (S198b) gives the archive a `windGust10` column
+      (built; prod migrated and backfilled S210, 11-21 summaries rebuilt S211, `docs/WINDGUST10-MIGRATION.md`). Audited S197
+      (`docs/INTERFACES-AUDIT-S197.md`, 16 findings): parts 1 to 4 and 8 done S199, parts 5 to 7 shipped
+      as `loopjson` 1.2.0 (next line). What remains is the ops issue below.)
