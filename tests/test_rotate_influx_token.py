@@ -45,9 +45,6 @@ class FakeInflux:
             self.auths.append({'id': NEW_ID, 'token': NEW, 'status': 'active', 'permissions': list(WRITE),
                                'description': args[args.index('--description') + 1]})
             return [dict(self.auths[-1])]
-        if args[:2] == ('auth', 'active'):
-            next(a for a in self.auths if a['id'] == args[3])['status'] = 'active'
-            return []
         raise AssertionError(args)
 
     def http(self, method, path, token, body=b''):
@@ -219,11 +216,17 @@ def test_a_symlinked_config_is_refused(box):
         box.place()
 
 
-def test_rollback_reactivates_and_restores_both(box):
+def test_rollback_never_puts_back_a_token_that_is_off(box):
     box.place()
     box.db.auths[0]['status'] = 'inactive'
+    with pytest.raises(box.Stop, match='not active'):
+        box.rollback()
+    assert box.conf_token(box.LIVE) == NEW and box.conf_token(box.BASE) == NEW
+
+
+def test_rollback_restores_both(box):
+    box.place()
     box.rollback()
-    assert box.db.auths[0]['status'] == 'active'
     assert _text(box.LIVE) == CONF % {'t': OLD} and _text(box.BASE) == CONF % {'t': OLD}
 
 
@@ -351,8 +354,8 @@ case "$verb" in
                 echo "  $s" >> "$BOX/calls"
                 case "$s" in
                     *permissions*) PATH="$BOX/influx-bin:$PATH" sh -c "$s" ;;   # the real snippet, on fake JSON
-                    *"auth inactive"*) echo inactive > "$BOX/old-status" ;;
-                    *"auth active"*) echo active > "$BOX/old-status" ;;
+                    *api/v2/authorizations*) INFLUX_CONFIGS_PATH="$BOX/influx-configs" PATH="$BOX/influx-bin:$PATH" sh -c "$s" ;;
+                    *"auth inactive"*|*"auth active"*) exit 1 ;;    # the CLI bug: these two send no login
                     *"auth delete"*) echo absent > "$BOX/old-status" ;;
                     *) cat "$BOX/old-status" ;;
                 esac ;;
@@ -365,7 +368,7 @@ cat > /dev/null
 [ ! -e "$BOX/root-fails" ] || { echo "ABORT: stub" >&2; exit 1; }
 case "$2" in
     *place) fp=sha256-bbbbbbbb ;;
-    *rollback) fp=sha256-aaaaaaaa; echo active > "$BOX/old-status" ;;
+    *rollback) [ "$(cat "$BOX/old-status")" = active ] || exit 1; fp=sha256-aaaaaaaa ;;
 esac
 echo "$fp" > "$BOX/fp-weewx.conf"; echo "$fp" > "$BOX/fp-weewx.conf.rx-baseline"
 echo '{"old_id": "00000000000000a1", "old_fp": "sha256-aaaaaaaa", "stamp": "20261221-120000", "new_id": "00000000000000b2", "new_fp": "sha256-bbbbbbbb"}' > "$BOX/state"
@@ -380,6 +383,34 @@ case "$1" in
 esac
 '''
 
+# curl inside the container: 200 only with the ACTIVE profile's login, given on stdin and not in argv.
+CURL = r'''#!/bin/sh
+case "$*" in *OPERATOR*) echo "login in argv" >> "$BOX/calls" ;; esac
+[ "$(cat)" = 'header = "Authorization: Token OPERATOR-ACTIVE=="' ] || { printf 401; exit 0; }
+[ ! -e "$BOX/api-down" ] || exit 7
+for last; do :; done
+case "$*" in
+    *'-X GET '*) ;;
+    *'-X PATCH '*'{"status":"inactive"}'*) echo inactive > "$BOX/old-status"; echo "auth inactive --id ${last##*/}" >> "$BOX/calls" ;;
+    *'-X PATCH '*'{"status":"active"}'*) echo active > "$BOX/old-status"; echo "auth active --id ${last##*/}" >> "$BOX/calls" ;;
+    *) printf 400; exit 0 ;;
+esac
+printf 200
+'''
+CONFIGS = '''[other]
+  url = "http://elsewhere"
+  token = "%s"
+  org = "x"
+
+[default]
+  url = "http://localhost:8086"
+  token = "%s"
+  org = "eaglehunt"
+  active = true
+# [eu-central]
+#   token = "XXX"
+''' % ('OPERATOR-' + 'OTHER==', 'OPERATOR-' + 'ACTIVE==')
+
 
 @pytest.fixture
 def mac(tmp_path):
@@ -392,6 +423,9 @@ def mac(tmp_path):
     (box / 'influx-bin').mkdir()
     (box / 'influx-bin/influx').write_text(INFLUX_CLI)
     (box / 'influx-bin/influx').chmod(0o755)
+    (box / 'influx-bin/curl').write_text(CURL)
+    (box / 'influx-bin/curl').chmod(0o755)
+    (box / 'influx-configs').write_text(CONFIGS)
     (box / 'perms').write_text('"%s"' % WRITE[0])
     (box / 'calls').write_text('')
     (box / 'hold').write_text('4')
@@ -464,6 +498,39 @@ def test_records_stopping_after_the_revoke_reactivates_the_old_token(mac):
     r = mac('--go')
     assert r.returncode == 1 and 'active again' in r.stderr and 'GREEN' not in r.stdout
     assert (mac.box / 'old-status').read_text() == 'active\n'
+
+
+def test_an_api_that_does_not_take_the_login_stops_the_run_before_any_change(mac):
+    """2026-12-22: the new token was in use before the run found it could not turn the old one off."""
+    (mac.box / 'influx-configs').write_text(CONFIGS.replace('ACTIVE', 'STALE'))
+    r = mac('--go')
+    assert r.returncode == 1 and 'HTTP 401' in r.stderr
+    assert 'ssh' not in r.calls and 'restart' not in r.calls
+
+
+def test_go_finishes_a_run_that_could_not_deactivate(mac):
+    (mac.box / 'state').write_text('{"old_id": "00000000000000a1", "old_fp": "sha256-aaaaaaaa", "stamp": "20261222-165105", '
+                                   '"new_id": "00000000000000b2", "new_fp": "sha256-bbbbbbbb"}')
+    for n in ('fp-weewx.conf', 'fp-weewx.conf.rx-baseline'):
+        (mac.box / n).write_text('sha256-bbbbbbbb')
+    r = mac('--go')
+    assert r.returncode == 0 and 'GREEN' in r.stdout, r.stdout + r.stderr
+    assert 'ssh' not in r.calls and (mac.box / 'old-status').read_text() == 'inactive\n'
+
+
+def test_the_operator_login_never_reaches_a_command_line_or_the_output(mac):
+    for mode in ('--go', '--rollback'):
+        r = mac(mode)
+        assert r.returncode == 0 and 'OPERATOR' not in r.stdout + r.stderr + r.calls and 'in argv' not in r.calls
+
+
+def test_a_rollback_that_cannot_reactivate_leaves_the_configs(mac):
+    mac('--go')
+    (mac.box / 'api-down').write_text('')
+    (mac.box / 'calls').write_text('')
+    r = mac('--rollback')
+    assert r.returncode == 1 and 'could not be reactivated' in r.stderr
+    assert 'ssh' not in r.calls and 'auth delete' not in r.calls
 
 
 def test_go_again_after_green_does_nothing(mac):
