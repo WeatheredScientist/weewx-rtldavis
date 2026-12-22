@@ -14599,7 +14599,7 @@ DEC-0245's rule and margin stand: null `wind_gust_10` when it beats the stronges
 
 ## DEC-0258 — No Go patch for a dead sample stream; the driver acts on librtlsdr's own line (S231)
 
-**Status:** Accepted (owner, with the S231 closeout); not built · **Date:** 2026-12-21 (S231, Opus 5.6) · **Answers:** DEC-0237's optional follow-up (#579) · **Design:** `docs/DECODER-EXIT-DESIGN.md`
+**Status:** Accepted (owner, with the S231 closeout); built S232, ships in v2.8.0 · **Date:** 2026-12-21 (S231, Opus 5.6) · **Answers:** DEC-0237's optional follow-up (#579) · **Design:** `docs/DECODER-EXIT-DESIGN.md`
 
 ### Decision
 

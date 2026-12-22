@@ -72,7 +72,8 @@ def test_librtlsdr_pin_replaces_the_bundled_copy():
     order = [text.index(s) for s in (
         "tar zxf src.tgz", "rm -rf /tmp/src/librtlsdr ", "tar zxf /tmp/librtlsdr.tgz", "cmake ../",
         "test -f /usr/local/lib/librtlsdr.so.2.0.3",
-        'grep -q "Blog V4L" /usr/local/lib/librtlsdr.so.2.0.3')]
+        'grep -q "Blog V4L" /usr/local/lib/librtlsdr.so.2.0.3',
+        'grep -q "cb transfer status:" /usr/local/lib/librtlsdr.so.2.0.3')]
     assert order == sorted(order)
 
 

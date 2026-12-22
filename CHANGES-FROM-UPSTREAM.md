@@ -52,7 +52,7 @@ suffix: upstream's base version, `+ws`, our revision.
 
 | File | Upstream version | Ours |
 |------|------------------|------|
-| `rtldavis.py` | `0.20` | `0.20+ws.13` from v2.7.0 (`ws.12` v2.6.0; `ws.11` v2.5.0; `ws.10` v2.4.0; `ws.9` v2.2.0 and v2.3.0; `ws.8` v2.1.0; `ws.7` v2.0.21; `ws.6` v2.0.18 to v2.0.20; v2.0.13 through v2.0.17 report `0.20+ws.5`) |
+| `rtldavis.py` | `0.20` | `0.20+ws.14` from v2.8.0 (`ws.13` v2.7.0; `ws.12` v2.6.0; `ws.11` v2.5.0; `ws.10` v2.4.0; `ws.9` v2.2.0 and v2.3.0; `ws.8` v2.1.0; `ws.7` v2.0.21; `ws.6` v2.0.18 to v2.0.20; v2.0.13 through v2.0.17 report `0.20+ws.5`) |
 | `influx.py` | `0.20` | `0.20+ws.3` (item 6 removed, DEC-0242) |
 
 The suffix sorts after the base version and is unambiguous about its parent. `rtldavis.py` also logs
@@ -132,6 +132,8 @@ contribution (see [Upstreaming](#upstreaming) below).
 | 30 | **Message 9's 10-minute gust is corrected at its own direction** (#668) | 2026-12-15 | Upstream decodes the gust and only logs it. Here it is published as `windGust10` with the Envoy speed correction. The angle is the gust's own, from byte 5's low nibble (16 sectors, raw direction >> 4), because the ISS repeats a gust for up to ten minutes while the vane moves on. [DEC-0224, DEC-0251, DEC-0254] |
 | 31 | **`anemometer_type` picks the Pro or the Vue wind handling** | 2026-12-15 | Upstream applies the Pro formulas to every ISS and computes the Vue direction without using it. `vp2` (default) keeps that. `vue` publishes the raw speed and gust (Davis's console applies no correction to a Vue: cup setting OTHER) and the Vue vane direction `raw * 1.40625 + 0.3`. Not checked against a Vue console. [DEC-0255] |
 | 32 | **Message 9's gust is nulled when received wind cannot support it** — `GustSupport` (#584) | 2026-12-21 | Extends 6 and 30. The ISS can take a bad reading and repeat it as its 10-minute gust: an adopter saw 58 and then 117 mph held for ten minutes of calm, inside the sensor's bounds. A gust that beats the strongest accepted wind of the last 11 minutes by more than 10 mph or half the gust, whichever is larger, becomes NULL and logs `rejecting implausible value`; the frame's other fields stay. Any doubt passes the gust: under 10 minutes of samples, under 90% of the expected frames, or a hole over 15 s in the window. Replayed on ten days of our own frames (gusts to 22 mph): 0 of 9,689 judged gusts rejected, largest difference 4 mph. A received spike of 44 mph or less from calm passes the step limit and so supports its own gust. `qc_wind_gust_10_margin` (m/s) sets the floor. [DEC-0245] |
+| 33 | **A dead sample stream ends the decoder** — `STREAM_LOST_MARK`, `ProcManager.end_child()` | 2026-12-21 | When the dongle's USB stream dies, librtlsdr prints `cb transfer status:` and the Go decoder stays alive and silent, so the driver waited 150 s and logged a stall as RF. The driver now logs the line as an error and ends the decoder, which counts as a decoder exit. Each decoder also gets its own stderr queue, so a line left by the one before a hot swap cannot end the new one. [DEC-0258] |
+
 ### Why these filters exist: the corruption mechanism
 
 Items 1 and 6 both exist because **corrupt sensor readings arrive with a valid CRC**. The cause is now
