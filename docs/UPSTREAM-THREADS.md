@@ -79,7 +79,8 @@ conflate them, and don't commit the drafts.
   weewx-packages as a maintainer. **Holding reply POSTED 2026-10-30** (owner's go, S184): we test in
   early December on the second dongle beside the Go decoder, post numbers either way, and decide on
   maintaining after the test. Asked them for Pi CPU figures and option stability. **OPEN** (checked 2026-11-21: last comment is cdavis289's 2026-11-10 pointer to the results
-  thread; nothing owed, the December test is ours to run). Test
+  thread; nothing owed, the December test is ours to run). **Status reply POSTED 2026-12-21** (S231): the test
+  moves to a Pi 4 with the V4L and port v0.23.0, no start date (`docs/PI4-TESTBED-DESIGN.md`). Earlier test
   plan in `BACKLOG.md` "Open ideas"; the hardware request is eaglehunt-ops#440.
   **cdavis289's first results, 2026-11-10**
   ([weewx-packages/weewx-rtldavis#15](https://github.com/weewx-packages/weewx-rtldavis/issues/15)):
