@@ -15,12 +15,11 @@ not any one consumer. The dashboard is a **separate repo** — no dashboard chan
 
 ### ▶▶ FIRST: finish v2.8.0, then the token
 
-Prepared in S232, not in prod yet. Prod is v2.7.0.
+v2.8.0 is in prod since 2026-12-21 8:54 PM ET (S232, GREEN first run, one record missed).
 
 1. **v2.8.0:** the gust check (DEC-0257, #584), a dead dongle ends the decoder (DEC-0258), the arm64 librtlsdr fix
-   (#686). After the merge: `bash ops/restart_release.sh v2.8.0 --go`, then promote, tags, release
-   (`docs/RELEASE-NOTES-NEXT.md`), Hub, `:latest`. **Until it ships, new users get v2.4.0:** the
-   `host-setup.sh` on the v2.7.0 release page is stale.
+   (#686). Publishing on the owner's yes (S232): promote, tags, GitHub release, Hub, `:latest`. **Until then
+   new users get v2.4.0:** the `host-setup.sh` on the v2.7.0 release page is stale.
 2. **ops#543, the InfluxDB token:** tool merged (#685), **not run**; only `--check` has. Order: heartofgold reviews the
    root hop (not asked yet), the owner says go, `bash ops/rotate_influx_token.sh --go` (about 2 records missed),
    `--delete-old` a day later, then a fresh lifeboat kit and ops `CONSTANTS.md` §5.
@@ -32,7 +31,7 @@ Prepared in S232, not in prod yet. Prod is v2.7.0.
 
 **Lifeboat (DEC-0256) is standby:** `kit` and the V4L `rehearse` ran live 12-20; `leave`, `return` and the merge
 hop have never run live. Any real use takes a fresh kit. `docs/LIFEBOAT-RUNBOOK.md` is the order.
-Prod rollback: `:v2.6.0-prod-pre-v2.7.0`, tag it `:marvin-live`, restart.
+Prod rollback: `:v2.7.0-prod-pre-v2.8.0`, tag it `:marvin-live`, restart.
 
 ### What's settled (do not re-derive)
 
@@ -93,11 +92,11 @@ does not release a commit or merge: the owner answers in that session's own wind
 
 | Thing | State |
 |---|---|
-| Prod | marvin, `v2.7.0` since 2026-12-21 12:24 PM ET, weewx 5.6.0, gain 372, `debug_rtld = 1`. Writer 1.2.0 since 2026-11-12; `influx.py` ws.3 |
+| Prod | marvin, `v2.8.0` since 2026-12-21 8:54 PM ET, weewx 5.6.0, gain 372, `debug_rtld = 1`. Writer 1.2.0 since 2026-11-12; `influx.py` ws.3 |
 | InfluxDB / monitor | `weewx-influxdb.service`; monitor sha `2f8a1eda…` (S193's message-only edit live at next restart), `REMEDY_MODE=none` |
 | Reception | 99.9% mean at USB `5-1` |
-| `main`/`dev` | `main` = v2.7.0 (`prod-baseline-20261221`, tag `v2.7.0`); `dev` = `main` plus #681 to #688 and v2.8.0's PR, unreleased |
-| Docker Hub | `:latest` = `:v2.7.0` = `9a3e72c3…` (moved 12-21); `-amd64` = prod (`bac0bb8d…`) |
+| `main`/`dev` | `main` = v2.7.0 (`prod-baseline-20261221`, tag `v2.7.0`); `dev` = `main` plus #681 to #689 (v2.8.0), promotion in progress |
+| Docker Hub | `:latest` = `:v2.7.0` = `9a3e72c3…` (moved 12-21); `:v2.8.0-amd64` = prod (`eaaa5e4a…`) |
 | Trackers | repo: #475 parked, #380, #514, #584, #586, #673 (answered 12-21) · ops: #543, #524, #470, #465, #110 |
 
 ## Blockers
