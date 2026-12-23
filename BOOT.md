@@ -11,17 +11,15 @@ not any one consumer. The dashboard is a **separate repo** — no dashboard chan
 
 ---
 
-## ▶ Resume here (S234)
+## ▶ Resume here (S235)
 
-### ▶▶ FIRST (S235): delete the old InfluxDB token, then the Pi 4 test bed
+### ▶▶ FIRST (S236): ops#570, then the Pi 4 test bed
 
-S234 replaced weewx's InfluxDB write token (ops#543; #701, #702) and answered #673. DEC-0259's bad-wind rule is on `dev`, not released.
+S235 finished the InfluxDB token replacement (ops#543), cleaned up marvin (#705) and sent cdavis289 five packet extracts (#584).
 **Watch for a windy day** (job 1): its packet log rotates off marvin, so ask the owner to copy it soon after.
 
-1. **ops#543, the last step:** weewx writes on `sha256-61568236`; the leaked `sha256-ef8e9af8` has been **off, not deleted**,
-   since 12-22 5:41 PM ET. From 12-23, 5:45 PM ET: look for refused logins in the `weewx-influxdb` log, then the owner runs
-   `bash ops/rotate_influx_token.sh --delete-old` (cannot be undone). Then a fresh lifeboat kit (the staged one holds the
-   old token) and the row in ops `CONSTANTS.md` §5.
+1. **ops#570** (Sonnet): commit without asking, and merge our own green PRs into `dev`; pushes still ask. It is already in the
+   owner's global rules (OPS-DEC-0308), so bring our three rule copies in line. Also add `ops/marvin-maintenance.md`.
 2. **Pi 4 test bed** (`docs/PI4-TESTBED-DESIGN.md`, proposed, #682): waits on the owner's answers to its §8;
    the arm64 image it needs is out.
    At acceptance: a DEC, retire the Zaphod design, close #586.
@@ -29,7 +27,7 @@ S234 replaced weewx's InfluxDB write token (ops#543; #701, #702) and answered #6
    it 12-23, for the second time). `:latest` moves only by `scripts/move_latest.sh`.
 4. The Foundation cleanup waits for the owner's go (ops#482).
 
-**Lifeboat (DEC-0256) is standby:** `kit` and the V4L `rehearse` ran live 12-20; `leave`, `return` and the merge
+**Lifeboat (DEC-0256) is standby:** the V4L `rehearse` ran live 12-20, and the kit was remade 12-23 for v2.8.0; `leave`, `return` and the merge
 hop have never run live. Any real use takes a fresh kit. `docs/LIFEBOAT-RUNBOOK.md` is the order.
 Prod rollback: `:v2.7.0-prod-pre-v2.8.0`, tag it `:marvin-live`, restart.
 
@@ -72,7 +70,8 @@ does not release a commit or merge: the owner answers in that session's own wind
 00. **Owner first.** **Vue wind** (DEC-0255, default `vp2`): unverified on a Vue; a Vue owner's log and console
    readings would close it.
 1. **#584 stays open** (`docs/DAVIS-PARITY-DESIGN.md`): we keep our own false-gust check; our 6313 recorded a false
-   gust. Waiting on cdavis289 (firmware emulator) for a packet format: show the owner any extract first. The
+   gust. cdavis289 (firmware emulator) has five
+   packet extracts since 12-23 (gist in the thread) and is to replay them: show the owner any new extract first. The
    6313 corrects wind speed, close to our table (§6): keep the table. DEC-0259's bad-wind rule is on `dev`:
    **before any release, replay it on a windier day's packets** (the ten saved days peak at 21 mph). Real gusts above 26 mph are untested.
 2. **`s202-v4l-test`** retired to tag `record/s202-v4l-test` (S227). Cherry-pick its rtl_433 change if the
@@ -91,7 +90,7 @@ does not release a commit or merge: the owner answers in that session's own wind
 8. **Sensor box (ops#524 + ops#110): back burner** (owner, 12-13) until a station is in hand and a host has agreed;
    ops#110 stays a Jan to Feb 2027 design round. ops#465 B5 waits on the owner's free time.
 
-## Current state (S234)
+## Current state (S235)
 
 | Thing | State |
 |---|---|
@@ -100,7 +99,7 @@ does not release a commit or merge: the owner answers in that session's own wind
 | Reception | 99.9% mean at USB `5-1` |
 | `main`/`dev` | `main` = v2.8.0 (`prod-baseline-20261221b`, tag `v2.8.0`); `dev` = `main` plus DEC-0259 (`rtldavis.py`, `influx.py`), the token tool and docs |
 | Docker Hub | `:latest` = `:v2.8.0` = `9bc4ef14…` (12-21); `-amd64` = prod (`eaaa5e4a…`) |
-| Trackers | repo: #475 parked, #514, #584, #586, #673 (new user installing) · ops: #543, #524, #470, #465, #110 |
+| Trackers | repo: #475 parked, #514, #584, #586, #673 (new user installing) · ops: #570, #524, #470, #465, #110 |
 
 ## Blockers
 
@@ -110,11 +109,11 @@ unexplained, 2 RF-dead root cause (DEC-0081), 3 ERR-0005, 4 the 6-hourly email w
 
 ## Model tier
 
-S235: Sonnet for the token deletion; a design call moves up.
+S236: Sonnet for ops#570; a design call moves up.
 
 ## Gotchas — `docs/GOTCHAS.md`
 
 §1 any tool's zero/green · §2 any PR, merge or handoff write · §3 NAS, marvin or campaign · §4
 judging live, dead or shipped.
 
-_Last updated: 2026-12-22 (S234)._
+_Last updated: 2026-12-23 (S235)._
