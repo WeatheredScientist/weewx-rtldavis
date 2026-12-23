@@ -12,7 +12,8 @@
 # Dry run by default: checks both halves and prints the index it would create. --apply pushes it,
 # then re-reads Hub to confirm the result holds exactly the checked manifests. Run it on the
 # laptop, which holds the Docker Hub login; --apply publishes, so it runs only after the owner's go
-# in chat. It never touches :latest (the owner moves that after prod proof, DEC-0078).
+# in chat. It never touches :latest (scripts/move_latest.sh does,
+# after prod proof and the owner's go, DEC-0078).
 #
 #   --expect-amd64 D  Hub's :vX.Y.Z-amd64 must have index digest D: prod's image ID on marvin
 #                     (`marvinctl --tenant weewx inspect weewx-rtldavis-v2`, its Image field).
@@ -30,7 +31,7 @@ HUB=docker.io/weatheredscientist/weewx-rtldavis
 GHCR=ghcr.io/weatheredscientist/weewx-rtldavis
 
 die() { echo "join_multiarch: $*" >&2; exit 1; }
-usage() { sed -n '2,25p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
+usage() { sed -n '2,26p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
 
 [ $# -ge 1 ] || usage
 version="$1"; shift

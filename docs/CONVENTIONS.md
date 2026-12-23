@@ -49,7 +49,8 @@ gitignored local-infra doc (DEC-0012).
   pushes `ghcr.io/weatheredscientist/weewx-rtldavis:vX.Y.Z-arm64`. Then, from the laptop,
   `scripts/join_multiarch.sh vX.Y.Z --expect-amd64 <prod's image ID>` (a dry run) and, after the
   owner's go in chat, the same with `--apply`. That creates `:vX.Y.Z` with both platforms. If the
-  arm64 run failed, `--amd64-only` publishes amd64 alone. `:latest` stays the owner's gesture.
+  arm64 run failed, `--amd64-only` publishes amd64 alone. `:latest` moves after prod proof and the owner's
+  go, only with `scripts/move_latest.sh vX.Y.Z` (dry run, then `--apply`), never a typed command.
 - **Start of session:** `git fetch && git status`. **End:** `git status` shows *up to date*.
 - **Pause for approval before every commit and before any push.** Show `git status` + a diff summary
   first; show `git log --oneline --all` before any push.
