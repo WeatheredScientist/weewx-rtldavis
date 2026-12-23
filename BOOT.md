@@ -25,10 +25,9 @@ S234 replaced weewx's InfluxDB write token (ops#543; #701, #702) and answered #6
 2. **Pi 4 test bed** (`docs/PI4-TESTBED-DESIGN.md`, proposed, #682): waits on the owner's answers to its §8;
    the arm64 image it needs is out.
    At acceptance: a DEC, retire the Zaphod design, close #586.
-3. **Owner's:** delete the stray Docker Hub repo `weewx-rtldavisatest` (our typo made it on 12-14 and, after the owner
-   deleted it, again on 12-21). Check it is still gone after the next release. `:latest` moves only by `scripts/move_latest.sh`.
-4. Owed on marvin: remove `builds-v4l-test/` and the two test images (`BACKLOG.md`). The Foundation cleanup waits
-   for the owner's go (ops#482).
+3. **After the next release:** check that the stray Docker Hub repo `weewx-rtldavisatest` is still gone (the owner deleted
+   it 12-23, for the second time). `:latest` moves only by `scripts/move_latest.sh`.
+4. The Foundation cleanup waits for the owner's go (ops#482).
 
 **Lifeboat (DEC-0256) is standby:** `kit` and the V4L `rehearse` ran live 12-20; `leave`, `return` and the merge
 hop have never run live. Any real use takes a fresh kit. `docs/LIFEBOAT-RUNBOOK.md` is the order.
