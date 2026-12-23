@@ -327,6 +327,10 @@ alone did not catch.
   Influx` came back with `token = <REDACTED:...>` but a real LAN IP in `server_url` unredacted,
   reaching this session's transcript. Don't trust this command to fully protect a section with
   more than one sensitive-shaped key; the fix is heartofgold's own tool, filed not fixed here.
+- **InfluxDB 2.7.12 does not log a request refused because its token is switched off** (S235). It logs `Unauthorized` only
+  for an unknown or missing token, so a clean log says nothing about who still uses an inactive one. Read the counters:
+  `marvinctl --tenant weewx exec weewx-influxdb -- curl -s http://localhost:8086/metrics`, then `http_api_requests_total`
+  lines whose `status` is not `2XX`. They reset when InfluxDB restarts.
 - **`influx auth active` and `influx auth inactive` always fail in `influxdb:2.7.12`'s CLI** (S234): they
   are defined without the login options, so the server answers `token required`. `list`, `create` and
   `delete` work. Use `PATCH /api/v2/authorizations/<id>` (`auth_api` in `ops/rotate_influx_token.sh`).
