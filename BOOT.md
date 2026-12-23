@@ -18,17 +18,16 @@ not any one consumer. The dashboard is a **separate repo** — no dashboard chan
 S234 replaced weewx's InfluxDB write token (ops#543; #701, #702) and answered #673. DEC-0259's bad-wind rule is on `dev`, not released.
 **Watch for a windy day** (job 1): its packet log rotates off marvin, so ask the owner to copy it soon after.
 
-1. **After marvin's power-off test** (Tue 2026-12-22, 8:10 PM ET, ops#555): once the all-clear is posted, check that weewx
-   came back. No deploy, restart or token step from 8:00 PM until then.
-2. **ops#543, the last step:** weewx writes on `sha256-61568236`; the leaked `sha256-ef8e9af8` has been **off, not deleted**,
+1. **ops#543, the last step:** weewx writes on `sha256-61568236`; the leaked `sha256-ef8e9af8` has been **off, not deleted**,
    since 12-22 5:41 PM ET. From 12-23, 5:45 PM ET: look for refused logins in the `weewx-influxdb` log, then the owner runs
    `bash ops/rotate_influx_token.sh --delete-old` (cannot be undone). Then a fresh lifeboat kit (the staged one holds the
    old token) and the row in ops `CONSTANTS.md` §5.
-3. **Pi 4 test bed** (`docs/PI4-TESTBED-DESIGN.md`, proposed, #682): waits on the owner's answers to its §8;
+2. **Pi 4 test bed** (`docs/PI4-TESTBED-DESIGN.md`, proposed, #682): waits on the owner's answers to its §8;
    the arm64 image it needs is out.
    At acceptance: a DEC, retire the Zaphod design, close #586.
-4. **Owner's:** delete the stray Docker Hub repo `weewx-rtldavisatest` (S231's typo; it holds only a v2.7.0 copy).
-5. Owed on marvin: remove `builds-v4l-test/` and the two test images (`BACKLOG.md`). The Foundation cleanup waits
+3. **Owner's:** delete the stray Docker Hub repo `weewx-rtldavisatest` (our typo made it on 12-14 and, after the owner
+   deleted it, again on 12-21). Check it is still gone after the next release. `:latest` moves only by `scripts/move_latest.sh`.
+4. Owed on marvin: remove `builds-v4l-test/` and the two test images (`BACKLOG.md`). The Foundation cleanup waits
    for the owner's go (ops#482).
 
 **Lifeboat (DEC-0256) is standby:** `kit` and the V4L `rehearse` ran live 12-20; `leave`, `return` and the merge
@@ -102,7 +101,7 @@ does not release a commit or merge: the owner answers in that session's own wind
 | Reception | 99.9% mean at USB `5-1` |
 | `main`/`dev` | `main` = v2.8.0 (`prod-baseline-20261221b`, tag `v2.8.0`); `dev` = `main` plus DEC-0259 (`rtldavis.py`, `influx.py`), the token tool and docs |
 | Docker Hub | `:latest` = `:v2.8.0` = `9bc4ef14…` (12-21); `-amd64` = prod (`eaaa5e4a…`) |
-| Trackers | repo: #475 parked, #380, #514, #584, #586, #673 (new user installing) · ops: #543, #524, #470, #465, #110 |
+| Trackers | repo: #475 parked, #514, #584, #586, #673 (new user installing) · ops: #543, #524, #470, #465, #110 |
 
 ## Blockers
 

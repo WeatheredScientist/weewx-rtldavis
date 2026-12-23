@@ -12,6 +12,8 @@ under [Pre-S16].
 - From heartofgold's review (#701): rollback, turn-off and delete act only on a write-only token for the weewx bucket, and the sweep prints what it did not read.
 - The first run could not turn the old token off: in prod's `influx` CLI, `auth active` and `auth inactive` send no login. Both now use InfluxDB's API (#702). The test stub had hidden it by letting the CLI succeed.
 - #673, a new install: `docs/QUICKSTART.md` now says what a missing `weewx.log` means, and that the simulator's database goes too when the radio arrives.
+- `scripts/move_latest.sh` now moves Docker Hub's `:latest`, with the repo fixed inside it. Typing it by hand in zsh created a stray public repo, `weewx-rtldavisatest`, on 12-14 and again on 12-21, after the owner had deleted the first one.
+- After marvin's planned power-off (ops#555) weewx came back by itself: started 9:18:48 PM ET, six archive records missed (21:15 to 21:20). Closed #380 (record only).
 
 ## [S233] — 2026-12-22 — A rule for bad wind readings (DEC-0259). No prod change
 

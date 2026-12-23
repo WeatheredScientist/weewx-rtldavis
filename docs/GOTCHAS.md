@@ -70,6 +70,8 @@ alone did not catch.
   `git show` with a mangled argument, printed an error the loop swallowed, and every "hash" came out
   `e3b0c442…` — the sha256 of EMPTY input — so the table looked healthy and every row was wrong
   (S119). Brace it: `${c}:path`. Any `e3b0c442…` in a hash list means you hashed nothing.
+  `$R:latest` is worse: it becomes `${R}atest`, and twice (2026-12-14, 12-21) that pushed a new public Docker Hub repo,
+  `weewx-rtldavisatest`. Move `:latest` only with `scripts/move_latest.sh`.
 
 - **`nasctl ls` of a `0700 uid 1000` directory returns an EMPTY listing, not a permission error**
   (S124, ops#270). Reads as "the store is empty" when it's a normal permission wall for the read-only
