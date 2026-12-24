@@ -168,9 +168,11 @@ alone, reported as weaker evidence with no PASS or FAIL.
 
 ## 6. Stage 2: the 433 MHz station
 
-- **The station:** a cheap 433.92 MHz station sold in the US, bought by the owner. The model waits for
-  `docs/STATION-LANDSCAPE-RESEARCH.md` (in progress), which also covers what users in other regions have. Do not buy
-  before it reports.
+- **The station:** the AcuRite Iris 5-in-1 with display, model 01528, bought by the owner. It sends temperature,
+  humidity, wind speed, wind direction and rain at 433 MHz, `rtl_433` decodes it (protocol 40, `Acurite-5n1`) and
+  `weewx-sdr` parses that name; the display gives a reference to compare against. All of this is from manuals and source
+  code, not from a run. The alternatives, and what users in other regions have, are in
+  `docs/STATION-LANDSCAPE-RESEARCH.md`.
 - **The V4L needs librtlsdr v2.0.3,** and Raspberry Pi OS (trixie) ships 2.0.2. Build v2.0.3, then `rtl_433` against
   it. Both pins and checksums are in the Dockerfile at the tag `record/s202-v4l-test`.
 - **The driver:** `weewx-packages/weewx-sdr` (0.100.0, 2026-10-29) states WeeWX 5.2 or later; the original
@@ -218,7 +220,7 @@ longitude rounded to one decimal; `BIAS_TEE=0`; the ≥ 90 reception bar; wipe a
 | 1 | Check the spare SSD's health, flash Raspberry Pi OS 64-bit, first boot, network, an ssh key for the agent | 30 min |
 | 2 | Place the Pi, the stick and the antenna (§10) | 15 min |
 | 3 | Stage 1: run the quick start, timed | 30 min |
-| 4 | Stage 2: buy the station; set it up outdoors, wire the BME680, reset the antenna | 1 h |
+| 4 | Stage 2: buy the station (AcuRite 01528); set it up outdoors, wire the BME680, reset the antenna | 1 h |
 | 5 | Port comparison: antenna back to 915 MHz; say go for prod's frame logging on, and later off | 20 min |
 | 6 | Approve the results post on #514 | 5 min |
 

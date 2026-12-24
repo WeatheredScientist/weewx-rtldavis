@@ -9,6 +9,7 @@ under [Pre-S16].
 ## [S236] — 2026-12-23 — The Raspberry Pi test bed is agreed (DEC-0260). No prod change
 
 - `docs/PI4-TESTBED-DESIGN.md` rewritten to the owner's goals: one Pi 400 and the V4L read the Davis station first, then a bought 433 MHz station through stock WeeWX and `rtl_433`, then the whole stack runs on one Pi. The #514 port comparison follows the second stage. The Zaphod design is retired, never built. Nothing is built or bought.
+- `docs/STATION-LANDSCAPE-RESEARCH.md`: which weather stations people use by region, and how each reaches WeeWX. 915 or 433 MHz holds for the US; Europe mostly uses 868 MHz, and many stations need no radio stick. The second stage's station is the AcuRite Iris 01528.
 
 ## [S235] — 2026-12-23 — Old InfluxDB token deleted; V4L test cleaned up. No release
 
