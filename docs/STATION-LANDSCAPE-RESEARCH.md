@@ -273,7 +273,7 @@ For a normal user the order is: network gateway first, USB console second, radio
 |---|---|
 | Price, stock, seller | Confirmed on the [Walmart page](https://www.walmart.com/ip/55303645). AcuRite's own site asks $148.49 for the same station |
 | Reads temperature, humidity, wind speed and direction, rain | Confirmed on the page |
-| 433 MHz | Confirmed in the [sensor manual](https://www.acurite.com/cdn/shop/files/06014M-instructions.pdf); not printed on the 01528 page |
+| 433 MHz | Confirmed in the [sensor manual](https://www.acurite.com/cdn/shop/files/06014M-instructions.pdf) and in a [third-party copy of the 01528 manual](https://www.manualslib.com/manual/1006927/Acurite-01528.html); not printed on the 01528 page |
 | rtl_433 decodes it | Confirmed in source, protocol 40 |
 | weewx-sdr reads it | Confirmed in source, as `Acurite5n1PacketV2`; its test data includes a June 2026 packet |
 | Which sensor revision is in the box | Unconfirmed |
@@ -304,8 +304,8 @@ What is likely to go wrong:
 4. The ID may change with the batteries (unknown).
 5. Rain that falls while WeeWX is restarting, or when the counter resets, is not counted.
 6. Alkaline batteries fade below about -4 °F; AcuRite advises lithium.
-7. Stage 3 of the test bed needs a second stick, because one cannot hear a 915 MHz Davis and a 433 MHz
-   AcuRite at the same time.
+7. One stick cannot hear a 915 MHz Davis and a 433 MHz AcuRite at the same time. The test bed takes them in
+   turns; running both at once would need a second stick.
 
 ### Runner-up: AcuRite Atlas sensor, 06059M, $129.99
 

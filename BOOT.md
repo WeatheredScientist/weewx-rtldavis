@@ -21,7 +21,7 @@ S235 finished the InfluxDB token replacement (ops#543), cleaned up marvin (#705)
 1. **ops#570** (Sonnet): commit without asking, and merge our own green PRs into `dev`; pushes still ask. It is already in the
    owner's global rules (OPS-DEC-0308), so bring our three rule copies in line. Also add `ops/marvin-maintenance.md`.
 2. **Pi test bed** (`docs/PI4-TESTBED-DESIGN.md`, DEC-0260): accepted, nothing built. Next: the owner sets up the
-   Pi 400 for stage 1. No 433 MHz station is bought until `docs/STATION-LANDSCAPE-RESEARCH.md` reports.
+   Pi 400 for stage 1. Stage 2's station is the AcuRite 01528 (`docs/STATION-LANDSCAPE-RESEARCH.md`).
 3. **After the next release:** check that the stray Docker Hub repo `weewx-rtldavisatest` is still gone (the owner deleted
    it 12-23, for the second time). `:latest` moves only by `scripts/move_latest.sh`.
 4. The Foundation cleanup waits for the owner's go (ops#482).
