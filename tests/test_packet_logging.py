@@ -37,9 +37,13 @@ case "$verb" in
     restart) echo restart >> "$W/calls" ;;
     tail)
         grep -q restart "$W/calls" 2>/dev/null && [ -z "${DEAD:-}" ] || exit 0
+        # The old process logs one last packet after the restart is asked for.
+        echo "2999-01-01 00:00:00,1 user.rtldavis DEBUG data: 00:00:00.1 AA 1"
+        [ -z "${NO_STARTUP:-}" ] || exit 0
+        echo "2999-01-01 00:00:00,5 weewxd INFO Starting up weewx version 5.6.0"
         echo "2999-01-01 00:00:01,1 weewx.manager INFO Added record 1 to database 'weewx.sdb'"
         echo "2999-01-01 00:01:01,1 weewx.manager INFO Added record 2 to database 'weewx.sdb'"
-        if grep -q 'debug_rtld = 2' "$W/root/weewx-data/weewx.conf" && [ -z "${NO_PACKETS:-}" ]; then
+        if [ -n "${STILL_ON:-}" ] || { grep -q 'debug_rtld = 2' "$W/root/weewx-data/weewx.conf" && [ -z "${NO_PACKETS:-}" ]; }; then
             echo "2999-01-01 00:01:02,1 user.rtldavis DEBUG data: 00:01:02.1 AA 1"
         fi ;;
 esac
@@ -122,10 +126,17 @@ def test_the_allowed_times(box, clock):
 
 
 @pytest.mark.parametrize("env, says", [({"NO_PACKETS": "1"}, "logging is not on"),
-                                       ({"DEAD": "1"}, "has not recorded twice")])
+                                       ({"DEAD": "1"}, "has not recorded twice"),
+                                       ({"NO_STARTUP": "1"}, "has not recorded twice")])
 def test_on_is_red_without_packets_or_records(box, env, says):
     done, _ = box.run("on", **env)
     assert done.returncode == 1 and says in done.stderr
+
+
+def test_off_is_red_when_the_new_process_still_logs_packets(box):
+    box.run("on")
+    done, _ = box.run("off", STILL_ON="1")
+    assert done.returncode == 1 and "logging is not off" in done.stderr
 
 
 def test_a_wrong_word_prints_the_usage(box):

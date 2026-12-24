@@ -19,6 +19,7 @@ under [Pre-S16].
 - The standing lifeboat kit on Foundation was remade for `v2.8.0`, with the new token.
 - #584: five packet extracts around stored gusts, from the 12-07 to 12-13 logs, sent to cdavis289 as a public gist. Their emulated VP2 console (firmware 3.88) accepted all five.
 - `ops/packet_logging.sh` turns raw packet logging in prod on or off in one owner command. Run at 7:52 PM ET for a windy night: logging had been off since 12-13, so a windy day would not have been captured. Two archive records missed (19:52, 19:53).
+- Packet logging turned off 12-24 at 5:33 PM ET: 27,724 packets saved with no gaps, raw gusts to 26 mph. One archive record missed (17:34). The script's red result was a false alarm: it counted the old process's last packet. It now counts only from the new weewx's startup line.
 
 ## [S234] — 2026-12-22 — InfluxDB write token replaced. No release
 
