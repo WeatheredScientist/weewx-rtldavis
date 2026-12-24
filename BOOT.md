@@ -13,11 +13,11 @@ not any one consumer. The dashboard is a **separate repo** — no dashboard chan
 
 ## ▶ Resume here (S235)
 
-### ▶▶ FIRST (S237): packet logging off, the windy-day replay, then ops#570
+### ▶▶ FIRST (S237): the windy-day replay, then ops#570
 
 S235 finished the InfluxDB token replacement (ops#543), cleaned up marvin (#705) and sent cdavis289 five packet extracts (#584).
-**Raw packet logging is ON in prod since 12-23 7:53 PM ET** for a windy night (gusts near 40 mph forecast). After the wind drops on
-12-24 the owner runs `bash ops/packet_logging.sh off`. Then replay DEC-0259's rule on those packets (job 1); marvin keeps them 30 days.
+**Replay DEC-0259's rule on the windy night** (job 1): 27,724 packets, 12-23 7:53 PM to 12-24 5:34 PM ET, no gaps, gusts to 26 mph raw.
+They are in marvin's `weewx.log.2026-12-23` and `.2026-12-24` for 30 days. Packet logging is off again (`ops/packet_logging.sh`).
 
 1. **ops#570** (Sonnet): commit without asking, and merge our own green PRs into `dev`; pushes still ask. It is already in the
    owner's global rules (OPS-DEC-0308), so bring our three rule copies in line. Also add `ops/marvin-maintenance.md`.
@@ -71,8 +71,9 @@ does not release a commit or merge: the owner answers in that session's own wind
    readings would close it.
 1. **#584 stays open** (`docs/DAVIS-PARITY-DESIGN.md`): we keep our own false-gust check; our 6313 recorded a false
    gust. cdavis289 replayed our five
-   packet extracts on 12-23: VP2 firmware 3.88 accepted all five stored gusts. Asked back: why 14 was archived as 13, and
-   the 58 and 117 mph cases. We owe large gust differences from a windy day, with 6313 readings: show the owner any new extract first. The
+   packet extracts on 12-23: VP2 firmware 3.88 accepted all five stored gusts. It also
+   lets their false 58 and 117 mph through on two matching stored-gust reports. We owe a reply with three gusts from the
+   windy night (12-23 9:11 PM, 12-24 12:18 and 12:50 AM ET); the 6313 readings wait on the owner, who sees the draft first. The
    6313 corrects wind speed, close to our table (§6): keep the table. DEC-0259's bad-wind rule is on `dev`:
    **before any release, replay it on a windier day's packets** (the ten saved days peak at 21 mph). Real gusts above 26 mph are untested.
 2. **`s202-v4l-test`** retired to tag `record/s202-v4l-test` (S227). Cherry-pick its rtl_433 change if the
@@ -95,7 +96,7 @@ does not release a commit or merge: the owner answers in that session's own wind
 
 | Thing | State |
 |---|---|
-| Prod | marvin, `v2.8.0` since 2026-12-21 8:54 PM ET, weewx 5.6.0, gain 372, `debug_rtld = 2` for now (see top). Writer 1.2.0 since 2026-11-12; `influx.py` ws.3 |
+| Prod | marvin, `v2.8.0` since 2026-12-21 8:54 PM ET, weewx 5.6.0, gain 372, `debug_rtld = 1`. Writer 1.2.0 since 2026-11-12; `influx.py` ws.3 |
 | InfluxDB / monitor | `weewx-influxdb.service`; monitor sha `2f8a1eda…` (S193's message-only edit live at next restart), `REMEDY_MODE=none` |
 | Reception | 99.9% mean at USB `5-1` |
 | `main`/`dev` | `main` = v2.8.0 (`prod-baseline-20261221b`, tag `v2.8.0`); `dev` = `main` plus DEC-0259 (`rtldavis.py`, `influx.py`), the token tool and docs |

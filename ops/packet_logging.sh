@@ -38,8 +38,15 @@ case "$MODE" in
 esac
 
 level() { "${MC[@]}" conf "$CONF" Rtldavis </dev/null | awk '$1 == "debug_rtld" { print $3; exit }'; }
-# since T: the log's lines stamped at or after T.
-since() { "${MC[@]}" tail "$LOG" 900 </dev/null | awk -v t="$1" 'substr($0, 1, 19) >= t'; }
+# restarted_since T: what the new weewx logged, from its last startup line stamped at or after T.
+# The old process can still log a packet between T and its exit, so T alone is not enough.
+restarted_since() {
+    "${MC[@]}" tail "$LOG" 900 </dev/null | awk -v t="$1" '
+        substr($0, 1, 19) < t { next }
+        / Starting up weewx version / { up = 1; out = "" }
+        up { out = out $0 "\n" }
+        END { printf "%s", out }'
+}
 
 now=$(level)
 case "$now" in 1|2) ;; *) fail "could not read debug_rtld (got '$now')" ;; esac
@@ -77,7 +84,7 @@ start=$(now_et)
 echo "== wait for 2 new records (up to 5 minutes)"
 for _ in $(seq 1 30); do
     sleep 10
-    new=$(since "$start" 2>/dev/null || true)
+    new=$(restarted_since "$start" 2>/dev/null || true)
     records=$(printf '%s\n' "$new" | grep -c 'Added record.*to database' || true)
     packets=$(printf '%s\n' "$new" | grep -c ' data: ' || true)
     [ "$records" -ge 2 ] && break
