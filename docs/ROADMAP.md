@@ -146,7 +146,7 @@ S210c; their full text, with every PR and issue number, is `docs/ROADMAP-ARCHIVE
       `weewx.log` and an entrypoint that dispatches its first argument (PR #527, DEC-0228), and
       proposal F, `WEEWX_DRIVER=simulator` at seed time (PR #526); release prep PR #528. **Left:**
       the acceptance test (a stock 64-bit Pi OS plus the quick start, timed, by someone who has not
-      read the repo). Research: `docs/INSTALL-RESEARCH.md`.
+      read the repo; the owner rehearses it first on the Pi test bed, DEC-0260). Research: `docs/INSTALL-RESEARCH.md`.
       **S210c:** DEC-0240 and DEC-0244 later corrected the starter conf the entrypoint seeds (every
       uploader off; the writer and DewpointCacher on); they shipped in v2.5.0 (phase 2).
 Errors in the Go decoder itself are their own track, P1.9 below; its image changes ride phase 2's

@@ -1,6 +1,6 @@
 # A dev/test receiver on Zaphod: WSL2, Docker Engine, usbipd-win, the V4L
 
-> **2026-12-21:** the V4L goes to a Raspberry Pi 4 instead; see `docs/PI4-TESTBED-DESIGN.md` (proposed), which recommends retiring this design.
+> **Retired 2026-12-23 (DEC-0260), never built.** The V4L goes to a Raspberry Pi instead: `docs/PI4-TESTBED-DESIGN.md`. Kept as a record.
 
 **Status:** Proposed and independently reviewed. Nothing is built, and nothing on Zaphod or marvin
 has changed. The owner answered the two questions that shape it (§1): the receiver is for dev and

@@ -6,6 +6,10 @@ under [Pre-S16].
 
 ---
 
+## [S236] — 2026-12-23 — The Raspberry Pi test bed is agreed (DEC-0260). No prod change
+
+- `docs/PI4-TESTBED-DESIGN.md` rewritten to the owner's goals: one Pi 400 and the V4L read the Davis station first, then a bought 433 MHz station through stock WeeWX and `rtl_433`, then the whole stack runs on one Pi. The #514 port comparison follows the second stage. The Zaphod design is retired, never built. Nothing is built or bought.
+
 ## [S235] — 2026-12-23 — Old InfluxDB token deleted; V4L test cleaned up. No release
 
 - marvin's leftovers from the V4L radio test are gone: `builds-v4l-test/` (identical to the tag `record/s202-v4l-test`) and two local test images, still on Docker Hub. Owner-run, `ops/cleanup_v4l_test_marvin.sh`; weewx was not restarted.

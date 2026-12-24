@@ -20,9 +20,8 @@ S235 finished the InfluxDB token replacement (ops#543), cleaned up marvin (#705)
 
 1. **ops#570** (Sonnet): commit without asking, and merge our own green PRs into `dev`; pushes still ask. It is already in the
    owner's global rules (OPS-DEC-0308), so bring our three rule copies in line. Also add `ops/marvin-maintenance.md`.
-2. **Pi 4 test bed** (`docs/PI4-TESTBED-DESIGN.md`, proposed, #682): waits on the owner's answers to its §8;
-   the arm64 image it needs is out.
-   At acceptance: a DEC, retire the Zaphod design, close #586.
+2. **Pi test bed** (`docs/PI4-TESTBED-DESIGN.md`, DEC-0260): accepted, nothing built. Next: the owner sets up the
+   Pi 400 for stage 1. No 433 MHz station is bought until `docs/STATION-LANDSCAPE-RESEARCH.md` reports.
 3. **After the next release:** check that the stray Docker Hub repo `weewx-rtldavisatest` is still gone (the owner deleted
    it 12-23, for the second time). `:latest` moves only by `scripts/move_latest.sh`.
 4. The Foundation cleanup waits for the owner's go (ops#482).
@@ -48,7 +47,7 @@ keep the `Added record 2026-…` stamps, flag steps over 90 s. A past day's log 
 **DEC-0234:** `loopjson` 1.2.0 in prod since 2026-11-12 22:42:25 ET (writer sha `8c2365d6…`).
 Rollback: owner-run `git -C /srv/docker/weewx checkout 694938f -- loop_json_writer.py`, restart.
 DEC-0242 shipped with it: `influx.py` `0.20+ws.3` (sha `c853eb82…`). Tag `influx-v0.20+ws.3` is the owner's go, from `main`:
-`dev`'s copy changed in #699 and is `ws.4` at the next release. **Next DEC: DEC-0260. Next ERR: ERR-0016.**
+`dev`'s copy changed in #699 and is `ws.4` at the next release. **Next DEC: DEC-0261. Next ERR: ERR-0016.**
 
 **V4L (S202):** a Blog V4L; only librtlsdr v2.0.3 drives it; ~98% since the antenna was raised (11-26).
 Findings: `docs/RTLSDR-V4-AND-PINNING.md`.

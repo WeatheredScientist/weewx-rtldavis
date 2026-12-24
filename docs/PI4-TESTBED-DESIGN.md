@@ -1,60 +1,71 @@
-# A Raspberry Pi 4 reception test bed with the RTL-SDR Blog V4L
+# A Raspberry Pi test bed: the Davis station, then a 433 MHz station, then the whole stack
 
-**Status:** Proposed. Nothing is built. The owner decided on 2026-12-21 that the V4L goes to a Pi 4 as
-a reception test bed. This replaces the premise of `docs/ZAPHOD-DEV-RECEIVER-DESIGN.md` and #586, which
-planned the same stick for a Windows PC. The DEC number is assigned at acceptance.
-**Date:** 2026-12-21 (S231) · **Applies:** DEC-0011, DEC-0012, DEC-0225, DEC-0227, DEC-0228, DEC-0235,
-DEC-0236 (its method), DEC-0238
+**Status:** Accepted (DEC-0260, owner's yes in chat, 2026-12-23). Nothing is built. Replaces
+`docs/ZAPHOD-DEV-RECEIVER-DESIGN.md` and #586, which planned the same stick for a Windows PC.
+**Date:** 2026-12-21 (S231), rewritten to the owner's goals 2026-12-23 (S236) · **Applies:** DEC-0011,
+DEC-0012, DEC-0225, DEC-0227, DEC-0228, DEC-0235, DEC-0236 (its method), DEC-0238
 
 ## 1. What it is for
 
-One box, three jobs, in this order:
+The owner's goals, 2026-12-23:
 
-1. **The install, as a new user meets it:** P0.8 phase 6's acceptance test and the first arm64 run of our
-   image against a live radio.
-2. **The Python port test promised in #514.**
-3. **A standing dev receiver:** decoder patches, librtlsdr bumps and release candidates run on live RF
-   before prod sees them.
+- **Short and medium term:** the RTL-SDR Blog V4L working on a Raspberry Pi 400 and reading the current Davis
+  station (the ISS); then a small test station, no anemometer required, using a Bosch BME680; then the same setup
+  fed by a 433 MHz station of the kind other vendors sell, as proof that the stack carries over.
+- **Long term:** one suitably sized Pi that does the reception, the database and a web-hosted dashboard.
 
-**Rules, for as long as it exists:** it never touches prod, uploads nothing, holds no production
-credential, and publishes no port. Nothing reads its data. It is not a standby: the outage plan is
+It also gives this repo a place to run decoder patches, librtlsdr bumps and release candidates on live radio before
+prod sees them.
+
+**Rules, for as long as it exists:** it never touches prod, uploads nothing, holds no production credential, and is
+not reachable from the internet. Prod reads nothing from it. It is not a standby: the outage plan is
 `docs/LIFEBOAT-RUNBOOK.md`.
 
-## 2. Two defects to fix first (found writing this)
+## 2. What changes between stations, and what must not
 
-Both are in the published v2.7.0, and either one stops a V4L on a Pi.
-
-| Defect | Evidence | Effect |
+| Part of the chain | Davis ISS (stage 1) | 433 MHz station (stage 2) |
 |---|---|---|
-| **The arm64 image loads the wrong librtlsdr.** The build puts v2.0.3 in `/usr/local/lib`, and the final stage's `rtl-sdr` apt package adds 2.0.2 under the same library name. amd64 finds ours first, arm64 finds Ubuntu's. | The smoke test's `ldd`, 2026-12-21: amd64 `librtlsdr.so.0 => /usr/local/lib/…`; arm64 `=> /usr/lib/aarch64-linux-gnu/…`, in both the CI build and the v2.7.0 publish run | 2.0.2 does not support the V4L (`docs/RTLSDR-V4-AND-PINNING.md`). A V3 or V4 still works. QUICKSTART's "from v2.5.0 also support the V4L" is true on amd64 only |
-| **`host-setup.sh` installs v2.4.0.** Its `RELEASE` line was last changed for v2.4.0, so the copy on the v2.7.0 release page downloads v2.4.0's compose file. | `RELEASE="v2.4.0"` in the v2.7.0 asset; v2.4.0's compose file names the v2.4.0 image | A new user on any platform gets v2.4.0: no V4L, no live JSON feed |
+| Decoder: radio to raw packets | `rtldavis` | `rtl_433` |
+| Driver: raw packets to WeeWX readings | `rtldavis.py` | an `rtl_433` driver such as `weewx-sdr` |
+| WeeWX: calibration, checks, derived values, SQLite | the same | the same |
+| Live output: the loop-JSON file, optional InfluxDB | the same extensions | the same extensions |
+| Dashboard | the same | the same |
 
-**Fix, its own PR and a patch release:** make the image load only v2.0.3 on both platforms, and have the
-smoke test fail unless `ldd` resolves to `/usr/local/lib`; take `RELEASE` to the current version, with a
-test that it matches the compose file's tag.
+**So stage 2 runs stock WeeWX 5 with our two extensions, not our Docker image.** The image's first start accepts only
+the Davis driver or the simulator, and it carries no `rtl_433`. Growing it into a WeeWX for every station would be a
+separate decision.
 
-**Likely cause of the first:** the loader reads `/etc/ld.so.conf.d` in name order, and
-`aarch64-linux-gnu.conf` sorts before `libc.conf` (which lists `/usr/local/lib`), while
-`x86_64-linux-gnu.conf` sorts after it. The `ldd` result is measured; this explanation is inferred.
+**What stages 1 and 2 must not rule out:**
+
+- A reader depends only on the SQLite database and the loop file (`docs/INTERFACES.md`), never on anything Davis.
+- Each station has its own database and its own WeeWX folder. Readings from two stations never share an archive.
+- InfluxDB stays optional.
+- Missing readings (no wind, no rain, no UV) are left out, never filled with zeros.
+- What is installed by hand is written down as it happens, because it becomes the install guide.
 
 ## 3. The plan
 
-| Phase | What | Done when |
+One Pi and one stick. The stick cannot receive 915 and 433 MHz at once, so the stages take turns.
+
+| Stage | What | Done when |
 |---|---|---|
-| **0. Repo work** (no hardware) | §2's fixes and a patch release; §5's readout adapter and swap script, merged before any data | The arm64 smoke test shows v2.0.3; the release is on Hub |
-| **1. Hardware** (owner) | Stick out of its current host; Pi, storage and antenna in place; Raspberry Pi OS 64-bit, trixie based | The Pi boots and is on the network |
-| **2. Acceptance test** (§4) | A stock OS plus `docs/QUICKSTART.md`, timed | §4's bars |
-| **3. arm64 soak** | The same install at a 60 s archive interval, 24 h to settle, then 72 h | §4's bars; then README and ROADMAP can stop saying "smoke-tested" |
-| **4. Port comparison** (§5) | 24 h burn-in, then eight days | One readout, posted on #514, good or bad |
-| **5. Standing use** | One named build under test at a time | Until the owner retires it: wipe the storage, return the stick to the inventory |
+| **1. The ISS** | Raspberry Pi OS 64-bit, `docs/QUICKSTART.md` and our image, timed; then a 60 s archive interval, 24 h to settle and 72 h scored | §4's bars. Then README and ROADMAP can stop saying "smoke-tested" for arm64 |
+| **2. A 433 MHz station** | A cheap bought station, stock WeeWX, `rtl_433`, our extensions, the BME680, and the dashboard | §6 |
+| **Port comparison** | The #514 promise, after stage 2 | §5: one readout, posted on #514, good or bad |
+| **3. The whole stack on one Pi** | Reception, database and dashboard together, then web hosting | §7 |
 
-Phases 2 and 3 do not touch prod. Phase 4 needs two short prod restarts, on the owner's go (§5).
+Stage 1 changes only the computer and the stick, against a signal known to be good. Stage 2 then changes only the
+station side. The stages do not touch prod; the port comparison needs two short prod restarts, on the owner's go.
 
-## 4. Phases 2 and 3: the bars
+**Before stage 1:** nothing is left to build. The two defects this design first listed (the arm64 image loading a
+librtlsdr that lacks the V4L, and `host-setup.sh` installing v2.4.0) were fixed in v2.8.0 (#686). The port
+comparison's readout adapter and swap script are still to write, before that comparison starts.
+
+## 4. Stage 1: the bars
 
 **Acceptance, run as a new user would.** The tester has only `docs/QUICKSTART.md`: no repo, no chat, no
-help from us. A tester who has not read the repo is what the ROADMAP asks for; if the owner runs it, the
-result is recorded as a rehearsal and the line stays open. Every pause, wrong turn and question is written
+help from us. The owner runs it, so the result is recorded as a rehearsal: the ROADMAP asks for a tester
+who has not read the repo, and that line stays open. Every pause, wrong turn and question is written
 down with its time.
 
 - PASS: a first `Added record` line holding real readings within 30 minutes of the first command
@@ -73,14 +84,14 @@ something a real owner would know.
 90 s between archive records, mean `rxCheckPercent` ≥ 90. Reported: peak memory, CPU, temperature. A miss on
 reception alone means moving the antenna and starting the soak again; it says nothing about arm64.
 
-## 5. Phase 4: the port comparison, pre-registered
+## 5. The Python port comparison, pre-registered
 
 ### What was promised, and what is already known
 
 On #514 we said: from about early December, the port beside our Go decoder on the same transmitter, the
 same antenna if possible, over a few days, reporting `rxCheckPercent`, the log, dropped and doubled frames
-and CPU, good or bad; and a decision about co-maintaining only after the test. **It is late, and a short
-status reply is owed.**
+and CPU, good or bad; and a decision about co-maintaining only after the test. A status reply went out on
+2026-12-21, with this plan and no start date.
 
 Two others have since run the port on real hardware
 ([#15](https://github.com/weewx-packages/weewx-rtldavis/issues/15),
@@ -99,15 +110,15 @@ schedule gate (DEC-0229).
 ### Setup
 
 - **Port:** `v0.23.0` (2026-11-17), the current release as of 2026-12-21, unmodified. Its changelog lists
-  no option changes from 0.22.2. If a newer one is out when phase 4 starts, use that; then it is fixed for
+  no option changes from 0.22.2. If a newer one is out when the comparison starts, use that; then it is fixed for
   the run.
 - **librtlsdr for the port:** the thread's advice, Debian trixie, is right for a V4 but not enough for our
   V4L. Trixie ships **2.0.2-2**; only v2.0.3 drives the V4L, and Debian has that in forky and sid only
   (2.0.3-1). So build osmocom v2.0.3 on the Pi at the Dockerfile's pinned commit and point WeeWX's service
   at it with `LD_LIBRARY_PATH=/usr/local/lib`. Installing to `/usr/local` alone is not enough on arm64 if
-  the distribution's package is also present (§2). Confirm it in `/proc/<pid>/maps`, and state it in the
+  the distribution's package is also present (#686). Confirm it in `/proc/<pid>/maps`, and state it in the
   results as a departure from the port's own instructions.
-- **Go arm:** our image, the release from phase 0.
+- **Go arm:** our image, the current release.
 - **One stick, so the arms take turns** on the same Pi, stick, antenna and position. That removes the
   stick and antenna difference that confounded the first x86 run. Weather and interference still change
   by the day, so each day is scored against prod, the common reference, over the same hours.
@@ -155,41 +166,72 @@ the V4L against the V3, or commit us to co-maintaining; each is a separate decis
 **If the owner declines the prod restarts:** the same eight days, scored on `rxCheckPercent` and record gaps
 alone, reported as weaker evidence with no PASS or FAIL.
 
-## 6. The Zaphod design and #586
+## 6. Stage 2: the 433 MHz station
 
-**Recommendation: retire both when this is accepted.** Close #586 with a comment pointing here, and keep
-the document as a record. A Pi runs the image on Linux directly, so most of that design (the Windows USB
-bridge, its firewall rule, the WSL walls, the campaign runner) solves problems this box does not have, and
-QUICKSTART already tells users Windows is unsupported. It is not worth holding as a fallback: if the Pi
-fails, any small Linux box is the simpler next step.
+- **The station:** a cheap 433.92 MHz station sold in the US, bought by the owner. The model waits for
+  `docs/STATION-LANDSCAPE-RESEARCH.md` (in progress), which also covers what users in other regions have. Do not buy
+  before it reports.
+- **The V4L needs librtlsdr v2.0.3,** and Raspberry Pi OS (trixie) ships 2.0.2. Build v2.0.3, then `rtl_433` against
+  it. Both pins and checksums are in the Dockerfile at the tag `record/s202-v4l-test`.
+- **The driver:** `weewx-packages/weewx-sdr` (0.100.0, 2026-10-29) states WeeWX 5.2 or later; the original
+  `matthewwall/weewx-sdr` has had no commit since January 2025. Neither has been run here. The fallback is `rtl_433`'s
+  MQTT output with the MQTTSubscribe extension.
+- **The BME680** is wired to the Pi's header and supplies pressure, which cheap stations usually do not send. Its
+  temperature and humidity are recorded as indoor values, so they never compete with the station's own. No WeeWX extension for the
+  BME680 was found, so we write a small data service; `weewx-packages/bme280wx` is the nearest model. Mount it off the
+  board: the Pi and the chip's own gas heater both warm it.
+- **The antenna** is reset for 433 MHz, and back to 915 MHz for the port comparison.
+- **Neighbors' sensors share the band.** The driver is set to this station's ID, and an ID can change with the
+  batteries.
 
-**Carried over:** no uploads and no production identity; the config is seeded, never copied from prod;
-latitude and longitude rounded to one decimal; `BIAS_TEE=0`; the ≥ 90 reception bar; no published ports;
-wipe at teardown. **No longer needed:** seeding first to switch the uploaders off (DEC-0240 ships them
-off), and a unique serial, unless a second stick joins the box.
+**Done when** the dashboard, opened from another machine on the LAN, shows live and stored readings from this station
+with no Davis part in the chain, and the loop file passes `contract/check_contract.py`. The reception bar and the run
+length are set when the station is chosen, before the run.
 
-## 7. Owner-only steps, in order
+**Not in this stage:** a homemade 433 MHz transmitter for the BME680. It can be done, but it adds parts and soldering and
+does not test a real vendor's signal.
+
+## 7. Stage 3: the whole stack on one Pi
+
+This is the long-term goal, and it gets its own design once stage 2 has produced numbers. Fixed now:
+
+- **The Pi is chosen by measurement.** Stages 1 and 2 record peak memory, CPU, temperature and database growth. If the Pi
+  400 (4 GB) is short, those numbers say by how much.
+- **Web hosting is a separate decision.** Anything reachable from the internet needs its own security design, and the
+  rule in §1 stands until that is accepted.
+- The dashboard repo owns the dashboard's install and its pass criteria; this repo owns reception, WeeWX and the data
+  contract.
+
+## 8. The Zaphod design and #586
+
+**Retired by DEC-0260.** Close #586 with a comment pointing here, and keep the document as a record. A Pi runs Linux
+directly, so most of that design (the Windows USB bridge, its firewall rule, the WSL walls) solves problems this box
+does not have. If the Pi fails, any small Linux box is the simpler next step.
+
+**Carried over:** no uploads and no production identity; the config is seeded, never copied from prod; latitude and
+longitude rounded to one decimal; `BIAS_TEE=0`; the ≥ 90 reception bar; wipe at teardown.
+
+## 9. Owner-only steps, in order
 
 | # | Step | Hands-on, rough |
 |---|---|---|
-| 1 | Accept this design; answer §8 | 10 min |
-| 2 | Approve the merge and the patch release (phase 0) | 10 min |
-| 3 | Take the stick out of its current host | 5 min |
-| 4 | Flash Raspberry Pi OS 64-bit, first boot, network, an ssh key for the agent | 20 min |
-| 5 | Place the antenna, vertical, with the stick on a 1 to 3 m extension in a USB 2 port | 15 min |
-| 6 | The acceptance test, or finding someone to run it | 30 min |
-| 7 | Say go for prod's frame logging on, and later off | 5 min each |
-| 8 | Approve the results post on #514 | 5 min |
+| 1 | Check the spare SSD's health, flash Raspberry Pi OS 64-bit, first boot, network, an ssh key for the agent | 30 min |
+| 2 | Place the Pi, the stick and the antenna (§10) | 15 min |
+| 3 | Stage 1: run the quick start, timed | 30 min |
+| 4 | Stage 2: buy the station; set it up outdoors, wire the BME680, reset the antenna | 1 h |
+| 5 | Port comparison: antenna back to 915 MHz; say go for prod's frame logging on, and later off | 20 min |
+| 6 | Approve the results post on #514 | 5 min |
 
-Under two hours in all. By the calendar, phases 3 and 4 are at least 13 days of unattended running.
+Unattended running: at least 4 days for stage 1 and 9 for the port comparison.
 
-## 8. Open questions for the owner
+## 10. Settled questions
 
-1. **Which Pi?** Any Pi 4-class board with 2 GB or more. It is committed for at least two weeks.
-2. **SD card or SSD?** Recommended: SSD, because phase 4 writes every frame to a log and a database record
-   every minute. An SD card is fine for phases 2 and 3.
-3. **Where on the network?** Recommended: a segment with internet and NTP but no route to prod, reachable
-   from the maintainer's laptop by ssh.
-4. **Which antenna, and where?** Recommended: a 915 MHz vertical above ground level, not the basement
-   dipole. It decides whether phase 4 can give a clear answer.
-5. **Who runs the acceptance test?** Recommended: someone who has not read the repo.
+| Question | Answer (owner, 2026-12-23) |
+|---|---|
+| Which Pi? | The Raspberry Pi 400, 4 GB: a Pi 4-class board with the 40-pin header. It is only a test bed until the stages finish |
+| SD card or SSD? | The spare SSD the owner has, in a USB 3 port. It is about 12 years old, so its health is read first; if it fails, a microSD card will do for stages 1 and 2 |
+| Where on the network? | The home LAN, wired, reached by ssh key only. This replaces the earlier "no route to prod" advice; what protects prod is that the Pi holds no production credential |
+| Which antenna, and where? | The small dipole already used with this stick, vertical, upstairs by a window facing the station, on a 1 to 3 m extension in the USB 2 port. If stage 1 reads under 90%, move it |
+| Who runs the acceptance test? | The owner, as a rehearsal (§4) |
+| When does the port comparison run? | After stage 2 |
+| How do the BME680 and 433 MHz fit together? | A bought station sends at 433 MHz; the BME680 is wired to the Pi |
