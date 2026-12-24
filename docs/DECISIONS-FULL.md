@@ -14650,3 +14650,35 @@ The owner's guidance: be wary of excluding transient gusts. When in doubt, keep 
 - The 12-03 false gust (ERR-0014) would still be published, with a flag: the station confirmed it.
 - The 40% was chosen after seeing the data. Nearly all the strong gusts came from one day and peaked at 21 mph. Test on new packets from a windier day before prod.
 - A damaged low stored gust could drop a real reading. None seen.
+
+---
+
+## DEC-0260 — The Raspberry Pi test bed runs in stages: the Davis station, then a 433 MHz station, then the whole stack on one Pi (S236)
+
+**Status:** Accepted (owner's yes in chat, 2026-12-23); nothing built · **Date:** 2026-12-23 (S236, Opus 5.6) · **Prompted by:** #586, #514, the owner's goals for the test bed · **Retires:** the proposed design in `docs/ZAPHOD-DEV-RECEIVER-DESIGN.md` · **Applies:** DEC-0011, DEC-0012, DEC-0225, DEC-0236 (its method) · **Design:** `docs/PI4-TESTBED-DESIGN.md`
+
+### Decision
+
+1. **One Raspberry Pi 400 and the one V4L stick, in turns.** Stage 1 receives the Davis station with our image. Stage 2 receives a bought 433 MHz station. Stage 3 is the owner's long-term goal, reception, database and dashboard on one Pi, and gets its own design.
+2. **Stage 2 uses stock WeeWX, `rtl_433` and our two extensions, not our image.** A wired BME680 adds pressure. Only the decoder and the driver differ from the Davis path.
+3. **The #514 port comparison keeps its pre-registered method and runs after stage 2.**
+4. **Prod is protected by what the Pi does not hold:** no production credential, no uploads, nothing reachable from the internet. Each station has its own database.
+
+### Why
+
+- Each stage changes one thing: first the computer and stick against a known signal, then the station.
+- The dashboard needs only the SQLite database and the loop file, so a non-Davis station is the real test of that contract.
+- One stick cannot receive 915 and 433 MHz at once.
+
+### Rejected
+
+- **Extending our image to other stations:** the repo would become a general WeeWX distribution. Stock WeeWX already does that job.
+- **A homemade 433 MHz transmitter for the BME680:** more parts and soldering, and it does not test a vendor's signal.
+- **The port comparison straight after stage 1:** less antenna work, but it holds the stick for at least nine days ahead of the owner's own goals.
+- **The Windows PC (the Zaphod design):** most of it solves USB and firewall problems that a Linux board does not have.
+
+### Consequences and risks
+
+- The owner runs the quick start, so it is a rehearsal; ROADMAP phase 6's outside tester is still owed.
+- The `rtl_433` driver fork has not been run here, and the BME680 service has to be written.
+- The station model waits for the research in `docs/STATION-LANDSCAPE-RESEARCH.md`.

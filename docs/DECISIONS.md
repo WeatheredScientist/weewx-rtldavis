@@ -1,7 +1,7 @@
 # Decision Log (INDEX) — weewx-rtldavis
 
 **Status:** Source of truth (index) · **Tier 1 session read** (DEC-0030)
-**Last updated:** 2026-12-22 (S233 — DEC-0259, when a wind reading is dropped; full bodies in DECISIONS-FULL.md)
+**Last updated:** 2026-12-23 (S236 — DEC-0260, the Raspberry Pi test bed; full bodies in DECISIONS-FULL.md)
 
 One row per decision — scan this at session start; **do not re-litigate** anything listed. The
 complete append-only bodies live in `docs/DECISIONS-FULL.md`; grep the DEC id there whenever a task
@@ -249,3 +249,4 @@ a later entry.
 | DEC-0257 | **#584: DEC-0245's gust check is built, its margin unchanged (`max(10 mph, 50%)`), with three changed conditions:** the 25 mph trigger is dropped (2026-11-26's 26 mph event bounds the real difference at 8 mph), no judgment while the 11-minute window holds a reception gap over 15 s, and repeats suppressed by DEC-0135 count as received wind. Replayed through the shipped code: 9,689 gusts judged, 0 rejected; both of #584's reports nulled. Full body in `DECISIONS-FULL.md` | Accepted (owner's yes in chat, 2026-12-21) · built, in prod with v2.8.0 · **amends** DEC-0245 | 2026-12-21 (S231) |
 | DEC-0258 | **No sixth Go patch for a dead sample stream (DEC-0237's follow-up): the driver ends the decoder when librtlsdr prints `cb transfer status:`.** Same gain, about 3.5 minutes per lost dongle, and the log stops calling a dead USB stream `RF class`. Full body in `DECISIONS-FULL.md` | Accepted (owner, S231 closeout) · built S232, in prod with v2.8.0 | 2026-12-21 (S231) |
 | DEC-0259 | **A wind reading is dropped only when the station's own stored gust (message 9) contradicts it; a lone spike the station confirms is published and flagged in the log.** A sharp rise is held for the next message 9, two minutes at most, and a late one goes into the next record. The 20 m/s step limit stays until tested in stronger wind. When in doubt, keep the gust. Full body in `DECISIONS-FULL.md` | Accepted (owner's yes in chat, 2026-12-22) · built, not released · **adds to** DEC-0257 | 2026-12-22 (S233) |
+| DEC-0260 | **The Raspberry Pi test bed runs in stages on one Pi 400 and the V4L: the Davis station with our image, then a bought 433 MHz station with stock WeeWX, `rtl_433`, our extensions and a wired BME680, then the whole stack on one Pi (its own design).** The #514 port comparison keeps its method and runs after stage 2. No production credential, no uploads, not reachable from the internet. Design: `docs/PI4-TESTBED-DESIGN.md`. Full body in `DECISIONS-FULL.md` | Accepted (owner's yes in chat, 2026-12-23) · nothing built · **retires** the proposed Zaphod design | 2026-12-23 (S236) |
