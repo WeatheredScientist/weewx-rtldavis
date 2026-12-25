@@ -78,8 +78,8 @@ one that does not. Ideas from other projects are measured on our own packets fir
 | 4 | S242 | ✅ Schedule gate (DEC-0265): on 12-06 a moved host clock made the gate drop 51 real frames in a row; a sixth patch keeps the schedule on a monotonic clock and re-anchors when two off-schedule frames agree (1 and 2 frames lost in replay, not 51 and 27). `-maxmissed` unchanged. For the next release. The roadmap check, done | — |
 | 5 | S243 | ✅ v2.9.0 in prod 12-25: DEC-0259, DEC-0264 and DEC-0265 | — |
 | 6 | S244 | ✅ The Heltec board as a second way in (DEC-0266): supported once its WeeWX half passes; this plan reordered | — |
-| 7 | S245 | Miss-cause diagnostics in the Go decoder, after `jbonzey/weewx-rxprobe`: signal and noise per hop, and whether a miss was weak, absent or a collision. Design and DEC | yes to the design |
-| 8 | S246 | Build it. Aimed at the two open P2 questions: the long freezes and the RF-dead episodes | — |
+| 7 | S245 | Miss-cause diagnostics, designed (DEC-0267, `docs/MISS-CAUSE-DESIGN.md`). Our misses are not weak signal and not our receiver. A hole in the time gate found and reproduced (DEC-0268) | yes to the design |
+| 8 | S246 | Build DEC-0267 and DEC-0268 as one decoder patch and a driver change, for the next release | — |
 | 9 | S247 | Our two extensions against a simulated Heltec board (`docs/PI4-TESTBED-DESIGN.md` §11), without waiting for a real one | — |
 | 10 | S248 | Portable checks (#475): our bad-reading checks as a WeeWX service for any driver, on live packets and archive records. Design and DEC | yes to the design |
 | 11 | S249 | Build them | — |
@@ -378,8 +378,9 @@ every figure and S-number, is `docs/ROADMAP-ARCHIVE.md` Block 5 (verbatim).
       hop clock to any accepted frame, so a noise decode costs 51 blind hops plus a re-init park; 12 of
       the 15 garbage frames the driver rejected in 30 days were followed by one, and weewxd resumed by
       itself. The fix is P1.9 step 4, in prod since 2026-11-04 (v2.4.0); one short gap since has that
-      shape (11-20 02:23 ET, P1.9 #536). **Not explained:** the 10-22
-      62 min outage (two RF-class stalls, no decoder exit, S204) and DEC-0083's long tail. **Inferred,
+      shape (11-20 02:23 ET, P1.9 #536). The 10-22
+      62 min outage was marvin itself down (ERR-0011; S245 corrects S204's "RF-class"). 12-14 1:58 PM ET is one more of that
+      shape: a hole in the gate (DEC-0268). **Not explained:** DEC-0083's long tail, from the NAS. **Inferred,
       not measured (S201):** #579's shape (a vanished dongle never exits the container; **decided S204,
       DEC-0237: the driver exits after three consecutive decoder exits, in prod with v2.5.0**) or the osmocom librtlsdr USB hang fixed in v2.0.3 (`65f0658`; DEC-0238's pin, in prod with v2.5.0). Campaign B's metric gate is closed (DEC-0069). Full trail, S-numbers and tool notes:
       archive Block 5.

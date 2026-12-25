@@ -180,6 +180,11 @@ Freeze rate and hours: ROADMAP's P0 freeze row (`ops/freeze_baseline.py`, `ops/s
 
 ## Open ideas
 
+- **The frequency correction reads the wrong part of the packet (S245, upstream's code).** `Parse` uses the preamble's index in the
+  2,048-sample buffer to read the 1,024-sample one, so it averages the last 7 bits and the tone after the packet. It also corrects only
+  part of the error. Harmless here at 18 to 19 dB; in a synthetic test a 3 kHz error costs a weak station about 2 dB. Measure on
+  the V4L or a weak station before changing it, then offer it upstream (`docs/MISS-CAUSE-DESIGN.md` §8).
+
 - **Public-maturity push (S112 audit) — three planned sessions, owner-requested.** Goal: as the fork
   approaches true maturity, make it maximally accessible — clean code/comments, accurate docs,
   proper git accoutrement, minimal and clear public surface. Four parallel S112 audit reviews
