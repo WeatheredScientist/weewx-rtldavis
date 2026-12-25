@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Pi test bed only: swap the receiver arm at midnight in prod's time zone, and settle it after
+# a boot. Five seconds past midnight, so the date the script reads is the new day's.
+[Unit]
+Description=Pi test bed: midnight receiver swap
+
+[Timer]
+OnCalendar=*-*-* 00:00:05 America/New_York
+OnBootSec=90s
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target

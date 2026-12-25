@@ -14751,3 +14751,33 @@ The owner's guidance: be wary of excluding transient gusts. When in doubt, keep 
 - The saved windy-night packets on marvin are kept for 30 days, to about 2027-01-22: the two sessions that replay them go early.
 - Stage 2, the 433 MHz station, moves later by about 9 days.
 - v2.9.0, its `:latest` move and every post upstream still need the owner's go, each time.
+
+## DEC-0263 — The port and board comparison is computed by one script, written and tested before the run (S240)
+
+**Status:** Built S240; the owner's go for the push is the acceptance · **Date:** 2026-12-25 (S240, Fable 5.2) · **Adds to:** DEC-0260 §5, DEC-0261 §11 · **Applies:** DEC-0236 (its pairing method, unchanged), DEC-0008, DEC-0045 · **Design:** `docs/PI4-TESTBED-DESIGN.md` §5 "Tooling"
+
+### Decision
+
+1. **`ops/ab_compare.py` is the only readout** for the #514 port comparison and the Heltec board's radio half. It pairs each arm's frames with prod's through `ops/ab_frames.py`, per day, and prints both verdicts.
+2. **`ops/ab_adapt.py` reads the two foreign logs** into the frames `ab_frames` pairs: the port's `frame … from channel` lines at their log time, and the board's saved radio trace.
+3. **`ops/pi_arm_swap.py` swaps the arms** on the Pi at midnight ET and after a boot, stopping one before starting the other, and records each run. **`ops/heltec_capture.py` saves the board's lines** every 15 minutes with the Pi's clock.
+4. **Where the design's bars left a reading open, the code fixes it now:** silence is over 60 s without a frame while prod decoded 10 or more, and recovery is the longest silence; restarts are counted in scored time only; prod gaps come from prod's frames; a day is void on a Pi reboot or more than an hour of prod silence or lost capture.
+
+### Why
+
+- The design fixed the bars but not the arithmetic. Left until after the run, each open reading would be chosen with the data in view.
+- DEC-0236's own readout, `ab_frames.py`, judges one receiver against prod with that run's bars. This comparison has two arms that alternate, a third that runs throughout, and bars on differences between days.
+- The board's firmware moved its packet log to another address the day before this was written, and it changes almost daily. The adapter checks each accepted frame's CRC, so a changed byte order stops the readout instead of producing a low coverage figure.
+
+### Rejected
+
+- **Extending `ab_frames.py`:** its method and bars are DEC-0236's record. The new script imports it and changes nothing in it.
+- **Reading sync losses from each receiver's own log lines:** the three receivers word them differently, and the board's lines are not the port's. Silence measured on the frames is the same test for all three; the port's own lost-transmitter lines are still counted and reported.
+- **Prod gaps from prod's archive records:** the prod extract holds only frame lines, so the readout would need a second file and a second clock.
+
+### Consequences and risks
+
+- The formats were read from the two projects' sources on 2026-12-25, not from a run. The first real capture and the first port log are the test; both tools exit 2 on no frames.
+- The board's clock is anchored through a header that counts whole seconds. The median over neighboring saves brings the error well under the 1 s pairing window; a board that restarts often would have fewer saves to take a median over.
+- The board's admin password sits in a root-only file on the Pi. It is the owner's to create and is never in the repo.
+- The port arm needs a file log and a disabled systemd unit, two departures from its own install guide, to be stated in the results.

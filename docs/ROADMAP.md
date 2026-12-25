@@ -3,7 +3,7 @@
 **Status:** Direction (what next, in what order). For *why* see DECISIONS.md; for *how* see
 ARCHITECTURE.md; for *what's on the bench right now* see `BOOT.md` (the single source of truth for
 the current session + active thread).
-**Last updated:** 2026-12-25 (S239 — the ten-session plan, DEC-0262; before it S237, P1's DEC-0259 line). Last full reconciliation: S231, on
+**Last updated:** 2026-12-25 (S240 — the plan's row 2 done, DEC-0263; before it S239, the ten-session plan). Last full reconciliation: S231, on
 time; detail in the guardrail section. Next check: S242.
 Earlier banner entries (S56 to S212, one per targeted or full pass) are in `docs/ROADMAP-ARCHIVE.md`, Blocks 1, 7, 8 and 9.
 
@@ -73,7 +73,7 @@ one that does not. Ideas from other projects are measured on our own packets fir
 | # | Session | Work | Needs the owner |
 |---|---|---|---|
 | 1 | S239 | ✅ This plan (DEC-0262); the port comparison moved ahead of stage 2 | — |
-| 2 | S240 | Port-comparison tooling: the frame adapter, the swap script, the Heltec capture script, their tests (`docs/PI4-TESTBED-DESIGN.md` §5, §11) | — |
+| 2 | S240 | ✅ Port-comparison tooling (DEC-0263): `ops/ab_adapt.py`, `ops/ab_compare.py`, `ops/pi_arm_swap.py`, `ops/heltec_capture.py`, 48 tests | — |
 | 3 | S241 | Reception counted at record edges (weewx-packages#23) and logging on the hop path (#24): measure on the saved 12-23 and 12-24 packets, fix what is real | — |
 | 4 | S242 | Schedule gate: re-anchor when two off-schedule frames agree, and a faster recovery (weewx-packages#21), replayed on saved logs. The roadmap check due at S242 | — |
 | 5 | S243 | Release v2.9.0 to prod: DEC-0259 and what sessions 3 and 4 produce | go for the release |

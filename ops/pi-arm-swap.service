@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Pi test bed only (docs/PI4-TESTBED-DESIGN.md §5): run the receiver today belongs to.
+# Install on the Pi: copy this file and pi-arm-swap.timer to /etc/systemd/system/, put
+# ops/pi_arm_swap.py at /opt/weewx-testbed/ops/, then
+#   systemctl daemon-reload && systemctl enable --now pi-arm-swap.timer
+[Unit]
+Description=Pi test bed: run today's receiver arm (Go decoder or Python port)
+After=docker.service network-online.target
+Wants=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /opt/weewx-testbed/ops/pi_arm_swap.py ensure
