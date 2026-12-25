@@ -180,6 +180,12 @@ alone, reported as weaker evidence with no PASS or FAIL.
 `[Logging]` block of `weewx.conf.example`), with `debug_rtld = 1` and the logger `user.rtldavis_receiver` at DEBUG.
 Its systemd unit is disabled, so a boot starts nothing before the swap script decides.
 
+**Logging its frames may cost the port frames.** weewx-packages#24 reports 45 to 150 missed packets a day with debug
+logging on and about 5 with it off, on a station whose log went to the systemd journal: the port retunes in the
+thread that writes the log. The comparison needs the port's frame lines, so it keeps them on, in a local file and
+not the journal. On that report's worst figure the cost is under half a point, against a bar of 2.0. The results
+post states it. Packet logging costs our own decoder nothing measurable (DEC-0264).
+
 **How the readout reads the bars** (fixed with the code, before any data):
 
 - A day is scored from 00:30 to midnight, and each arm's clock offset against prod is measured per day.
@@ -329,6 +335,18 @@ bar: the owner will have done stage 1 first, which favors the board.
 
 Reported, no bar: which contract fields are absent (`windGust10` and `rxCheckPercent` are expected to be), how far
 `windGust` falls below prod's, and how old the live wind is.
+
+**Added 2026-12-25 for the dashboard (ops#576). No pass mark changes.**
+
+- **Where Part A lives (intended, fixed when the Pi is built):** its WeeWX root is `/home/pi/weewx-uwn/`, with the
+  loop file (`loop-data.txt`, `current.json`) and `archive/weewx.sdb` under it. The InfluxDB extension needs a server:
+  InfluxDB 2 in a container on the Pi, port 8086 on loopback, bucket `weewx`.
+- **The database stays US,** stock WeeWX's default. The board's packets are METRICWX and WeeWX converts them, so the
+  metric path is still used. A 24 h run on a METRICWX database is possible after the port comparison, not promised.
+- **Also reported, no bar:** after the 2 h stop, the archive records in the stop window against the archive points in
+  the bucket. By the code every refilled record is uploaded with its own time; no run has shown it.
+- **A dashboard install may read the loop file and the bucket,** read only, starting after the timed setup ends and
+  stopped before the port comparison. weewx posts on ops#576 when Part A starts.
 
 ### Part B: the radio, during the port comparison
 
