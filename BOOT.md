@@ -11,13 +11,13 @@ not any one consumer. The dashboard is a **separate repo** — no dashboard chan
 
 ---
 
-## ▶ Resume here (S235)
+## ▶ Resume here (S237)
 
-### ▶▶ FIRST (S237): the windy-day replay, then ops#570
+### ▶▶ FIRST: ops#570
 
-S235 finished the InfluxDB token replacement (ops#543), cleaned up marvin (#705) and sent cdavis289 five packet extracts (#584).
-**Replay DEC-0259's rule on the windy night** (job 1): 27,724 packets, 12-23 7:53 PM to 12-24 5:34 PM ET, no gaps, gusts to 26 mph raw.
-They are in marvin's `weewx.log.2026-12-23` and `.2026-12-24` for 30 days. Packet logging is off again (`ops/packet_logging.sh`).
+S237 replayed DEC-0259's rule on the windy night of 12-23 to 12-24 (gusts to 26 mph raw): **passed**, no real reading
+dropped (`docs/DAVIS-PARITY-DESIGN.md` §3.3). It no longer blocks a release. The packets are in marvin's
+`weewx.log.2026-12-23` and `.2026-12-24` for 30 days. Packet logging is off (`ops/packet_logging.sh`).
 
 1. **ops#570** (Sonnet): commit without asking, and merge our own green PRs into `dev`; pushes still ask. It is already in the
    owner's global rules (OPS-DEC-0308), so bring our three rule copies in line. Also add `ops/marvin-maintenance.md`.
@@ -70,12 +70,10 @@ does not release a commit or merge: the owner answers in that session's own wind
 00. **Owner first.** **Vue wind** (DEC-0255, default `vp2`): unverified on a Vue; a Vue owner's log and console
    readings would close it.
 1. **#584 stays open** (`docs/DAVIS-PARITY-DESIGN.md`): we keep our own false-gust check; our 6313 recorded a false
-   gust. cdavis289 replayed our five
-   packet extracts on 12-23: VP2 firmware 3.88 accepted all five stored gusts. It also
-   lets their false 58 and 117 mph through on two matching stored-gust reports. We owe a reply with three gusts from the
-   windy night (12-23 9:11 PM, 12-24 12:18 and 12:50 AM ET); the 6313 readings wait on the owner, who sees the draft first. The
-   6313 corrects wind speed, close to our table (§6): keep the table. DEC-0259's bad-wind rule is on `dev`:
-   **before any release, replay it on a windier day's packets** (the ten saved days peak at 21 mph). Real gusts above 26 mph are untested.
+   gust. cdavis289's emulated VP2 console (3.88) accepted our five stored gusts, but lets their false 58 and 117 mph
+   through on two matching stored-gust reports. We sent four windy-night events on 12-24. We still owe the 6313's readings
+   for those times, from the owner, who sees the draft first. The 6313 corrects wind speed, close to our table (§6): keep
+   the table. DEC-0259's bad-wind rule is on `dev`, tested to 26 mph raw; the step limit stays until stronger wind is tested.
 2. **`s202-v4l-test`** retired to tag `record/s202-v4l-test` (S227). Cherry-pick its rtl_433 change if the
    433 MHz work starts.
 3. **DEC-0258** has never met a real unplugged dongle; its log line is `sample stream ended (USB, not RF)`.
@@ -118,4 +116,4 @@ S236: Sonnet for ops#570; a design call moves up.
 §1 any tool's zero/green · §2 any PR, merge or handoff write · §3 NAS, marvin or campaign · §4
 judging live, dead or shipped.
 
-_Last updated: 2026-12-23 (S235)._
+_Last updated: 2026-12-24 (S237)._

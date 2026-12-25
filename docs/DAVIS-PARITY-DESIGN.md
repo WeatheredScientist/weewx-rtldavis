@@ -1,7 +1,7 @@
 # Should this driver match a Davis console, or beat it?
 
 **Status:** Evaluation. The owner has settled one point: we keep our own false-gust check. §3.3's rule for
-bad wind readings is agreed and built (DEC-0259), not released. The rest is open.
+bad wind readings is agreed, built (DEC-0259) and tested on a windier night (S237), not released. The rest is open.
 **Date:** 2026-12-21, updated 2026-12-22 with two console lookups (§6) and an injected-fault test (§5.2) · **Prompted by:** #584
 **Touches:** DEC-0029, DEC-0245, DEC-0251, DEC-0254, DEC-0255, DEC-0257, DEC-0259, `docs/INTERFACES.md`
 
@@ -134,10 +134,26 @@ reading counts in the minute it is cleared. At least 95.6% of false samples were
 The false samples that still get through arrive beside missed packets or in stronger wind. That is on purpose:
 when in doubt, publish.
 
+**On a windier night** (S237: 27,724 new packets, 2026-12-23 7:53 PM to 12-24 5:34 PM ET, none of them used to set the
+40%; the driver as built, unchanged):
+
+| Test | Result |
+|---|---|
+| Strongest wind | 26 mph raw, 29 corrected |
+| Stored gust compared with samples from the last 500 s | 1,370 comparisons, never below one |
+| Real readings dropped | 0 |
+| Real readings held | 27, all confirmed by the station; half waited 25 s or less, the longest 98 s |
+| Sharpest rise, 7 to 26 mph raw in one packet | Held 48 s, then published |
+| Wind and `windGust10` values against the old driver's | Identical. The peak moved to another minute in 17 of 1,301 |
+| Real readings flagged as a lone spike | 5, all 8 to 10 mph |
+| False samples dropped, stored gust unaffected | At least 90% at 12 to 20 mph raw, 96% at 30 and 40, 98% at 58 and 117. Some small ones may be real readings of the same speed |
+| Same night with every speed multiplied, up to 78 mph raw | This rule dropped nothing. The 20 m/s step limit dropped one reading at 65 mph raw and seven at 78 |
+
+The multiplied runs show how the rule scales, not how a real storm behaves.
+
 **Limits**
-- The 40% was chosen after seeing the data, so it has not had an independent test. Nearly all the strong gusts
-  came from one day, 2026-12-07, and the strongest was 21 mph. A sharp storm gust could fade faster. That is why
-  the shape only flags, and never drops.
+- The 40% was chosen after seeing the ten saved days, which peaked at 21 mph. It has had one independent test, the
+  windier night above. A sharp storm gust could fade faster. That is why the shape only flags, and never drops.
 - The 12-03 gust would still be published, with a flag. The station confirmed it, and nothing we receive can
   show otherwise.
 - The rule assumes the stored gust arrived undamaged. A damaged low value could drop a real gust. We have seen no
@@ -329,7 +345,7 @@ nearer the real wind.
 
 ### Next
 
-Test §3.3's rule, unchanged, on new packets that include stronger wind. Nothing is needed from the console.
+§3.3's rule passed on a windier night (S237). Real wind above 26 mph raw is still untested, so the step limit stays.
 
 ## 7. Questions only the owner can answer
 
