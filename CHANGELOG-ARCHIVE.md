@@ -7,6 +7,14 @@ Nothing here is rewritten — text moves, history stays greppable.
 
 ---
 
+## [S241] — 2026-12-25 — Reception is counted in the record it belongs to (DEC-0264). No prod change
+
+- Measured two reports from the Python port's users on our own packet log of 12-23/24 (27,724 frames, 19 missed slots). weewx-packages#23 applies: the driver read its counters at the archive event, about 16 s after the record's end, so 4 of 1,298 records showed a miss they did not have and 4 hid one. The totals were right.
+- `rtldavis.py` now cuts the count at the record's own `dateTime`. Replaying the same frames through the change leaves no misfiled miss. A minute with no packet still writes no value. In prod with the next release.
+- weewx-packages#24 does not apply: with packet logging on or off, the median is 14 dropped packets a day here (8 days on, 21 off). Our Go decoder hops in its own process. #22 was fixed here by #317.
+- The #514 comparison keeps the port's frame log on, in a local file, and its results post will say that this may cost the port frames (`docs/PI4-TESTBED-DESIGN.md` §5).
+- 16 tests in `tests/test_rxcheck_record_edge.py`.
+
 ## [S240] — 2026-12-25 — The port comparison's tooling (DEC-0263). No prod change
 
 - `ops/ab_adapt.py` reads the Python port's log and the Heltec board's saved packet lines into the frames `ops/ab_frames.py` pairs. `ops/ab_compare.py` is the readout for both comparisons: the per-day table, the bars of `docs/PI4-TESTBED-DESIGN.md` §5 and §11, and both verdicts.

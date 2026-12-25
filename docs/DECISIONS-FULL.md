@@ -14898,3 +14898,63 @@ The clock change is not in that table, because a recorded log cannot show what t
 - **Another station with the same transmitter ID,** heard on the same channel one slot ahead, is on a schedule of its own. DEC-0229 dropped its frames for good. Now the decoder can move to it if our own station misses a slot between two of its frames. With the gate off, or upstream, it is accepted at once. None is known here.
 - No test can step a host's clock, so the clock change is pinned in source (`time.Since`) and by the Dockerfile's guard, not by behavior.
 - Tests: 9 in `tests/test_reanchor_patch.py` (every line the patch adds to or removes from `main.go` is on an allow-list), 8 Go tests in `tests/go/reanchor_test.go`, 3 through the real demodulator in `tests/go/reanchor_replay_test.go`, 1 driver test. Eleven deliberate breaks of the rule were each caught.
+
+## DEC-0266 — The Heltec board is a second way in, not a rival to the stick (S244)
+
+**Status:** Accepted (owner's "Write DEC-0266" in chat, 2026-12-25); nothing bought or built · **Date:** 2026-12-25 (S244, Opus 5.6) · **Prompted by:** the owner: "instead of fighting it, why not work with it? [...] I see the heltec as just another way to receive and feed the stack" · **Changes:** DEC-0261 (what the board test is for, when its WeeWX half runs, what its radio result decides), DEC-0262 (the order of the sessions left) · **Applies:** PRINCIPLES §1, DEC-0011, DEC-0014, DEC-0234 · **Design:** `docs/PI4-TESTBED-DESIGN.md` §11
+
+### Decision
+
+1. **The offer is everything after the receiver:** a checked archive, the live feed (loop JSON, optional InfluxDB) and the dashboard, for any receiver WeeWX can read. The stick with our image and the Heltec board with its own WeeWX driver (`user.uwn`) are the first two ways in.
+2. **The board becomes a supported receiver when the WeeWX half of §11 passes.** Its pass marks do not change. "Supported" covers our extensions and the feed behind the board's driver. The firmware and its driver stay their developer's: we link to them, and neither bundle nor fork them.
+3. **The radio half still runs, with its pass marks unchanged, but it no longer decides whether the board is listed.** Until its readout the README marks the board experimental. A pass removes that word; a fail keeps it, with the measured numbers beside it.
+4. **The WeeWX half no longer waits for stage 1 or for the Pi.** It needs the board and an always-on computer on the same network, no USB radio. The Pi stays the first choice. If the board arrives before the Pi is built, another always-on computer will do, never inside prod's WeeWX, and with that host's owner agreeing first.
+5. **Our two extensions are run against a simulated board, without waiting for a real one:** stock WeeWX and their driver at a pinned version, fed by a stand-in we write from their published API. It finds our bugs early; it does not replace the 72 h run.
+6. **The portable checks (weewx-rtldavis#475) move into the current plan,** design first. They must check archive records as well as live packets, because with this board WeeWX stores the records the board made.
+7. **The stick stays the default and prod does not change.** The order of the sessions left is in `docs/ROADMAP.md`.
+
+### Why
+
+- **The board is not the same kind of swap as V3 for V4L.** Those two sticks feed one decoder. The board replaces the stick, the decoder and the driver, and joins at WeeWX. So our decoder's gate and the driver's checks do not reach its readings; only what sits after the driver can.
+- **DEC-0261 asked which receiver wins.** The board already has a dashboard, uploads, Home Assistant and a WeeWX driver, and it runs without a computer. Competing as a receiver gains nothing. Its archive, checks and dashboard are where we add something, and PRINCIPLES §1 already says the contract is the data, not the radio.
+- **It removes the hardest part of our install** for a new user: no USB radio, no kernel driver, no Docker image of ours.
+- **It reaches past Davis.** The same board receives Ecowitt and Ambient sensors at 915 MHz (one kind at a time: Davis mode is exclusive). That is the dashboard's target too.
+- **The queue was ours, not the board's.** Its WeeWX half waited for a Pi with a stick only because the two tests shared a computer.
+
+### What the board gives and lacks
+
+From its documents and source at firmware 4.1.17 (commit `1baf9e2`, read 2026-12-25, not run):
+
+| | Stick and our image | Heltec board and its driver |
+|---|---|---|
+| WeeWX stopped for a while | those records are lost | refilled: up to 7 days from RAM, 14 with flash storage switched on |
+| Live wind | about every 2.8 s here | once per measurement cycle: 30 s by default, 10 s at the least |
+| Rain check | ours | its own: a jump is held until the next counter packet confirms it |
+| Wind check | ours (DEC-0245, DEC-0257, DEC-0259) | none found. A wind-spike guard is in the source, switched off, and only the wired anemometer uses it |
+| Station's own stored gust | decoded and used | decoded, not sent to WeeWX |
+| Davis wind-speed correction | applied | not applied |
+| Our `rxCheckPercent` | yes | no |
+
+A false gust is therefore more likely to reach the archive through the board: it takes the highest sample as the gust. That is why decision 6 is part of this one.
+
+### Not decided
+
+- **A live feed of raw packets from the board.** With one, our driver could decode the board's packets and apply its own checks, which would make the board a swap like V3 for V4L. Today the raw lines are only a log to download with the admin password. Asking the developer is a post upstream, on the owner's go, and worth it only after the WeeWX half has run.
+- Whether the board ever becomes the default receiver.
+- Whether our image should accept drivers other than Rtldavis and the simulator. The board's path uses stock WeeWX and does not need it.
+
+### Rejected
+
+- **Keep DEC-0261's order and framing:** the board's WeeWX half would wait on a Pi and a stick it does not use, and a pass would earn one README line.
+- **List the board now, from its documents:** nobody here has run it, and our extensions have never met its driver.
+- **Drop the radio comparison:** users will ask how it receives beside a stick. The tooling is written and it costs prod no extra restart.
+- **Bundle or fork the firmware:** it changes almost daily and has an active developer.
+- **Feed our driver from the downloaded packet log:** it is polled, needs the board's admin password, and has moved address once already.
+
+### Consequences and risks
+
+- The board joins the public launch as a second way in once its WeeWX half passes. The radio readout does not hold the launch up. What does is unchanged: the first arm64 run on a live radio, and the dashboard going public.
+- The miss-cause diagnostics move back one session; the MQTT output moves back further.
+- If the WeeWX half runs on a different computer from stage 1, their setup times are reported but not compared.
+- The project now depends for one path on firmware and a driver it does not control. A result holds for the versions tested, and the README names them.
+- **Needs the owner:** buying the board, and installing it. Its flashing, Wi-Fi and admin password steps are unchanged (`docs/PI4-TESTBED-DESIGN.md` §9).
