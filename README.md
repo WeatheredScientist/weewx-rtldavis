@@ -3,10 +3,11 @@
 Run a Davis Vantage weather station in [WeeWX](https://weewx.com/) with an inexpensive RTL-SDR USB
 radio instead of a Davis console.
 
-A Davis Vantage Pro2's outdoor sensor suite (the ISS) broadcasts its readings on 915 MHz. The
-console is the only receiver Davis sells, but the broadcast is a plain radio signal. This project
-packages WeeWX with Luc Heijst's [rtldavis](https://github.com/lheijst/weewx-rtldavis) decoder and
-driver in one Docker image, so a dongle can stand in for the console and the data stays yours.
+A Davis Vantage Pro2's outdoor sensor suite (the ISS) broadcasts its readings on 915 MHz. Davis sells
+its own receivers, such as the console and the WeatherLink Live, but the broadcast is a plain radio
+signal. This project packages WeeWX with Luc Heijst's
+[rtldavis](https://github.com/lheijst/weewx-rtldavis) decoder and driver in one Docker image, so a
+dongle can stand in for them and the data stays yours.
 
 It is an unofficial distribution, and it is not stock upstream: the driver carries fixes and
 data-quality filters that upstream does not have. Every divergence, and why, is in
