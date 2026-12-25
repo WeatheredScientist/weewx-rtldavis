@@ -21,7 +21,7 @@ upstream.
 ## Install
 
 ```
-weectl extension install https://github.com/WeatheredScientist/weewx-rtldavis/releases/download/influx-v0.20%2Bws.2/weewx-influx-0.20+ws.2.zip
+weectl extension install https://github.com/WeatheredScientist/weewx-rtldavis/releases/download/influx-v0.20%2Bws.4/weewx-influx-0.20+ws.4.zip
 ```
 
 The extension has the same name (`influx`) as the upstream one, so installing it replaces the
