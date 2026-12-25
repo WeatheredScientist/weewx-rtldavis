@@ -34,7 +34,9 @@ optional-to-read — *"working near it" means read it*, and `MANIFEST.md` says w
   branch. The `scripts/check_secrets.sh` pre-commit gate is load-bearing (DEC-0012, DEC-0015).
 - **Never paste a live secret into any LLM chat.** Treat anything that reaches a prompt as
   compromised and rotate it server-side.
-- **Discuss design before coding**; pause for approval before every commit and every push.
+- **Discuss design before coding.** Commit without asking, after the secret check. Merge your own PR into `dev`
+  without asking once all its required checks pass. Ask before every push, promotion to `main`, release,
+  Docker Hub change or deploy.
 - **No-Rewrite Rule** (DEC-0014): no subsystem rewrite without documented cause, an alternative, a
   migration plan, a DEC entry, and explicit approval. Favor incremental change.
 - **Prod is sacred** — one dongle, one receiver, no drop-in dev. Deploy to dev first; agree a

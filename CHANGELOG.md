@@ -9,6 +9,8 @@ under [Pre-S16].
 ## [S237] — 2026-12-24 — The bad-wind rule passed on a windier night (DEC-0259). No release
 
 - Replayed 27,724 new packets with gusts to 26 mph raw through the driver: no real reading dropped, all 27 held readings confirmed by the station within 98 s, every published value the same as the old driver's (`docs/DAVIS-PARITY-DESIGN.md` §3.3). Real wind above 26 mph is still untested, so the 20 m/s step limit stays.
+- Sessions now commit, and merge their own green PRs into `dev`, without asking; every push, promotion, release and deploy still asks (owner, 2026-12-23, ops#570). `CLAUDE.md`, `AGENTS.md`, `docs/CONVENTIONS.md` and `CONSTANTS.md` agree.
+- `ops/marvin-maintenance.md`: when marvin may go down from weewx's side, for how long, and how to check weewx is back (ops#570).
 
 ## [S236] — 2026-12-23 — The Raspberry Pi test bed is agreed (DEC-0260). No prod change
 

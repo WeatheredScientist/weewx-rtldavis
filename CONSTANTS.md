@@ -121,5 +121,5 @@ Coordinates: the local-infra doc. Attribution: **WeatheredScientist**.
 
 `main` = production truth (tagged `prod-baseline-YYYYMMDD`) · `dev` = work · feature branches off
 `dev` (DEC-0011). Steady state is exactly `dev` + `main`. Finish a change with **`land`** — it
-pushes, opens/updates the PR, reports checks, and **stops at the merge**; the merge is the owner's.
+pushes, opens/updates the PR, reports checks, and **stops at the merge**. Merging your own green PR into `dev` needs no ask; `main` is the owner's.
 Commit subjects are imperative with a session tag.

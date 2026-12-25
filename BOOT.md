@@ -13,19 +13,17 @@ not any one consumer. The dashboard is a **separate repo** — no dashboard chan
 
 ## ▶ Resume here (S237)
 
-### ▶▶ FIRST: ops#570
+### ▶▶ FIRST: the Pi test bed, once the owner has set up the Pi 400
 
 S237 replayed DEC-0259's rule on the windy night of 12-23 to 12-24 (gusts to 26 mph raw): **passed**, no real reading
 dropped (`docs/DAVIS-PARITY-DESIGN.md` §3.3). It no longer blocks a release. The packets are in marvin's
 `weewx.log.2026-12-23` and `.2026-12-24` for 30 days. Packet logging is off (`ops/packet_logging.sh`).
 
-1. **ops#570** (Sonnet): commit without asking, and merge our own green PRs into `dev`; pushes still ask. It is already in the
-   owner's global rules (OPS-DEC-0308), so bring our three rule copies in line. Also add `ops/marvin-maintenance.md`.
-2. **Pi test bed** (`docs/PI4-TESTBED-DESIGN.md`, DEC-0260): accepted, nothing built. Next: the owner sets up the
+1. **Pi test bed** (`docs/PI4-TESTBED-DESIGN.md`, DEC-0260): accepted, nothing built. Next: the owner sets up the
    Pi 400 for stage 1. Stage 2's station is the AcuRite 01528 (`docs/STATION-LANDSCAPE-RESEARCH.md`).
-3. **After the next release:** check that the stray Docker Hub repo `weewx-rtldavisatest` is still gone (the owner deleted
+2. **After the next release:** check that the stray Docker Hub repo `weewx-rtldavisatest` is still gone (the owner deleted
    it 12-23, for the second time). `:latest` moves only by `scripts/move_latest.sh`.
-4. The Foundation cleanup waits for the owner's go (ops#482).
+3. The Foundation cleanup waits for the owner's go (ops#482).
 
 **Lifeboat (DEC-0256) is standby:** the V4L `rehearse` ran live 12-20, and the kit was remade 12-23 for v2.8.0; `leave`, `return` and the merge
 hop have never run live. Any real use takes a fresh kit. `docs/LIFEBOAT-RUNBOOK.md` is the order.
@@ -99,7 +97,7 @@ does not release a commit or merge: the owner answers in that session's own wind
 | Reception | 99.9% mean at USB `5-1` |
 | `main`/`dev` | `main` = v2.8.0 (`prod-baseline-20261221b`, tag `v2.8.0`); `dev` = `main` plus DEC-0259 (`rtldavis.py`, `influx.py`), the token tool and docs |
 | Docker Hub | `:latest` = `:v2.8.0` = `9bc4ef14…` (12-21); `-amd64` = prod (`eaaa5e4a…`) |
-| Trackers | repo: #475 parked, #514, #584, #586, #673 (new user installing) · ops: #570, #524, #470, #465, #110 |
+| Trackers | repo: #475 parked, #514, #584, #586, #673 (new user installing) · ops: #524, #470, #465, #110 |
 
 ## Blockers
 
@@ -109,7 +107,7 @@ unexplained, 2 RF-dead root cause (DEC-0081), 3 ERR-0005, 4 the 6-hourly email w
 
 ## Model tier
 
-S236: Sonnet for ops#570; a design call moves up.
+S237: Sonnet for routine work; a design call moves up.
 
 ## Gotchas — `docs/GOTCHAS.md`
 
