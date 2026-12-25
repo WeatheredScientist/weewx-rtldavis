@@ -308,7 +308,9 @@ that trade costs.
 
 ### Setup
 
-- **Board:** Heltec WiFi LoRa 32 V4, the newest V4.3 with the 902-928 MHz SAW filter if it can be chosen, not the V4-R8, with its supplied antenna. No BME280.
+- **Board:** Heltec WiFi LoRa 32 V4, the newest V4.3 with the 902-928 MHz SAW filter if it can be chosen, with its supplied
+  antenna. The R2 version (ESP32-S3R2), **not the V4-R8**, which the firmware refuses to run on; on 2026-12-25 Heltec's
+  main V4 page sold only the R8. No BME280.
 - **Firmware:** the newest 4.x release on the day it is installed, then fixed for the run, with its version and
   checksum recorded. Flashed from the Pi, or another computer, with `esptool`, the `-factory` file at address `0x0`; their browser installer
   wants Chrome or Edge. The antenna is always connected before power, on the LoRa socket and not the 2.4 GHz one.

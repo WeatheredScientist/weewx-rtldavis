@@ -19,14 +19,14 @@ S243, closed: **v2.9.0 is in prod** (12-25, 12:15 PM ET, two records lost) **and
 `:latest`, and the `influx-v0.20+ws.4` extension. It carries DEC-0259 (bad-wind
 rule), DEC-0264 (`rxCheckPercent` cut at the record's own end) and DEC-0265 (the time gate follows a moved schedule).
 S240's comparison tooling (DEC-0263) has still not met a real port log, board or Pi.
-**S244: DEC-0266,** the Heltec board is a second way in, not a rival: supported once its WeeWX half passes, on any always-on
+S244, closed: **DEC-0266,** the Heltec board is a second way in, not a rival: supported once its WeeWX half passes, on any always-on
 computer, no Pi needed (`docs/PI4-TESTBED-DESIGN.md` §11).
 **Next: S245,** miss-cause diagnostics in the Go decoder: design and DEC, the owner's yes to the design. Packet logs: marvin's
 `weewx.log.2026-12-23` and `.2026-12-24` (kept to about 01-22; packet logging is off, `ops/packet_logging.sh`).
 
 1. **The owner's Pi 400 setup is the critical path** (30 min, `docs/PI4-TESTBED-DESIGN.md` §9): stage 1 then runs
    4 days and the comparison 9. The Pi is not built. Stage 2's station is the AcuRite 01528.
-   **The Heltec board** is not bought; its Part A waits for nothing else. The dashboard rides it (ops#576): post there when it starts.
+   **The Heltec board** is not bought (owner advised to, 12-25: V4.3 **R2**, 902-928 MHz; the R8 will not run); its Part A waits for nothing else. The dashboard rides it (ops#576): post there when it starts.
 2. **Check DEC-0264 live:** one day of packet logging, then no record may show or hide a miss that is not its own.
    DEC-0265 has no live test: its build guard passed 12-25, and the watch is below.
 3. `:latest` moves only by `scripts/move_latest.sh`; the stray `weewx-rtldavisatest` repo is still gone (12-25).
@@ -95,14 +95,14 @@ does not release a commit or merge: the owner answers in that session's own wind
 8. **Sensor box (ops#524 + ops#110): back burner** (owner, 12-13) until a station is in hand and a host has agreed;
    ops#110 stays a Jan to Feb 2027 design round. ops#465 B5 waits on the owner's free time.
 
-## Current state (S243)
+## Current state (S244)
 
 | Thing | State |
 |---|---|
 | Prod | marvin, `v2.9.0` since 2026-12-25 12:15 PM ET, weewx 5.6.0, gain 372, `debug_rtld = 1`. Writer 1.2.0 since 2026-11-12; `influx.py` ws.4 |
 | InfluxDB / monitor | `weewx-influxdb.service`; monitor sha `2f8a1eda…` (S193's message-only edit live at next restart), `REMEDY_MODE=none` |
 | Reception | 99.9% mean at USB `5-1` |
-| `main`/`dev` | `main` = v2.9.0 (`prod-baseline-20261225`, tag `v2.9.0`); `dev` = `main` plus S243's closeout docs |
+| `main`/`dev` | `main` = v2.9.0 (`prod-baseline-20261225`, tag `v2.9.0`); `dev` = `main` plus S243's closeout and DEC-0266, docs only |
 | Docker Hub | `:latest` = `:v2.9.0` = `16ac3c1e…` (12-25); `-amd64` = prod (`d25a20a2…`) |
 | Trackers | repo: #475 parked, #514, #584, #673 (new user installing) · ops: #576, #524, #470, #465, #110 |
 
