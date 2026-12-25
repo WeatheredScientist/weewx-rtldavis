@@ -166,6 +166,9 @@
 #   2026-12-22  #584 (no version bump until the next release): a sharp rise in wind is held
 #               for message 9 and dropped only if the station's own gust is lower; a lone
 #               spike the station confirms is published and logged (DEC-0259).
+#   2026-12-25  DEC-0264 (no version bump until the next release): rxCheckPercent is cut
+#               at the record's own end, not at the archive event about 15 s later, so a
+#               missed slot is counted in the record it falls in.
 #
 #   Full narrative, rationale and upstreaming status: CHANGES-FROM-UPSTREAM.md.
 #   Some of these fixes are offered upstream; this fork ships them in the meantime.
@@ -358,6 +361,9 @@ RAIN_WRAPAROUND_THRESHOLD = -100
 MAX_CATCH_UP_TIPS = 45
 RAIN_SECONDS_PER_TIP = 4.0      # the bucket's ceiling (DEC-0056)
 RAIN_CONFIRM_MIN_GAP_S = 2.0    # one burst can be decoded twice, ms apart (DEC-0035)
+# DEC-0264: packets kept per transmitter until an archive record books them.
+# One record holds about 21; 256 is 12 minutes with no archive event at all.
+RECENT_MAX = 256
 
 def rain_delta_tips(last_count, new_count, max_tips=MAX_PLAUSIBLE_TIPS):
     """Rain tips between two Davis 7-bit rain-counter readings (0..127, wraps at 128).
@@ -2284,6 +2290,17 @@ class RtldavisDriver(weewx.drivers.AbstractDevice, weewx.engine.StdService):
             # yet for this transmitter since startup or the last counter reset".
             'last_pkt_ts': [0.0] * 4,
             'prev_pkt_ts': [0.0] * 4,
+            # DEC-0264 (S241): the archive event fires about 15 s after the
+            # record it closes, so counters read at the event booked that
+            # much of the NEXT record into this one. `recent` holds each
+            # packet not yet booked, as (arrival time, Go's counter), so
+            # _update_summaries can cut at the record's own end. `tail` is
+            # the missed slots after the last booked packet that the previous
+            # record already counted; `asof_cnt` is Go's counter at the cut,
+            # which _reset_stats takes as the next baseline.
+            'recent': [[] for _ in range(4)],
+            'tail': [0] * 4,
+            'asof_cnt': [None] * 4,
             'pct_good': [None] * 4,    # percentage of good messages per transmitter
             'pct_good_all': None,      # percentage of good messages for all transmitters
             'dup_count': 0,            # DEC-0035 (S43): Go demodulator double-decodes this period
@@ -2299,7 +2316,11 @@ class RtldavisDriver(weewx.drivers.AbstractDevice, weewx.engine.StdService):
     def _reset_stats(self):
         self.stats['last_ts'] = self.stats['curr_ts']
         for i in range(0, 4):
-            self.stats['last_cnt'][i] = self.stats['curr_cnt'][i]
+            # DEC-0264: the baseline is the counter at the record's end, so a
+            # packet that arrived after it is counted in the next record.
+            asof = self.stats['asof_cnt'][i]
+            self.stats['last_cnt'][i] = self.stats['curr_cnt'][i] if asof is None else asof
+            self.stats['asof_cnt'][i] = None
             self.stats['pct_good'][i] = None
         self.stats['pct_good_all'] = None
         self.stats['dup_count'] = 0
@@ -2336,10 +2357,52 @@ class RtldavisDriver(weewx.drivers.AbstractDevice, weewx.engine.StdService):
                     # packets Go counted but never emitted during init.
                     self.stats['last_cnt'][i] = new_cnt[i]
                 self.stats['last_pkt_ts'][i] = now
+                recent = self.stats['recent'][i]
+                recent.append((now, new_cnt[i]))
+                if len(recent) > RECENT_MAX:
+                    # no archive event is draining the list: keep the newest
+                    del recent[0]
             self.stats['curr_cnt'][i] = new_cnt[i]
 
-    def _update_summaries(self):
+    def _asof(self, i, record_ts):
+        """Transmitter i as of the END of the record being closed (DEC-0264):
+        the arrival time of its last packet, Go's counter at that packet, and
+        the slots missed between that packet and the record's end.
+
+        With no record time (an older caller, or a record with no dateTime)
+        the cut is the archive event itself, which is what this driver did
+        before S241."""
+        st = self.stats
+        recent = st['recent'][i]
+        if record_ts is None:
+            st['recent'][i] = []
+            return st['last_pkt_ts'][i], st['curr_cnt'][i], 0
+        # A loop packet's dateTime is its arrival time rounded to the second,
+        # and WeeWX files it by that, so the record ending at T holds every
+        # packet that arrived before T + 0.5 s.
+        edge = record_ts + 0.5
+        after = [e for e in recent if e[0] >= edge]
+        before = [e for e in recent if e[0] < edge]
+        st['recent'][i] = after
+        if not after:
+            last, cnt = st['last_pkt_ts'][i], st['curr_cnt'][i]
+        elif before:
+            last, cnt = before[-1]
+        else:
+            # every unbooked packet belongs to a later record
+            last, cnt = st['prev_pkt_ts'][i], st['last_cnt'][i]
+        tail = 0
+        if 0.0 < last < edge:
+            period = st['loop_times'][st['activeTrIds'][i]]
+            tail = max(0, math.ceil((edge - last) / period) - 1)
+            if after:
+                # the slots between two packets are known exactly
+                tail = min(tail, max(0, round((after[0][0] - last) / period) - 1))
+        return last, cnt, tail
+
+    def _update_summaries(self, record_ts=None):
         self.stats['curr_ts'] = int(time.time())
+        asof = [self._asof(i, record_ts) for i in range(0, 4)]
         logdbg("ARCHIVE_STATS: last time: last_cnt[0-3]: %12d %8d %8d %8d %8d" % (self.stats['last_ts'], self.stats['last_cnt'][0], self.stats['last_cnt'][1], self.stats['last_cnt'][2], self.stats['last_cnt'][3]))
         logdbg("ARCHIVE_STATS: curr time: curr_cnt[0-3]: %12d %8d %8d %8d %8d" % (self.stats['curr_ts'], self.stats['curr_cnt'][0], self.stats['curr_cnt'][1], self.stats['curr_cnt'][2], self.stats['curr_cnt'][3]))
         # DEC-0035 (S43): a permanent, cheap counter, logged once per archive
@@ -2380,7 +2443,9 @@ class RtldavisDriver(weewx.drivers.AbstractDevice, weewx.engine.StdService):
                     # y is a pointer to the channel number of the active transmitters (9 means: not-active)
                     # the loop_time is different for each transmitter
                     x = self.stats['activeTrIds'][i]
-                    self.stats['count'][i] = self.stats['curr_cnt'][i] - self.stats['last_cnt'][i]
+                    last_pkt_ts, asof_cnt, tail = asof[i]
+                    self.stats['asof_cnt'][i] = asof_cnt
+                    self.stats['count'][i] = asof_cnt - self.stats['last_cnt'][i]
                     # test if not init (counters reset to zero)
                     if self.stats['count'][i] > 0:
                         # S120/#317: denominate by ISS slots between the
@@ -2394,9 +2459,20 @@ class RtldavisDriver(weewx.drivers.AbstractDevice, weewx.engine.StdService):
                         # That needs `count` and the delta to start from the
                         # same packet, which the seed and the skipped first
                         # boundary now keep (#402).
-                        delta = self.stats['last_pkt_ts'][i] - self.stats['prev_pkt_ts'][i]
-                        self.stats['max_count'][i] = round(delta / self.stats['loop_times'][x])
-                        self.stats['prev_pkt_ts'][i] = self.stats['last_pkt_ts'][i]
+                        #
+                        # DEC-0264: both ends are now the record's own. The
+                        # slots after the last packet up to the record's end
+                        # are missed slots of THIS record (`tail`), and the
+                        # ones the previous record counted that way come off.
+                        # A dead minute still writes no value and its slots
+                        # still land on the record that hears the transmitter
+                        # again, as before.
+                        delta = last_pkt_ts - self.stats['prev_pkt_ts'][i]
+                        slots = round(delta / self.stats['loop_times'][x])
+                        owed = min(self.stats['tail'][i], max(0, slots - self.stats['count'][i]))
+                        self.stats['max_count'][i] = slots - owed + tail
+                        self.stats['prev_pkt_ts'][i] = last_pkt_ts
+                        self.stats['tail'][i] = tail
                         if self.stats['max_count'][i] > 0:
                             self.stats['missed'][i] = self.stats['max_count'][i] - self.stats['count'][i]
                             self.stats['pct_good'][i] = 100.0 * self.stats['count'][i] / self.stats['max_count'][i]
@@ -2412,6 +2488,9 @@ class RtldavisDriver(weewx.drivers.AbstractDevice, weewx.engine.StdService):
                         # post-reset packet instead of spanning the reset.
                         self.stats['prev_pkt_ts'][i] = 0.0
                         self.stats['last_pkt_ts'][i] = 0.0
+                        self.stats['recent'][i] = []
+                        self.stats['tail'][i] = 0
+                        self.stats['asof_cnt'][i] = None
                     # count[i] == 0: no packets past the baseline this period
                     # (RF-dead, or only the seed, #402), not a reset. Leave
                     # last_pkt_ts/prev_pkt_ts untouched so the next period's
@@ -2439,13 +2518,19 @@ class RtldavisDriver(weewx.drivers.AbstractDevice, weewx.engine.StdService):
             # _reset_stats still moves last_cnt up to it. Move the slot
             # baseline with it, or the next delta spans two periods while
             # its count spans one.
+            # DEC-0264: as of the record's end, like every later boundary.
+            # The slots after that packet belong to the record skipped here.
             for i in range(0, 4):
-                self.stats['prev_pkt_ts'][i] = self.stats['last_pkt_ts'][i]
+                last_pkt_ts, asof_cnt, tail = asof[i]
+                self.stats['prev_pkt_ts'][i] = last_pkt_ts
+                self.stats['tail'][i] = tail
+                if self.stats['curr_cnt'][i] > 0:
+                    self.stats['asof_cnt'][i] = asof_cnt
 
     def new_archive_record(self, event):
         logdbg("new_archive_record")
         # calculations per archive period
-        self._update_summaries()  # calculate summaries
+        self._update_summaries(event.record.get('dateTime'))  # calculate summaries
         # Store the summaries in the database
         # for the pct_good values in the DEFAULT_SENSOR_MAP
         if self.stats['pct_good_all'] is not None:

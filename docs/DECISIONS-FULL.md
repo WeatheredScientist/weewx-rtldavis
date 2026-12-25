@@ -14781,3 +14781,56 @@ The owner's guidance: be wary of excluding transient gusts. When in doubt, keep 
 - The board's clock is anchored through a header that counts whole seconds. The median over neighboring saves brings the error well under the 1 s pairing window; a board that restarts often would have fewer saves to take a median over.
 - The board's admin password sits in a root-only file on the Pi. It is the owner's to create and is never in the repo.
 - The port arm needs a file log and a disabled systemd unit, two departures from its own install guide, to be stated in the results.
+
+## DEC-0264 — rxCheckPercent is cut at the record's own end; packet logging costs our decoder nothing (S241)
+
+**Status:** Built S241; the owner's go for the push is the acceptance. Not in prod until the next release · **Date:** 2026-12-25 (S241, Fable 5.2) · **Adds to:** DEC-0137 to DEC-0139 (#317, the slot count), #402 · **Read by:** DEC-0110's wind guard · **Idea from:** jbonzey's reports [weewx-packages#22](https://github.com/weewx-packages/weewx-rtldavis/issues/22), [#23](https://github.com/weewx-packages/weewx-rtldavis/issues/23) and [#24](https://github.com/weewx-packages/weewx-rtldavis/issues/24) on the Python port · **Plan:** DEC-0262 row 3
+
+### Decision
+
+1. **The driver cuts each record's reception count at the record's `dateTime`**, not at the archive event. The cut is `dateTime` + 0.5 s, because a loop packet's time is its arrival rounded to the second and WeeWX files it by that.
+2. **Slots missed after a record's last packet and before its end are that record's**, and the next record does not count them again.
+3. **Nothing else about the figure changes.** A minute with no packet still writes no value, and its slots still land on the record that hears the transmitter again. A counter reset still skips one record. The first record after a start still writes none. `_update_summaries()` called with no record time cuts at the event, as before.
+4. **Packet logging gets no change and no warning in our docs.** It costs our decoder nothing measurable.
+5. **The port arm of the #514 comparison logs its frames to a local file, and the results post says that this may cost it frames** (`docs/PI4-TESTBED-DESIGN.md` §5 "Tooling").
+
+### What was measured
+
+**Record edges (#23).** The window is the packet log of 12-23 7:53 PM to 12-24 5:33 PM ET: 27,724 frames and 19 missed slots, so 99.93% of 27,743. The driver logged its own figure for 1,298 records in it.
+
+| | Records | A miss the record did not have | A miss the record hid | Misses booked |
+|---|---|---|---|---|
+| The driver as shipped (its own log lines) | 1,298 | 4 | 4 | 19 of 19 |
+| The same frames replayed through the shipped code | 1,297 | 4 | 4 | 19 of 19 |
+| Replayed through this change | 1,297 | 0 | 0 | 19 of 19 |
+
+- The totals were always right. The error is which record a miss lands in.
+- The archive event came 14.5 to 22.9 s after the record's end, median 16.3 s. The shipped count therefore covered the 60 s ending about 16 s after the record. A miss in those 16 s was booked one record early: 4 of 19, against an expected share of 16/60.
+- With the change, every record's frame count equals the frames in its own minute. As shipped, 421 of 1,297 differed by one frame; that did no harm on its own, because the slot moved with the frame.
+- **Who reads the per-record figure.** The wind guard of DEC-0110 compares a record's `rxCheckPercent` with that record's own gust. A collapse in a record's first 16 s was booked to the record before it. The monitor's six-hour summary adds records up and was never affected.
+
+**The expected count (#22).** Does not apply. The port takes the expected count from wall-clock time between archive events; this driver has counted slots between packets since S120 (#317).
+
+**Logging (#24).** The reporter's port lost 45 to 150 packets a day with debug logging on and about 5 with it off. Ours, from the monitor's six-hour summaries over 33 days, of about 30,700 slots a day:
+
+| Packet logging | Days | Dropped a day, median | Range |
+|---|---|---|---|
+| On, 12-05 to 12-12 (logs of 28 to 29 MB a day) | 8 | 14 | 11 to 68 |
+| Off, 11-22 to 12-03 and 12-14 to 12-22 | 21 | 14 | 8 to 34 |
+
+- 56 of 12-06's 68 fell in one hour, 6 to 7 AM: one event, not a spread of single misses.
+- The reason is structural. The port retunes in the Python thread that writes the log, so a slow log write delays the hop. Our Go decoder hops in its own process. The driver's two reader threads only move its lines into a queue, and the logging happens in WeeWX's main thread after that.
+
+### Alternatives considered
+
+- **jbonzey's fix for the port:** keep the time of every received frame and every missed slot, and count both inside the record's time. It is the same idea. Ours keeps #317's slot arithmetic and adds only the cut, so the tests of #317 and #402 pass unchanged.
+- **Write 0% for a minute with no packet.** Truer minute by minute, but it turns an absent value into a zero in the data contract and changes the monitor's gap count and its alerts. Not done here. It is a separate decision for the owner.
+- **Leave it,** since the totals are right. Rejected: the guard read the wrong 16 s, and the per-record figure is the one users look at.
+
+### Limits
+
+- Not in prod. It ships with the next release (plan row 5), on the owner's go. The check after that release: one day of packet logging, then the same record-by-record comparison, expecting 0 and 0.
+- Arrival times are when the driver reads the line, not when the radio heard it. A packet read late while the main thread is busy can land one record late; its slot moves with it.
+- With `archive_delay` under about 3 s, a packet due just before the record's end can arrive after the event, and its slot is booked as missed. The next record stays at or under 100%. Our delay is 15 s.
+- The logging comparison is not a randomized test. The days differ in weather.
+- Tests: 16 in `tests/test_rxcheck_record_edge.py`. Eleven deliberate breaks of the change were each caught by a test.

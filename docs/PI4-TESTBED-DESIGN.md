@@ -180,6 +180,12 @@ alone, reported as weaker evidence with no PASS or FAIL.
 `[Logging]` block of `weewx.conf.example`), with `debug_rtld = 1` and the logger `user.rtldavis_receiver` at DEBUG.
 Its systemd unit is disabled, so a boot starts nothing before the swap script decides.
 
+**Logging its frames may cost the port frames.** weewx-packages#24 reports 45 to 150 missed packets a day with debug
+logging on and about 5 with it off, on a station whose log went to the systemd journal: the port retunes in the
+thread that writes the log. The comparison needs the port's frame lines, so it keeps them on, in a local file and
+not the journal. On that report's worst figure the cost is under half a point, against a bar of 2.0. The results
+post states it. Packet logging costs our own decoder nothing measurable (DEC-0264).
+
 **How the readout reads the bars** (fixed with the code, before any data):
 
 - A day is scored from 00:30 to midnight, and each arm's clock offset against prod is measured per day.
