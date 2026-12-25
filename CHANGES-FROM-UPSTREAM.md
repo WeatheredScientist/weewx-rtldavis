@@ -52,8 +52,8 @@ suffix: upstream's base version, `+ws`, our revision.
 
 | File | Upstream version | Ours |
 |------|------------------|------|
-| `rtldavis.py` | `0.20` | `0.20+ws.14` from v2.8.0 (`ws.13` v2.7.0; `ws.12` v2.6.0; `ws.11` v2.5.0; `ws.10` v2.4.0; `ws.9` v2.2.0 and v2.3.0; `ws.8` v2.1.0; `ws.7` v2.0.21; `ws.6` v2.0.18 to v2.0.20; v2.0.13 through v2.0.17 report `0.20+ws.5`) |
-| `influx.py` | `0.20` | `0.20+ws.3` (item 6 removed, DEC-0242) |
+| `rtldavis.py` | `0.20` | `0.20+ws.15` from v2.9.0 (`ws.14` v2.8.0; `ws.13` v2.7.0; `ws.12` v2.6.0; `ws.11` v2.5.0; `ws.10` v2.4.0; `ws.9` v2.2.0 and v2.3.0; `ws.8` v2.1.0; `ws.7` v2.0.21; `ws.6` v2.0.18 to v2.0.20; v2.0.13 through v2.0.17 report `0.20+ws.5`) |
+| `influx.py` | `0.20` | `0.20+ws.4` (item 9; `ws.3` removed item 6, DEC-0242) |
 
 The suffix sorts after the base version and is unambiguous about its parent. `rtldavis.py` also logs
 `(fork of lheijst 0.20, patched by WeatheredScientist -- not stock upstream)` at startup, which

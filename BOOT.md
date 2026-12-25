@@ -11,7 +11,7 @@ not any one consumer. The dashboard is a **separate repo** — no dashboard chan
 
 ---
 
-## ▶ Resume here (S242)
+## ▶ Resume here (S243)
 
 ### ▶▶ FIRST: the ten-session plan (DEC-0262), `docs/ROADMAP.md` "The S239 plan"
 
@@ -19,7 +19,8 @@ S242 (DEC-0265): a sixth decoder patch, `patch/rtldavis-reanchor.patch`. On 12-0
 time gate dropped 51 real frames in a row; now the schedule runs on a monotonic clock and two off-schedule frames that
 agree re-anchor it. On `dev` with S241's DEC-0264 (`rxCheckPercent` cut at the record's own end); neither is in prod.
 S240's comparison tooling (DEC-0263) has still not met a real port log, board or Pi.
-**Next: S243,** release v2.9.0 (the owner's go): DEC-0259, DEC-0264, DEC-0265. Packet logs: marvin's
+**S243, in progress:** v2.9.0 (DEC-0259, 0264, 0265), driver `ws.15`, is on `dev`, not in prod. Next is
+`ops/restart_release.sh v2.9.0 --go`, then `main`, tags, release, Hub: each on the owner's go. Packet logs: marvin's
 `weewx.log.2026-12-23` and `.2026-12-24` (kept to about 01-22; packet logging is off, `ops/packet_logging.sh`).
 
 1. **The owner's Pi 400 setup is the critical path** (30 min, `docs/PI4-TESTBED-DESIGN.md` §9): stage 1 then runs
@@ -55,7 +56,7 @@ keep the `Added record 2026-…` stamps, flag steps over 90 s. A past day's log 
 **DEC-0234:** `loopjson` 1.2.0 in prod since 2026-11-12 22:42:25 ET (writer sha `8c2365d6…`).
 Rollback: owner-run `git -C /srv/docker/weewx checkout 694938f -- loop_json_writer.py`, restart.
 DEC-0242 shipped with it: `influx.py` `0.20+ws.3` (sha `c853eb82…`). Tag `influx-v0.20+ws.3` is the owner's go, from `main`:
-`dev`'s copy changed in #699 and is `ws.4` at the next release. **Next DEC: DEC-0266. Next ERR: ERR-0016.**
+`dev`'s copy is `ws.4` (v2.9.0). **Next DEC: DEC-0266. Next ERR: ERR-0016.**
 
 **V4L (S202):** a Blog V4L; only librtlsdr v2.0.3 drives it; ~98% since the antenna was raised (11-26).
 Findings: `docs/RTLSDR-V4-AND-PINNING.md`.
@@ -123,4 +124,4 @@ S239: Sonnet for routine work; a design call moves up (the plan's design session
 §1 any tool's zero/green · §2 any PR, merge or handoff write · §3 NAS, marvin or campaign · §4
 judging live, dead or shipped.
 
-_Last updated: 2026-12-25 (S242)._
+_Last updated: 2026-12-25 (S243)._

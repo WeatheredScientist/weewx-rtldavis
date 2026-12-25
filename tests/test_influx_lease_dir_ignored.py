@@ -155,4 +155,4 @@ def test_the_yield_is_gone():
     assert "skip_this_post" not in influx.InfluxThread.__dict__
     assert not hasattr(influx, "LEASE_YIELD_POST_INTERVAL_S")
     assert not hasattr(influx, "TENANT")
-    assert influx.VERSION == "0.20+ws.3"
+    assert influx.VERSION == "0.20+ws.4"
