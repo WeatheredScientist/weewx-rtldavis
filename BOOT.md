@@ -39,8 +39,8 @@ Prod rollback: `:v2.7.0-prod-pre-v2.8.0`, tag it `:marvin-live`, restart.
 ### What's settled (do not re-derive)
 
 DEC-0229's time gate is unchanged in prod (`-tolerance 0` in the live `cmd` is its off switch); DEC-0265 changes it
-on `dev`. `-maxmissed` stays 51: ten logged days had no run of 2 to 51 misses outside 12-06. What moved marvin's clock
-on 12-06 is not established. **P0.8 phase 6 is built out** (acceptance test left, job 6). **ROADMAP reconciled S242;
+on `dev`. `-maxmissed` stays 51: ten logged days had no run of 2 to 51 misses outside 12-06. On 12-06 marvin's time
+service stepped its clock, very likely on a bad pool server (ops#581); it can recur until marvin has several time sources. **P0.8 phase 6 is built out** (acceptance test left, job 6). **ROADMAP reconciled S242;
 next check S252.**
 
 **DEC-0253:** a record or a

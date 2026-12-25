@@ -14863,7 +14863,7 @@ A sixth decoder patch, `patch/rtldavis-reanchor.patch`, applied after the other 
 | 6:27:54 | Timing jumps back 424 ms; reception resumes |
 
 - From 6:10 to 6:30 the transmitter sent 427 frames. Prod accepted 212. The V4L on the NAS, with its own clock, decoded 414, and its frames stayed within 43 ms of one fixed schedule. So the station never moved.
-- The two hosts' time stamps for the same frames moved against each other by up to 0.9 s in those 17 minutes. A late stamp could be slow processing; a stamp 449 ms early, held for minutes, cannot. The most likely cause is that the prod host's clock was set back and forward. What set it is not established: the time service's journal for that day is outside what our read-only route returns.
+- The two hosts' time stamps for the same frames moved against each other by up to 0.9 s in those 17 minutes. A late stamp could be slow processing; a stamp 449 ms early, held for minutes, cannot. So the prod host's clock was set back and forward. heartofgold read the host's journal the same day (ops#581): its time service, `systemd-timesyncd`, was following a single pool server, timed out on it at 6:27:52 and changed servers, and its next line is stamped a second earlier. That service sets the clock in one jump when it is off by 0.4 s or more and corrects it gradually below that, which is the pattern above: three jumps just over 0.4 s and one gradual 354 ms climb. That the server's bad replies caused the earlier two jumps and the climb is inferred; the service logs adjustments only at debug level. It can happen again until the host has several time sources.
 - This is the monitor's 12-06 outlier in DEC-0264: 56 of that day's 68 dropped packets.
 
 **Replayed on the decoder's own time stamps** (`tests/go/reanchor_test.go`):
@@ -14881,7 +14881,7 @@ The clock change is not in that table, because a recorded log cannot show what t
 ### Why both changes
 
 - The clock change removes one cause completely and costs four changed lines. It matters more on a Pi, which has no battery clock: its time is set after boot, often after the decoder has started.
-- The re-anchor rule covers every other cause, known or not: a clock that drifts, a decoder started on a noise frame, a station that was power-cycled.
+- The re-anchor rule covers every other cause, known or not: a gradual correction by the time service (it moves the monotonic clock too, so the 354 ms climb needs this rule), a decoder started on a noise frame, a station that was power-cycled.
 - The gate's purpose is kept. One frame of noise is still dropped. Two frames of noise agreeing within 100 ms, whole periods apart, inside 8.4 s, at 0.4 noise frames a day, is not a realistic event.
 
 ### Alternatives considered
