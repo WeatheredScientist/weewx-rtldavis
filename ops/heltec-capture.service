@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Pi test bed only (docs/PI4-TESTBED-DESIGN.md §11): save the Heltec board's packet lines.
+# /etc/heltec-capture.env holds one line, UWN_HOST=<the board's address>; it and the password
+# file exist only on the Pi. Install like pi-arm-swap.service, then
+#   systemctl enable --now heltec-capture.timer
+[Unit]
+Description=Pi test bed: save the Heltec board's packet lines
+After=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/heltec-capture.env
+ExecStart=/usr/bin/python3 /opt/weewx-testbed/ops/heltec_capture.py --host ${UWN_HOST} --out-dir /var/lib/heltec-capture --password-file /etc/heltec-capture.pass

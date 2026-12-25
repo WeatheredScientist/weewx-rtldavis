@@ -55,9 +55,9 @@ unit suffix or none):
 | `rain`, `ET` | The record's own increment since the previous record (rain; evapotranspiration). Summed, never scaled by `interval` |
 | `rainRate` | Instantaneous rate, per hour |
 | `dayRain` | Accumulated since local midnight |
-| `windSpeed` | Mean speed for the sample or record. Calm is 0, written, not omitted |
+| `windSpeed` | Mean speed for the sample or record. Calm is 0, written, not omitted. In a loop packet, NULL while this driver holds a sharp rise for the station's own gust to confirm (DEC-0259) |
 | `windDir` | Direction the wind blows from, degrees. Omitted while calm: no direction exists without wind (loop: see §1's cache rule) |
-| `windGust` | Peak of the loop samples within the record |
+| `windGust` | Peak of the loop samples within the record. A held gust confirmed after its record closes counts in the next one (DEC-0259) |
 | `windGust10` | The sensor's own 10-minute gust, when it reports one, with the same speed correction a driver applies to `windSpeed` (this driver: the Envoy table at the gust's own direction, DEC-0251, DEC-0254; raw for `anemometer_type = vue`, DEC-0255). Never an alias for `windGust` and never derived from it |
 | `heatindex`, `windchill` | Equal to the air temperature outside their formula's range, not omitted |
 | `radiation` | Global solar irradiance, W/m². Lux is a different quantity: a lux sensor uses `luminosity` or `illuminance`, never this name |
@@ -114,6 +114,11 @@ a healthy station; a consumer must not compute staleness from it.
 - **Calm air.** `windSpeed_mph` reads 0. The driver reports no direction, so `windDir` is the last
   direction, cached, until its TTL lapses, and then omitted (#74). A consumer shows no direction
   when `windSpeed_mph` is 0.
+- **A held reading.** This driver holds a sharp rise in wind (8 mph or more) until the station's own stored
+  gust confirms it: usually under a minute, about two at most. The loop packet carries `windSpeed` and
+  `windDir` as None meanwhile, so this file serves the last values, cached. Once confirmed, the reading is
+  its own loop packet with only the wind, stamped with the time it was cleared, not measured. One that is
+  contradicted is dropped (DEC-0259).
 - **Deltas are refused.** A per-packet increment (`rain`, `lightning_strike_count`, any observation
   whose accumulator extractor is `sum`) cannot be delivered exactly once by a file overwritten in
   place and read on the consumer's clock. The writer refuses it with a WARNING; list the cumulative

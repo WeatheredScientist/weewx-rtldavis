@@ -89,6 +89,25 @@ def test_the_real_line_scan_logs_a_time_gate_drop_and_counts_it_from_crc_stats(m
     assert len(drops) == 1 and "E4FE210077550000 (+1116.1 ms)" in drops[0]
 
 
+def test_the_real_line_scan_logs_a_schedule_move_and_counts_nothing_for_it(monkeypatch):
+    """DEC-0265: Go re-anchored on the second of two off-schedule frames that agree.
+    The first was dropped and is in the minute line's count; the second is accepted,
+    so its own line is logged and adds to no counter."""
+    logged = []
+    monkeypatch.setattr(rtldavis, 'loginf', lambda msg: logged.append(msg))
+    d, _ = run_loop(monkeypatch, [
+        ["2026/12/06 06:11:49 offschedule packet: 8402051BCB08D273 (-449.2 ms)\n",
+         "2026/12/06 06:11:52 reanchor packet: 54020EFF710174C6 (-447.1 ms)\n",
+         "2026/12/06 06:12:00 crc_stats: crc_fail=250 near=4 offsched=1 slots=17:250\n",
+         "DATA 21.5 100\n"],
+    ])
+    assert d.stats['offsched'] == 1
+    moves = [m for m in logged if m.startswith("Go time gate moved the schedule:")]
+    assert len(moves) == 1 and "54020EFF710174C6 (-447.1 ms)" in moves[0]
+    drops = [m for m in logged if m.startswith("Go time gate dropped a frame:")]
+    assert len(drops) == 1 and "8402051BCB08D273" in drops[0]
+
+
 def test_the_off_schedule_summary_is_logged_every_period_and_resets(monkeypatch):
     d = make_driver()
     logged = []

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 #--------------------------------------------
-# weewx-rtldavis v2.8.0
+# weewx-rtldavis v2.9.0
 # Ubuntu 26.04 LTS / Python 3.14 / weewx 5.x
 # Multistage build for minimal runtime image
 #
@@ -66,6 +66,7 @@ COPY patch/rtldavis-crcstats.patch /tmp/rtldavis-crcstats.patch
 COPY patch/rtldavis-burstgate.patch /tmp/rtldavis-burstgate.patch
 COPY patch/rtldavis-timegate.patch /tmp/rtldavis-timegate.patch
 COPY patch/rtldavis-devsel.patch /tmp/rtldavis-devsel.patch
+COPY patch/rtldavis-reanchor.patch /tmp/rtldavis-reanchor.patch
 
 RUN curl -fsSL -o /tmp/src.tgz \
     "https://github.com/weewx-contrib/weewx-rtldavis/raw/${RTLDAVIS_SRC_COMMIT}/src.tgz" && \
@@ -103,6 +104,10 @@ RUN curl -fsSL -o /tmp/src.tgz \
     echo "devsel (ops#440, DEC-0235): -d picks the dongle (upstream opened 0 regardless); main.go must open sdrIndex, never 0, and call devsel 3 times:" && \
     test "$(grep -c 'rtlsdr\.Open(sdrIndex)' main.go)" = "1" && test "$(grep -c 'rtlsdr\.Open(0)' main.go)" = "0" && \
     test "$(grep -c 'devsel\.' main.go)" = "3" && test -f devsel/devsel.go && \
+    patch -p1 --batch --forward < /tmp/rtldavis-reanchor.patch && \
+    echo "reanchor (DEC-0265): the schedule is kept on timegate.Now(), not the host's clock, and two off-schedule frames that agree move it; main.go must call timegate.Now 3 times and timegate.Judge once, and read the host's clock only to seed rand:" && \
+    test "$(grep -c 'timegate\.Now()' main.go)" = "3" && test "$(grep -c 'timegate\.Judge(' main.go)" = "1" && \
+    test "$(grep -c 'time\.Now()' main.go)" = "1" && test "$(grep -c 'timegate\.Off(' main.go)" = "0" && \
     GOBIN=/usr/local/bin go install -buildvcs=false -v .
 
 #--------------------------------------------

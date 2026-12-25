@@ -52,8 +52,8 @@ suffix: upstream's base version, `+ws`, our revision.
 
 | File | Upstream version | Ours |
 |------|------------------|------|
-| `rtldavis.py` | `0.20` | `0.20+ws.14` from v2.8.0 (`ws.13` v2.7.0; `ws.12` v2.6.0; `ws.11` v2.5.0; `ws.10` v2.4.0; `ws.9` v2.2.0 and v2.3.0; `ws.8` v2.1.0; `ws.7` v2.0.21; `ws.6` v2.0.18 to v2.0.20; v2.0.13 through v2.0.17 report `0.20+ws.5`) |
-| `influx.py` | `0.20` | `0.20+ws.3` (item 6 removed, DEC-0242) |
+| `rtldavis.py` | `0.20` | `0.20+ws.15` from v2.9.0 (`ws.14` v2.8.0; `ws.13` v2.7.0; `ws.12` v2.6.0; `ws.11` v2.5.0; `ws.10` v2.4.0; `ws.9` v2.2.0 and v2.3.0; `ws.8` v2.1.0; `ws.7` v2.0.21; `ws.6` v2.0.18 to v2.0.20; v2.0.13 through v2.0.17 report `0.20+ws.5`) |
+| `influx.py` | `0.20` | `0.20+ws.4` (item 9; `ws.3` removed item 6, DEC-0242) |
 
 The suffix sorts after the base version and is unambiguous about its parent. `rtldavis.py` also logs
 `(fork of lheijst 0.20, patched by WeatheredScientist -- not stock upstream)` at startup, which
@@ -133,6 +133,9 @@ contribution (see [Upstreaming](#upstreaming) below).
 | 31 | **`anemometer_type` picks the Pro or the Vue wind handling** | 2026-12-15 | Upstream applies the Pro formulas to every ISS and computes the Vue direction without using it. `vp2` (default) keeps that. `vue` publishes the raw speed and gust (Davis's console applies no correction to a Vue: cup setting OTHER) and the Vue vane direction `raw * 1.40625 + 0.3`. Not checked against a Vue console. [DEC-0255] |
 | 32 | **Message 9's gust is nulled when received wind cannot support it** — `GustSupport` (#584) | 2026-12-21 | Extends 6 and 30. The ISS can take a bad reading and repeat it as its 10-minute gust: an adopter saw 58 and then 117 mph held for ten minutes of calm, inside the sensor's bounds. A gust that beats the strongest accepted wind of the last 11 minutes by more than 10 mph or half the gust, whichever is larger, becomes NULL and logs `rejecting implausible value`; the frame's other fields stay. Any doubt passes the gust: under 10 minutes of samples, under 90% of the expected frames, or a hole over 15 s in the window. Replayed on ten days of our own frames (gusts to 22 mph): 0 of 9,689 judged gusts rejected, largest difference 4 mph. A received spike of 44 mph or less from calm passes the step limit and so supports its own gust. `qc_wind_gust_10_margin` (m/s) sets the floor. [DEC-0245] |
 | 33 | **A dead sample stream ends the decoder** — `STREAM_LOST_MARK`, `ProcManager.end_child()` | 2026-12-21 | When the dongle's USB stream dies, librtlsdr prints `cb transfer status:` and the Go decoder stays alive and silent, so the driver waited 150 s and logged a stall as RF. The driver now logs the line as an error and ends the decoder, which counts as a decoder exit. Each decoder also gets its own stderr queue, so a line left by the one before a hot swap cannot end the new one. [DEC-0258] |
+| 34 | **A sharp rise in wind waits for message 9 and is dropped only if the station's own gust is lower** — `WindHold` (#584) | 2026-12-22 | Extends 32. A damaged packet that passes the CRC can carry a false wind speed, and the step limit misses it below about 45 mph, or at any speed when two arrive in a row. The station's own strongest wind of the last ten minutes cannot be below a wind it sent, so a lower one proves the reading bad. A lone spike the station confirms is published and logged, never dropped (DEC-0259) |
+| 35 | **`rxCheckPercent` is cut at the record's own end** — `_asof()` | 2026-12-25 | Refines 4 and the slot count of #317. WeeWX raises the archive event about 15 s after the record it closes, and the counters were read at that event, so a slot missed in those seconds was booked one record early: one record showed a miss it did not have and the next hid one (4 and 4 in 1,298 records here; reported for the Python port as weewx-packages#23). Each packet's arrival time is now kept until a record books it, and the count is cut at the record's `dateTime`. Totals were always right and are unchanged; a minute with no packet still writes no value (DEC-0264). |
+| 36 | **Go's `reanchor packet:` line is logged** | 2026-12-25 | Driver side of the sixth decoder patch below (DEC-0265). When the time gate moves the schedule to two off-schedule frames that agree, the driver logs `Go time gate moved the schedule:` with the frame's bytes and offset. Log only; no counter. |
 
 ### Why these filters exist: the corruption mechanism
 
@@ -244,6 +247,17 @@ ignored lookup and touches nothing in the demodulator, hop loop or packet path; 
 every line. `doctor.select_dongle` implements the same rule, and both run against one case table
 (`tests/go/devsel_cases.json`). Applied after the time gate. **Belongs upstream** (owner's go).
 
+**A sixth patch, `patch/rtldavis-reanchor.patch` (DEC-0265, 2026-12-25): the gate follows a schedule
+that moved.** The time gate kept its schedule on the host's clock, and only an accepted frame could
+move it. When the host's clock moved (2026-12-06, up to 0.9 s in 17 minutes), every real frame was
+off the schedule: 51 were dropped in a row and the decoder re-synced twice. The patch reads every
+schedule time from `timegate.Now()`, a monotonic clock started at the host's time, and adds one rule:
+an off-schedule frame is dropped and remembered, and a second one 1 to 3 whole loop periods after it,
+within the tolerance, is accepted, which re-anchors the schedule (`reanchor packet:` in the log). A
+lone noise frame is still dropped. The two-frame rule is jbonzey's, from the Python port
+([weewx-packages#21](https://github.com/weewx-packages/weewx-rtldavis/issues/21)). Applied last.
+Upstream has no gate, so there is nothing to offer upstream.
+
 ## `influx.py`
 
 Base: `david-lutz/weewx-influx2` (itself a fork of `matthewwall/weewx-influx` for InfluxDB 2.x).
@@ -263,6 +277,7 @@ root copy as the `influx` extension; the image no longer downloads upstream's.
 
 | 7 | Type-checker annotations and CLI test-block cleanup | 2026-07-26 | S49, so the mypy gate passes: `# type: ignore[...]` comments on the Python 2/3 import shims, the `__main__` test block's local `queue` renamed to `q` so it no longer shadows the module, and trailing whitespace stripped. No behavior change in the uploader. |
 | 8 | License tag | 2026-10-29 | `SPDX-License-Identifier` is `GPL-3.0-only`, not `-or-later` (DEC-0226): upstream's header says GPLv3 and its license file is the plain GPLv3 text. A notice line in the header says so. No code change. |
+| 9 | **Loop packets in the same second no longer overwrite each other** | 2026-12-22 | Points are stamped to the whole second, and InfluxDB keeps only the last write of a field at one time in one series. With `binding = loop`, each later packet in a second now goes one nanosecond after the one before it, so a wind reading cleared late (driver item 34, DEC-0259) survives the packet that follows it. Archive points are unchanged. |
 
 Items 1, 2, 3 and 5 are unambiguous upstream bugs. Item 2 is a security fix. Item 6 was original functionality and is gone.
 

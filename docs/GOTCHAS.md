@@ -70,6 +70,8 @@ alone did not catch.
   `git show` with a mangled argument, printed an error the loop swallowed, and every "hash" came out
   `e3b0c442…` — the sha256 of EMPTY input — so the table looked healthy and every row was wrong
   (S119). Brace it: `${c}:path`. Any `e3b0c442…` in a hash list means you hashed nothing.
+  `$R:latest` is worse: it becomes `${R}atest`, and twice (2026-12-14, 12-21) that pushed a new public Docker Hub repo,
+  `weewx-rtldavisatest`. Move `:latest` only with `scripts/move_latest.sh`.
 
 - **`nasctl ls` of a `0700 uid 1000` directory returns an EMPTY listing, not a permission error**
   (S124, ops#270). Reads as "the store is empty" when it's a normal permission wall for the read-only
@@ -325,6 +327,13 @@ alone did not catch.
   Influx` came back with `token = <REDACTED:...>` but a real LAN IP in `server_url` unredacted,
   reaching this session's transcript. Don't trust this command to fully protect a section with
   more than one sensitive-shaped key; the fix is heartofgold's own tool, filed not fixed here.
+- **InfluxDB 2.7.12 does not log a request refused because its token is switched off** (S235). It logs `Unauthorized` only
+  for an unknown or missing token, so a clean log says nothing about who still uses an inactive one. Read the counters:
+  `marvinctl --tenant weewx exec weewx-influxdb -- curl -s http://localhost:8086/metrics`, then `http_api_requests_total`
+  lines whose `status` is not `2XX`. They reset when InfluxDB restarts.
+- **`influx auth active` and `influx auth inactive` always fail in `influxdb:2.7.12`'s CLI** (S234): they
+  are defined without the login options, so the server answers `token required`. `list`, `create` and
+  `delete` work. Use `PATCH /api/v2/authorizations/<id>` (`auth_api` in `ops/rotate_influx_token.sh`).
 - **The container's plain `python3` lacks `configobj`** (and presumably other weewx deps) — only
   importable via `/opt/weewx-venv/bin/python3`, the venv weewx itself runs from (S136). A one-off
   script piped into `marvinctl exec ... -- python3` fails with `ModuleNotFoundError` on anything

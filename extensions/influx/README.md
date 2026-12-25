@@ -52,6 +52,8 @@ A reinstall never changes a value you have set: the installer adds only the keys
 - `0.20+ws.3` removes the `lease_dir` upload yield that `ws.2` added. A config that still sets
   `lease_dir` keeps working: the key is ignored and logged once at startup, so you can delete it
   whenever convenient.
+- `0.20+ws.4`: with `binding = loop`, packets that share a second no longer overwrite each other.
+  Each later one is stamped one nanosecond after the one before it. Archive points are unchanged.
 
 The InfluxDB line-protocol schema the uploader writes is described in
 [INTERFACES.md section 2](https://github.com/WeatheredScientist/weewx-rtldavis/blob/main/docs/INTERFACES.md#2-influxdb--archivetime-series-surface).

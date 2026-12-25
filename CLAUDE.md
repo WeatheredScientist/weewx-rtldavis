@@ -41,7 +41,10 @@ guess.
 - **This repo is PUBLIC.** The live `weewx.conf`, `monitor.env`, and anything with credentials or
   tokens must NEVER enter any commit on any branch. Show every secret found before scrubbing; run a
   token-pattern grep before every commit (DEC-0012, CONVENTIONS §Secrets).
-- **Pause for approval before every commit and before any push.**
+- **Commit without asking**, after the token-pattern grep. **Merge your own PR into `dev` without asking** once
+  all its required checks pass. **Ask before every push** (the repo is public), and before a promotion to
+  `main`, a release, a Docker Hub change or a deploy. One question may cover "push, open the PR and merge
+  when green" (owner, 2026-12-23, OPS-DEC-0308, ops#570).
 - **Discuss design before coding.** No production code until the approach is agreed (PRINCIPLES §8).
 - **No-Rewrite Rule** (DEC-0014): no subsystem rewrite without documented cause, an alternative, a
   migration plan, a DEC entry, and explicit approval. Favor incremental change.
@@ -139,7 +142,7 @@ gone stale on two values: the reception baseline and the driver-vs-config layer 
   6. **Model-tier restore check** *(new)* — if a bare `/model` switch happened this session,
      confirm the Sonnet floor is restored before ending, or confirm a session-only switch was
      used and there is nothing to restore.
-  7. **Commit + push**, per the branch model — subject to the pause-for-approval rule above
+  7. **Commit + push**, per the branch model — subject to the ask-before-push rule above
      (Non-negotiable rules).
   8. **Name the session** (DEC-0112, adopted from `CLOSEOUT-TEMPLATE.md`'s step 7 / OPS-DEC-0114 —
      renumbered to 8 here since this skeleton already had a step 7). As the **last** action of the

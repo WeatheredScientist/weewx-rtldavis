@@ -1,12 +1,22 @@
 # Upstream — open contribution threads
 
-**Last updated:** 2026-12-04 (S217: every row re-read with `gh`; weewx-packages#15, #18 and #19 moved; times US Eastern)
+**Last updated:** 2026-12-25 (S242: weewx-packages#21 measured and taken, nothing posted; S241: #22, #23 and #24 read and measured here, nothing posted; the other rows as of 2026-12-04, S217; times US Eastern)
 
 **Needs a reply from us today: none owed.** The jbonzey suggestion on
 [weewx-packages#15](https://github.com/weewx-packages/weewx-rtldavis/issues/15) (reject early frames
 relative to the expected arrival time) got our reply on 2026-11-21 at 12:32 PM ET, posted from the
 drafted text in `docs/upstream/weewx-packages-15-relative-gate.md`. The 2026-11-24 threads ask
 nothing of us. The devsel patch is not posted and needs the owner's go (see "Ready, not posted").
+
+**Measured, not posted (S242, DEC-0265).** jbonzey's [#21](https://github.com/weewx-packages/weewx-rtldavis/issues/21) on the port (a slot window, and a re-anchor when two off-slot frames agree). The re-anchor applies to our gate too: on 2026-12-06 our host's clock moved and the gate dropped 51 real frames in a row. We took the two-frame rule and credited it; the filter gain, the wider late window and the lower missed limit had nothing to fix on our logs. A finding worth passing on, on the owner's go: a schedule kept on the host's clock breaks when that clock is stepped, and a monotonic clock avoids it.
+
+**Measured, not posted (S241, DEC-0264).** jbonzey's three reports of 2026-12-13 on the port, all open with no
+comments: [#22](https://github.com/weewx-packages/weewx-rtldavis/issues/22) (expected count from wall-clock time),
+[#23](https://github.com/weewx-packages/weewx-rtldavis/issues/23) (a frame near the archive boundary is counted in
+the wrong record) and [#24](https://github.com/weewx-packages/weewx-rtldavis/issues/24) (debug logging costs
+packets). #23 holds on our station too, 4 false dips and 4 hidden misses in 1,298 one-minute records, and is fixed in
+our driver. #24 does not show on a decoder that runs outside the Python process. A second station's figures would be
+useful on both threads; posting them is the owner's go.
 
 **Tier 2 — pull by name from `MANIFEST.md`.** Live state for our contributions back to the projects
 this fork descends from. `BOOT.md` carries only the one-line "four open threads" reminder; the

@@ -9,7 +9,7 @@
 #   GPLv3 section 5(a) modification notice. THIS IS A MODIFIED VERSION of the
 #   weewx-influx uploader. Chain: matthewwall/weewx-influx -> david-lutz/
 #   weewx-influx2 (InfluxDB 2.x port; the base we install) -> patched here.
-#   It reports VERSION '0.20+ws.3' so the difference is visible in the logs.
+#   It reports VERSION '0.20+ws.4' so the difference is visible in the logs.
 #
 #   2026-10-29  SPDX tag changed from GPL-3.0-or-later to GPL-3.0-only: upstream's
 #               header says GPLv3 and its license file is the plain GPLv3 text, with no
@@ -34,6 +34,10 @@
 #   2026-11-18  that yield REMOVED (DEC-0242): it had nothing left to yield to since
 #               DEC-0141. `lease_dir` is still accepted and ignored, with one INFO
 #               line, so a config that sets it keeps starting.
+#   2026-12-22  loop packets that share a second (a wind reading cleared late travels
+#               with the packet that cleared it, DEC-0259) each get their own
+#               nanosecond, so the later one no longer overwrites the earlier one's
+#               fields. Archive records are untouched. (ws.3 -> ws.4)
 #
 #   Full narrative and upstreaming status: CHANGES-FROM-UPSTREAM.md.
 #
@@ -197,7 +201,7 @@ from weeutil.weeutil import to_bool, accumulateLeaves
 
 # '+ws.N' = PEP 440 local version: upstream base 0.20, WeatheredScientist patch N.
 # Not stock upstream -- see the modification notice at the top of this file.
-VERSION = "0.20+ws.3"
+VERSION = "0.20+ws.4"
 
 REQUIRED_WEEWX = "3.5.0"
 if _ver_tuple(weewx.__version__) < _ver_tuple(REQUIRED_WEEWX):
@@ -472,6 +476,19 @@ class InfluxThread(weewx.restx.RESTThread):
         self.line_format = line_format
         self.add_binding_tag = to_bool(add_binding_tag)
         self.verify_ssl = to_bool(verify_ssl)
+        self._loop_stamp = (None, 0)    # last loop dateTime, and how many shared it
+
+    def _timestamp_ns(self, binding, date_time):
+        """The point's time. InfluxDB overwrites a field written twice at one time in one
+        series, and packet times are whole seconds, so a loop packet in the same second as
+        the last one goes a nanosecond after it."""
+        stamp = date_time * 1000000000
+        if binding != 'loop':
+            return stamp
+        last, shared = self._loop_stamp
+        shared = shared + 1 if date_time == last else 0
+        self._loop_stamp = (date_time, shared)
+        return int(stamp) + shared
 
     def get_record(self, record, dbm):
         # We allow the superclass to add stuff to the record only if the user
@@ -551,6 +568,7 @@ class InfluxThread(weewx.restx.RESTThread):
         if self.tags:
             tags = '%s,%s' % (tags, self.tags)
         logdbg("tags = %s" % tags)
+        timestamp = self._timestamp_ns(binding, record['dateTime'])
 
         # if uploading everything, we must check every time the list of
         # variables that should be uploaded since variables may come and
@@ -592,7 +610,7 @@ class InfluxThread(weewx.restx.RESTThread):
                 if self.line_format == 'multi-line':
                     # use multiple lines
                     data.append('%s%s value=%s %d' %
-                                (name, tags, s, record['dateTime']*1000000000))
+                                (name, tags, s, timestamp))
                 else:
                     # use a single line
                     data.append('%s=%s' % (name, s))
@@ -601,7 +619,7 @@ class InfluxThread(weewx.restx.RESTThread):
         if self.line_format == 'multi-line':
             str_data = '\n'.join(data)
         else:
-            str_data = '%s%s %s %d' % (self.measurement, tags, ','.join(data), record['dateTime']*1000000000)
+            str_data = '%s%s %s %d' % (self.measurement, tags, ','.join(data), timestamp)
 
         return str_data, 'text/plain'
 

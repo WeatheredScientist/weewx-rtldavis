@@ -14614,3 +14614,287 @@ Do not patch the decoder to exit when `ReadAsync` returns. Instead, with the nex
 ### Consequences and risks
 
 It depends on librtlsdr's wording. A `ReadAsync` that returns without the line still waits for the 150 s timer. Nobody has unplugged a real dongle. Revisit the Go patch if upstream asks for it, or if a log shows that silent return.
+
+---
+
+## DEC-0259 — A wind reading is dropped only when the station's own stored gust contradicts it; a lone spike is flagged, not dropped (S233)
+
+**Status:** Accepted (owner's "Agree" in chat, 2026-12-22); built S233, in prod with v2.9.0 since 2026-12-25 · **Date:** 2026-12-22 (S233, Opus 5.6) · **Prompted by:** #584, ERR-0012, ERR-0014 · **Adds to:** DEC-0257 (unchanged) · **Applies:** DEC-0006 · **Leaves alone:** DEC-0029's wind step limit · **Design:** `docs/DAVIS-PARITY-DESIGN.md` §3.3
+
+### Decision
+
+The owner's guidance: be wary of excluding transient gusts. When in doubt, keep the gust.
+
+1. **Drop on contradiction.** A received wind reading that rises sharply (8 mph or more, with the last accepted reading under 40% of it, no packets just missed, and not already covered by a stored gust from the last two minutes) is held until the station's next message 9. If that stored gust is lower than the reading, the reading is dropped. Otherwise it is published. After two minutes without a message 9 it is published.
+2. **Flag, never drop, on shape.** A published reading of 8 mph or more whose neighbors on both sides are under 40% of it is marked with a log line. No new field in the data contract until someone needs one.
+3. **A held reading confirmed after its minute ends goes into the next record.** The archive record is never held open.
+4. **The 20 m/s wind step limit (DEC-0029) stays** until this rule has been tested in stronger wind.
+
+### Evidence
+
+298,080 prod packets (2026-12-04 to 12-13), and a prototype outside the driver:
+
+- The stored gust was never below a sample received in the 500 s before it: 8,093 comparisons.
+- No real reading was dropped. 65 were held, on 25 occasions, half for 31 s or less.
+- False samples of 12 to 117 mph that the stored gust did not share: at least 96% dropped at every size, one packet or two in a row.
+- One of the strongest real gusts (20 mph; the peak was 21) was one packet long, so shape alone is not proof.
+
+### Rejected
+
+- **Dropping a lone spike on its shape:** "8 mph above both neighbors" deletes that real gust.
+- **Holding the archive record open** for a late confirmation: it delays every other reading.
+- **Replacing the step limit now:** it is the only thing stopping large false readings that the station confirms.
+
+### Consequences and risks
+
+- The 12-03 false gust (ERR-0014) would still be published, with a flag: the station confirmed it.
+- The 40% was chosen after seeing the data. Nearly all the strong gusts came from one day and peaked at 21 mph. Test on new packets from a windier day before prod.
+- A damaged low stored gust could drop a real reading. None seen.
+
+---
+
+## DEC-0260 — The Raspberry Pi test bed runs in stages: the Davis station, then a 433 MHz station, then the whole stack on one Pi (S236)
+
+**Status:** Accepted (owner's yes in chat, 2026-12-23); nothing built · **Date:** 2026-12-23 (S236, Opus 5.6) · **Prompted by:** #586, #514, the owner's goals for the test bed · **Retires:** the proposed design in `docs/ZAPHOD-DEV-RECEIVER-DESIGN.md` · **Applies:** DEC-0011, DEC-0012, DEC-0225, DEC-0236 (its method) · **Design:** `docs/PI4-TESTBED-DESIGN.md`
+
+### Decision
+
+1. **One Raspberry Pi 400 and the one V4L stick, in turns.** Stage 1 receives the Davis station with our image. Stage 2 receives a bought 433 MHz station. Stage 3 is the owner's long-term goal, reception, database and dashboard on one Pi, and gets its own design.
+2. **Stage 2 uses stock WeeWX, `rtl_433` and our two extensions, not our image.** A wired BME680 adds pressure. Only the decoder and the driver differ from the Davis path.
+3. **The #514 port comparison keeps its pre-registered method and runs after stage 2.**
+4. **Prod is protected by what the Pi does not hold:** no production credential, no uploads, nothing reachable from the internet. Each station has its own database.
+
+### Why
+
+- Each stage changes one thing: first the computer and stick against a known signal, then the station.
+- The dashboard needs only the SQLite database and the loop file, so a non-Davis station is the real test of that contract.
+- One stick cannot receive 915 and 433 MHz at once.
+
+### Rejected
+
+- **Extending our image to other stations:** the repo would become a general WeeWX distribution. Stock WeeWX already does that job.
+- **A homemade 433 MHz transmitter for the BME680:** more parts and soldering, and it does not test a vendor's signal.
+- **The port comparison straight after stage 1:** less antenna work, but it holds the stick for at least nine days ahead of the owner's own goals.
+- **The Windows PC (the Zaphod design):** most of it solves USB and firewall problems that a Linux board does not have.
+
+### Consequences and risks
+
+- The owner runs the quick start, so it is a rehearsal; ROADMAP phase 6's outside tester is still owed.
+- The `rtl_433` driver fork has not been run here, and the BME680 service has to be written.
+- The station model waits for the research in `docs/STATION-LANDSCAPE-RESEARCH.md`.
+
+## DEC-0261 — A Heltec V4 radio board is tested beside our stick and decoder, with pass marks fixed before it is bought (S238)
+
+**Status:** Accepted (owner's yes in chat, 2026-12-25); nothing bought or built · **Date:** 2026-12-25 (S238, Opus 5.6) · **Prompted by:** the weewx-user thread [Alternate Davis / Ecowitt gateway that can sniff RF very affordably](https://groups.google.com/g/weewx-user/c/ivUbWMLXmiQ) · **Adds to:** DEC-0260 · **Applies:** DEC-0011, DEC-0234, DEC-0236 (its method) · **Design:** `docs/PI4-TESTBED-DESIGN.md` §11
+
+### Decision
+
+1. **Test Universal Weather Node on a Heltec WiFi LoRa 32 V4** as a new user would run it: supplied antenna, default radio settings, no soldering.
+2. **Two parts.** The WeeWX half runs on the Pi after stage 1: stock WeeWX 5, its driver, our loop-JSON and InfluxDB extensions. The radio half runs through the #514 port comparison's eight days and is scored frame by frame against prod.
+3. **The pass marks and what each result means are fixed now,** in §11. The stick stays the stack's receiver; a pass makes the board a documented alternative, and nothing more without a new decision.
+
+### Why
+
+- It does the radio half of our job for about $30, refills gaps after a WeeWX outage, and WeeWX users are adopting it. Whether it receives as well as a stick beside it has not been measured.
+- Our stack is a stick plugged into a Pi or another low-cost, always-on computer (owner, 2026-12-25). WeeWX needs that computer either way, so the board can only replace the stick. The fair comparison is board against stick, in the same room and hours, on setup work as well as reception.
+- It is a second source for the data contract and can be tried before the 433 MHz station.
+- Sharing the port comparison's days means prod's frame logging goes on and off once for both.
+
+### Rejected
+
+- **Its own scored week right after stage 1:** an earlier answer, but two more prod restarts and a second round of frame logging.
+- **Scoring on reception percentages:** the board and our driver count misses differently.
+- **Tuning the board first** (better antenna, frequency tracking on): it would no longer show what a new user gets.
+- **Judging it from its documents and users' reports:** the longest measured US run we found is about 10 hours.
+
+### Consequences and risks
+
+- The radio answer waits for the port comparison, which waits for stage 2.
+- An adapter and a capture script have to be written and merged before the run.
+- The firmware changes almost daily, so a result holds for the one version tested.
+- The two receivers use different antennas. That is part of the question, but it means a miss does not say which part fell short.
+
+## DEC-0262 — The next ten sessions: take in the community's reception findings, release DEC-0259, add MQTT, and run the port comparison before the 433 MHz stage (S239)
+
+**Status:** Accepted (owner's "Approve and push" in chat, 2026-12-25); nothing built · **Date:** 2026-12-25 (S239, Fable 5.2) · **Prompted by:** the owner's ask for a ten-session plan weighted toward what other projects have shipped recently · **Changes:** DEC-0260 (when the port comparison runs), DEC-0261 (when its radio half runs, by following the comparison) · **Applies:** DEC-0011, DEC-0014, DEC-0229, DEC-0234, DEC-0259 · **Plan:** `docs/ROADMAP.md` "The S239 plan"
+
+### Decision
+
+1. **The #514 port comparison runs right after stage 1 of the Pi test bed, before the 433 MHz stage.** Its method, bars and schedule (`docs/PI4-TESTBED-DESIGN.md` §5) are unchanged. The Heltec board's radio half still shares its eight days.
+2. **The next ten sessions, in order** (`docs/ROADMAP.md` holds the table and its status): this plan; the port comparison's tooling; reception counting at record edges and logging on the hop path; schedule-gate upgrades; release v2.9.0; miss-cause diagnostics, design then build; an MQTT output with Home Assistant discovery; the stage 1 readout; the port comparison readout and the answer on co-maintaining.
+3. **The order is the commitment, not the session numbers.** A session that needs the Pi swaps with one that does not when the Pi is not ready.
+4. **Every item taken from another project is measured on our own packets before it is built,** and credited by name and issue number when it ships.
+
+### Why
+
+- **The Python port is where the other users are going.** Two people who compared it with the Go receiver on their own stations have moved to it. We said on #514 we would test it from early December; it had no start date and sat behind a purchase.
+- **The comparison needs only what stage 1 leaves in place:** the Pi, the stick and the antenna on 915 MHz. Stage 2 needs a bought station and an antenna change. Stage 1 takes 4 days unattended and the comparison 9, so the calendar limits them, not the number of sessions.
+- **Open reports on the port carry ideas we have not tried** (weewx-packages#21 to #25, all by jbonzey): a schedule gate that moves when two off-schedule frames agree and recovers in about 30 s; reception counted by frame time; per-packet logging that costs frames; and a diagnostics add-on (`jbonzey/weewx-rxprobe`) that says whether a missed packet was weak, absent or a collision. Our two oldest open questions, the long freezes and the RF-dead episodes, are that last question.
+- **We have no MQTT output.** Universal Weather Node and `amaroq74/rtldavis-mqtt` (new 2026-12-21) both publish to Home Assistant, the second largest group in `docs/STATION-LANDSCAPE-RESEARCH.md`.
+- **DEC-0259 passed its windy-night replay and is still only on `dev`.**
+
+### Not verified yet
+
+- Whether the record-edge miscount (weewx-packages#23) applies to our driver. Ours has counted ISS slots since #317, which is their #22; the edge case has not been checked.
+- Whether per-packet logging costs us frames (weewx-packages#24). Our decoder logs through a pipe to the driver, not from the radio thread of one process. Prod ran with packet logging on from 2026-12-23 7:52 PM to 12-24 5:33 PM ET, which gives a before and after.
+
+### Rejected
+
+- **Keep the comparison after stage 2:** the 12-23 answer. It ties a two-month-old promise to a purchase.
+- **Run the comparison on marvin now, without the Pi:** a second receiver beside prod was DEC-0260's retired alternative, and the Pi and V4L result is what the thread does not have yet.
+- **Move to the port before measuring it:** the No-Rewrite Rule (DEC-0014), and the port has no schedule gate or bad-wind rule yet.
+- **Refilling records after a restart in these ten sessions:** it changes how the decoder is started, so it gets a design of its own first. It is first after this plan.
+
+### Consequences and risks
+
+- The owner's 30 minutes to set up the Pi 400 starts a 13-day clock. Until then the sessions that need no Pi go first.
+- The saved windy-night packets on marvin are kept for 30 days, to about 2027-01-22: the two sessions that replay them go early.
+- Stage 2, the 433 MHz station, moves later by about 9 days.
+- v2.9.0, its `:latest` move and every post upstream still need the owner's go, each time.
+
+## DEC-0263 — The port and board comparison is computed by one script, written and tested before the run (S240)
+
+**Status:** Accepted (owner's "Approve and push" in chat, 2026-12-25); built S240, not yet run on real hardware · **Date:** 2026-12-25 (S240, Fable 5.2) · **Adds to:** DEC-0260 §5, DEC-0261 §11 · **Applies:** DEC-0236 (its pairing method, unchanged), DEC-0008, DEC-0045 · **Design:** `docs/PI4-TESTBED-DESIGN.md` §5 "Tooling"
+
+### Decision
+
+1. **`ops/ab_compare.py` is the only readout** for the #514 port comparison and the Heltec board's radio half. It pairs each arm's frames with prod's through `ops/ab_frames.py`, per day, and prints both verdicts.
+2. **`ops/ab_adapt.py` reads the two foreign logs** into the frames `ab_frames` pairs: the port's `frame … from channel` lines at their log time, and the board's saved radio trace.
+3. **`ops/pi_arm_swap.py` swaps the arms** on the Pi at midnight ET and after a boot, stopping one before starting the other, and records each run. **`ops/heltec_capture.py` saves the board's lines** every 15 minutes with the Pi's clock.
+4. **Where the design's bars left a reading open, the code fixes it now:** silence is over 60 s without a frame while prod decoded 10 or more, and recovery is the longest silence; restarts are counted in scored time only; prod gaps come from prod's frames; a day is void on a Pi reboot or more than an hour of prod silence or lost capture.
+
+### Why
+
+- The design fixed the bars but not the arithmetic. Left until after the run, each open reading would be chosen with the data in view.
+- DEC-0236's own readout, `ab_frames.py`, judges one receiver against prod with that run's bars. This comparison has two arms that alternate, a third that runs throughout, and bars on differences between days.
+- The board's firmware moved its packet log to another address the day before this was written, and it changes almost daily. The adapter checks each accepted frame's CRC, so a changed byte order stops the readout instead of producing a low coverage figure.
+
+### Rejected
+
+- **Extending `ab_frames.py`:** its method and bars are DEC-0236's record. The new script imports it and changes nothing in it.
+- **Reading sync losses from each receiver's own log lines:** the three receivers word them differently, and the board's lines are not the port's. Silence measured on the frames is the same test for all three; the port's own lost-transmitter lines are still counted and reported.
+- **Prod gaps from prod's archive records:** the prod extract holds only frame lines, so the readout would need a second file and a second clock.
+
+### Consequences and risks
+
+- The formats were read from the two projects' sources on 2026-12-25, not from a run. The first real capture and the first port log are the test; both tools exit 2 on no frames.
+- The board's clock is anchored through a header that counts whole seconds. The median over neighboring saves brings the error well under the 1 s pairing window; a board that restarts often would have fewer saves to take a median over.
+- The board's admin password sits in a root-only file on the Pi. It is the owner's to create and is never in the repo.
+- The port arm needs a file log and a disabled systemd unit, two departures from its own install guide, to be stated in the results.
+
+## DEC-0264 — rxCheckPercent is cut at the record's own end; packet logging costs our decoder nothing (S241)
+
+**Status:** Accepted (owner's "Approve and push" in chat, 2026-12-25); built S241, in prod with v2.9.0 since 2026-12-25 · **Date:** 2026-12-25 (S241, Fable 5.2) · **Adds to:** DEC-0137 to DEC-0139 (#317, the slot count), #402 · **Read by:** DEC-0110's wind guard · **Idea from:** jbonzey's reports [weewx-packages#22](https://github.com/weewx-packages/weewx-rtldavis/issues/22), [#23](https://github.com/weewx-packages/weewx-rtldavis/issues/23) and [#24](https://github.com/weewx-packages/weewx-rtldavis/issues/24) on the Python port · **Plan:** DEC-0262 row 3
+
+### Decision
+
+1. **The driver cuts each record's reception count at the record's `dateTime`**, not at the archive event. The cut is `dateTime` + 0.5 s, because a loop packet's time is its arrival rounded to the second and WeeWX files it by that.
+2. **Slots missed after a record's last packet and before its end are that record's**, and the next record does not count them again.
+3. **Nothing else about the figure changes.** A minute with no packet still writes no value, and its slots still land on the record that hears the transmitter again. A counter reset still skips one record. The first record after a start still writes none. `_update_summaries()` called with no record time cuts at the event, as before.
+4. **Packet logging gets no change and no warning in our docs.** It costs our decoder nothing measurable.
+5. **The port arm of the #514 comparison logs its frames to a local file, and the results post says that this may cost it frames** (`docs/PI4-TESTBED-DESIGN.md` §5 "Tooling").
+
+### What was measured
+
+**Record edges (#23).** The window is the packet log of 12-23 7:53 PM to 12-24 5:33 PM ET: 27,724 frames and 19 missed slots, so 99.93% of 27,743. The driver logged its own figure for 1,298 records in it.
+
+| | Records | A miss the record did not have | A miss the record hid | Misses booked |
+|---|---|---|---|---|
+| The driver as shipped (its own log lines) | 1,298 | 4 | 4 | 19 of 19 |
+| The same frames replayed through the shipped code | 1,297 | 4 | 4 | 19 of 19 |
+| Replayed through this change | 1,297 | 0 | 0 | 19 of 19 |
+
+- The totals were always right. The error is which record a miss lands in.
+- The archive event came 14.5 to 22.9 s after the record's end, median 16.3 s. The shipped count therefore covered the 60 s ending about 16 s after the record. A miss in those 16 s was booked one record early: 4 of 19, against an expected share of 16/60.
+- With the change, every record's frame count equals the frames in its own minute. As shipped, 421 of 1,297 differed by one frame; that did no harm on its own, because the slot moved with the frame.
+- **Who reads the per-record figure.** The wind guard of DEC-0110 compares a record's `rxCheckPercent` with that record's own gust. A collapse in a record's first 16 s was booked to the record before it. The monitor's six-hour summary adds records up and was never affected.
+
+**The expected count (#22).** Does not apply. The port takes the expected count from wall-clock time between archive events; this driver has counted slots between packets since S120 (#317).
+
+**Logging (#24).** The reporter's port lost 45 to 150 packets a day with debug logging on and about 5 with it off. Ours, from the monitor's six-hour summaries over 33 days, of about 30,700 slots a day:
+
+| Packet logging | Days | Dropped a day, median | Range |
+|---|---|---|---|
+| On, 12-05 to 12-12 (logs of 28 to 29 MB a day) | 8 | 14 | 11 to 68 |
+| Off, 11-22 to 12-03 and 12-14 to 12-22 | 21 | 14 | 8 to 34 |
+
+- 56 of 12-06's 68 fell in one hour, 6 to 7 AM: one event, not a spread of single misses.
+- The reason is structural. The port retunes in the Python thread that writes the log, so a slow log write delays the hop. Our Go decoder hops in its own process. The driver's two reader threads only move its lines into a queue, and the logging happens in WeeWX's main thread after that.
+
+### Alternatives considered
+
+- **jbonzey's fix for the port:** keep the time of every received frame and every missed slot, and count both inside the record's time. It is the same idea. Ours keeps #317's slot arithmetic and adds only the cut, so the tests of #317 and #402 pass unchanged.
+- **Write 0% for a minute with no packet.** Truer minute by minute, but it turns an absent value into a zero in the data contract and changes the monitor's gap count and its alerts. Not done here. It is a separate decision for the owner.
+- **Leave it,** since the totals are right. Rejected: the guard read the wrong 16 s, and the per-record figure is the one users look at.
+
+### Limits
+
+- In prod with v2.9.0 since 2026-12-25 (S243). Check still owed: one day of packet logging, then the same record-by-record comparison, expecting 0 and 0.
+- Arrival times are when the driver reads the line, not when the radio heard it. A packet read late while the main thread is busy can land one record late; its slot moves with it.
+- With `archive_delay` under about 3 s, a packet due just before the record's end can arrive after the event, and its slot is booked as missed. The next record stays at or under 100%. Our delay is 15 s.
+- The logging comparison is not a randomized test. The days differ in weather.
+- Tests: 16 in `tests/test_rxcheck_record_edge.py`. Eleven deliberate breaks of the change were each caught by a test.
+
+---
+
+## DEC-0265 — The schedule gate follows a schedule that moved, and keeps its clock off the host's (S242)
+
+**Status:** Accepted (owner's "Approve and push" in chat, 2026-12-25); built S242, in prod with v2.9.0 since 2026-12-25 · **Date:** 2026-12-25 (S242, Fable 5.2) · **Changes:** DEC-0229 (the time gate) · **Idea from:** jbonzey's report on the Python port, [weewx-packages#21](https://github.com/weewx-packages/weewx-rtldavis/issues/21) · **Plan:** DEC-0262, row 4
+
+### Decision
+
+A sixth decoder patch, `patch/rtldavis-reanchor.patch`, applied after the other five.
+
+1. **The decoder keeps its schedule on its own clock, `timegate.Now()`:** the host's clock at the decoder's start plus the time run since, measured on the monotonic clock. A step of the host's clock no longer reaches the schedule. The log's time stamps are unchanged.
+2. **Two off-schedule frames that agree move the schedule.** One off-schedule frame is dropped, as before, and remembered. If the next off-schedule frame of that transmitter sits a whole number of loop periods (1 to 3) after it, within the gate's tolerance, the frame is accepted, which anchors the schedule to it. Go logs `reanchor packet: <hex> (<offset> ms)` and the driver logs `Go time gate moved the schedule:`. A frame on schedule clears the memory. Two decodes of one burst confirm nothing.
+3. **`-maxmissed` stays 51 and `-tolerance` stays 100 ms.**
+4. **Nothing else from #21 is taken:** no half-gain on the anchor, no wider late window, no unchecked first frames, no message-type check in the decoder.
+
+### What was measured
+
+**The gate's drops, 31 days of prod logs (2026-11-25 to 12-25).** 13 lone frames of noise, the nearest two 20 minutes apart, none followed by a gap: the gate doing its job, 0.4 a day. And one episode, 2026-12-06, 6:11 to 6:28 AM ET, in which it dropped real frames:
+
+| Time (ET) | What the log shows |
+|---|---|
+| 6:11:49 | A real frame arrives 449 ms early. Every later frame keeps the new timing. The gate drops 51 real frames in a row |
+| 6:14:11 | 52 misses: the decoder re-syncs, and hears the station again at 6:16:04 |
+| 6:16:25 | One frame dropped at +441 ms, then only misses. A second re-sync at 6:18:48, station back at 6:20:55 |
+| 6:26:38 | 27 real frames dropped as their offset climbs from +103 to +354 ms |
+| 6:27:54 | Timing jumps back 424 ms; reception resumes |
+
+- From 6:10 to 6:30 the transmitter sent 427 frames. Prod accepted 212. The V4L on the NAS, with its own clock, decoded 414, and its frames stayed within 43 ms of one fixed schedule. So the station never moved.
+- The two hosts' time stamps for the same frames moved against each other by up to 0.9 s in those 17 minutes. A late stamp could be slow processing; a stamp 449 ms early, held for minutes, cannot. So the prod host's clock was set back and forward. heartofgold read the host's journal the same day (ops#581): its time service, `systemd-timesyncd`, was following a single pool server, timed out on it at 6:27:52 and changed servers, and its next line is stamped a second earlier. That service sets the clock in one jump when it is off by 0.4 s or more and corrects it gradually below that, which is the pattern above: three jumps just over 0.4 s and one gradual 354 ms climb. That the server's bad replies caused the earlier two jumps and the climb is inferred; the service logs adjustments only at debug level. It can happen again until the host has several time sources.
+- This is the monitor's 12-06 outlier in DEC-0264: 56 of that day's 68 dropped packets.
+
+**Replayed on the decoder's own time stamps** (`tests/go/reanchor_test.go`):
+
+| Spell | Dropped as shipped | With the re-anchor rule |
+|---|---|---|
+| 6:11:49, the 449 ms step | 51 frames, then a re-sync | 1 frame, no re-sync |
+| 6:26:38, the climb to +354 ms | 27 frames | 2 frames |
+| The 13 lone noise frames | each dropped | each dropped, the station on schedule |
+
+The clock change is not in that table, because a recorded log cannot show what the monotonic clock read. If the 449 ms was a step of the host's clock, the first spell costs nothing at all with it.
+
+**`-maxmissed`.** In the ten days with packet logging (12-05 to 12-12, 12-23, 12-24) there were 137 single misses and no run of 2 to 51 misses outside 12-06. A lower limit would have gained nothing on any other day, and it makes a real fade cost a re-sync of up to 149 s. Unchanged.
+
+### Why both changes
+
+- The clock change removes one cause completely and costs four changed lines. It matters more on a Pi, which has no battery clock: its time is set after boot, often after the decoder has started.
+- The re-anchor rule covers every other cause, known or not: a gradual correction by the time service (it moves the monotonic clock too, so the 354 ms climb needs this rule), a decoder started on a noise frame, a station that was power-cycled.
+- The gate's purpose is kept. One frame of noise is still dropped. Two frames of noise agreeing within 100 ms, whole periods apart, inside 8.4 s, at 0.4 noise frames a day, is not a realistic event.
+
+### Alternatives considered
+
+- **The port's rule as written** (#21): the same two-frame agreement, plus a half-gain filter on the anchor, an early window of 150 ms and a late one of 300 ms, three unchecked frames after a sync, a message-type check, and 10 missed frames before a re-sync. Our accepted frames sit within 0.95 ms of the schedule (DEC-0229), so a filter and a wider window have nothing to fix here, and the driver already rejects impossible message types.
+- **Only the clock change.** Rejected: it does not help with a drift, and the cause on 12-06 is not proven to be a step.
+- **Only the re-anchor rule.** Rejected: a schedule that moves later by more than about 0.36 s is not heard at all (see Limits), and a step of the clock is exactly that case half the time.
+- **Time from the sample count instead of a clock.** Immune to both the clock and slow processing, but the hop timer runs on a clock, so the two would have to be reconciled at every hop. A larger change to upstream's loop, against DEC-0014.
+
+### Limits
+
+- In prod with v2.9.0 since 2026-12-25 (S243). Watch: `Go time gate moved the schedule`.
+- **A schedule that moves later by more than about 0.36 s:** the decoder hops away 362 ms after the expected time, so those frames are never decoded and the rule has nothing to see. That is the 6:16:25 case. The clock change covers it when the cause is a step; otherwise the 51-miss re-sync is the backstop, as before.
+- **Another station with the same transmitter ID,** heard on the same channel one slot ahead, is on a schedule of its own. DEC-0229 dropped its frames for good. Now the decoder can move to it if our own station misses a slot between two of its frames. With the gate off, or upstream, it is accepted at once. None is known here.
+- No test can step a host's clock, so the clock change is pinned in source (`time.Since`) and by the Dockerfile's guard, not by behavior.
+- Tests: 9 in `tests/test_reanchor_patch.py` (every line the patch adds to or removes from `main.go` is on an allow-list), 8 Go tests in `tests/go/reanchor_test.go`, 3 through the real demodulator in `tests/go/reanchor_replay_test.go`, 1 driver test. Eleven deliberate breaks of the rule were each caught.

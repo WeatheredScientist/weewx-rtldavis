@@ -163,6 +163,15 @@
 #               lost dongle counts as a decoder exit and is logged as USB, not as an RF stall.
 #               Each decoder gets its own stderr queue.
 #   2026-12-21  ws.13 -> ws.14 for the v2.8.0 release.
+#   2026-12-22  #584 (no version bump until the next release): a sharp rise in wind is held
+#               for message 9 and dropped only if the station's own gust is lower; a lone
+#               spike the station confirms is published and logged (DEC-0259).
+#   2026-12-25  DEC-0264 (no version bump until the next release): rxCheckPercent is cut
+#               at the record's own end, not at the archive event about 15 s later, so a
+#               missed slot is counted in the record it falls in.
+#   2026-12-25  DEC-0265: logs Go's `reanchor packet:` line, written when the time gate
+#               moves the schedule to two off-schedule frames that agree. Log only.
+#   2026-12-25  ws.14 -> ws.15 for the v2.9.0 release.
 #
 #   Full narrative, rationale and upstreaming status: CHANGES-FROM-UPSTREAM.md.
 #   Some of these fixes are offered upstream; this fork ships them in the meantime.
@@ -272,7 +281,7 @@ DRIVER_NAME = 'Rtldavis'
 # up with every behavior change to this file (README rule 1, #406). Never
 # report a bare '0.20' from this file -- it is not stock upstream and must not
 # claim to be (see the modification notice above and CHANGES-FROM-UPSTREAM.md).
-DRIVER_VERSION = '0.20+ws.14'
+DRIVER_VERSION = '0.20+ws.15'
 DRIVER_UPSTREAM = 'lheijst 0.20'
 
 weewx.units.obs_group_dict['frequency'] = 'group_frequency'
@@ -355,6 +364,9 @@ RAIN_WRAPAROUND_THRESHOLD = -100
 MAX_CATCH_UP_TIPS = 45
 RAIN_SECONDS_PER_TIP = 4.0      # the bucket's ceiling (DEC-0056)
 RAIN_CONFIRM_MIN_GAP_S = 2.0    # one burst can be decoded twice, ms apart (DEC-0035)
+# DEC-0264: packets kept per transmitter until an archive record books them.
+# One record holds about 21; 256 is 12 minutes with no archive event at all.
+RECENT_MAX = 256
 
 def rain_delta_tips(last_count, new_count, max_tips=MAX_PLAUSIBLE_TIPS):
     """Rain tips between two Davis 7-bit rain-counter readings (0..127, wraps at 128).
@@ -635,8 +647,8 @@ SENSOR_QC_DEFAULTS = {
 # so they describe the link, not the frame's contents.
 FRAME_WEATHER_KEYS = (
     'temperature', 'humidity', 'wind_speed', 'wind_dir', 'wind_speed_ec',
-    'wind_speed_raw', 'wind_gust_10', 'uv', 'solar_radiation', 'rain_rate',
-    'temp_1', 'temp_2', 'humid_1', 'humid_2',
+    'wind_speed_raw', 'wind_gust_10', 'wind_gust_10_raw', 'uv', 'solar_radiation',
+    'rain_rate', 'temp_1', 'temp_2', 'humid_1', 'humid_2',
 )
 
 # DEC-0203 (#394): the battery-low flag is bit 3 of the condemned frame's own
@@ -670,6 +682,110 @@ GUST10_MAX_GAP_S = 15          # nor with a longer hole in it: a front can hide 
 GUST10_MIN_COVERAGE = 0.9      # of the frames the transmitter sends
 GUST10_MARGIN = 10 * MPH_TO_MPS
 GUST10_MARGIN_SHARE = 0.5      # of the gust; the larger margin applies
+
+
+# DEC-0259 (#584): message 9 is the station's own record of its strongest wind, so a received
+# reading above it was damaged on the way here. A sharp rise waits for that proof. Its shape
+# alone never drops it: real gusts can be one packet long.
+WIND_HOLD_MIN = 8 * MPH_TO_MPS      # slower readings are never held or flagged
+WIND_HOLD_SHARE = 0.4               # sharp: the reading before is under this share of it
+WIND_HOLD_S = 120                   # then it is published unconfirmed
+WIND_GUST_ALIVE_S = 300             # no stored gust for this long: none to wait for
+WIND_KEYS = ('wind_speed', 'wind_dir', 'wind_speed_ec', 'wind_speed_raw')
+
+
+class WindHold(object):
+    """Holds a sharp rise in wind until the station's next stored gust (DEC-0259). Pure logic,
+    no I/O; the caller supplies a monotonic clock. Every doubt publishes the reading."""
+
+    def __init__(self, period=3.0):
+        self.period = period      # seconds between the wind transmitter's frames
+        self._heard = None        # time of the last frame that carried wind
+        self._last = None         # last published speed
+        self._gust = None         # (time, raw speed) of the last stored gust
+        self._held = []           # readings waiting: dicts of WIND_KEYS + time, lone
+        self._newest = None       # the last reading taken
+        self._runs = []           # the last three distinct readings, for the lone-spike flag
+
+    def _missed(self, now):
+        return self._heard is None or now - self._heard > 1.2 * self.period
+
+    def heard(self, now):
+        """A frame arrived with no new wind reading: a repeat, or one QC rejected."""
+        self._heard = now
+
+    def reading(self, data, now):
+        """Take one reading that passed QC. Return (held, lone): whether to hold it, and the
+        published lone spike this reading completes, or None."""
+        speed, missed = data['wind_speed'], self._missed(now)
+        self._heard = now
+        entry = {k: data.get(k) for k in WIND_KEYS}
+        entry.update(time=now, lone=False)
+        age = None if self._gust is None else now - self._gust[0]
+        held = (not missed and self._sharp(self._last, speed)
+                and age is not None and age <= WIND_GUST_ALIVE_S
+                and not (age <= WIND_HOLD_S and self._gust[1] >= data['wind_speed_raw']))
+        entry['held'] = held
+        self._newest = entry
+        if held:
+            self._held.append(entry)
+        else:
+            self._last = speed
+        return held, self._lone(entry, missed)
+
+    @staticmethod
+    def _sharp(before, speed):
+        # The epsilon keeps 8 mph itself in, despite float rounding.
+        return (before is not None and speed >= WIND_HOLD_MIN - 1e-6
+                and before < WIND_HOLD_SHARE * speed)
+
+    def _lone(self, entry, missed):
+        if missed:
+            self._runs = []
+        elif self._runs:
+            run = self._runs[-1]
+            # The transmitter can send one reading twice: still one spike.
+            if len(run) == 1 and all(run[0][k] == entry[k]
+                                     for k in ('wind_speed_raw', 'wind_dir')):
+                run.append(entry)
+                return None
+        self._runs = self._runs[-2:] + [[entry]]
+        if len(self._runs) < 3:
+            return None
+        before, spike, after = (run[0]['wind_speed'] for run in self._runs)
+        if not (self._sharp(before, spike) and self._sharp(after, spike)):
+            return None
+        run = self._runs[1]
+        if any(e['held'] for e in run):
+            run[0]['lone'] = True       # logged if the station confirms it
+            return None
+        return run[0]
+
+    def stored_gust(self, raw, now):
+        """Message 9's gust. Return (confirmed, dropped) readings. Zero means ten calm
+        minutes, but also a station that never fills the field in, so it counts only after
+        a gust that was not zero."""
+        if raw == 0 and self._gust is None:
+            return [], []
+        self._gust = (now, raw)
+        confirmed = [e for e in self._held if e['wind_speed_raw'] <= raw]
+        dropped = [e for e in self._held if e['wind_speed_raw'] > raw]
+        self._release(confirmed)
+        self._held = []
+        return confirmed, dropped
+
+    def expired(self, now):
+        """Readings that waited too long; the caller publishes them."""
+        out = [e for e in self._held if now - e['time'] > WIND_HOLD_S]
+        self._held = [e for e in self._held if now - e['time'] <= WIND_HOLD_S]
+        self._release(out)
+        return out
+
+    def _release(self, entries):
+        for e in entries:
+            e['held'] = False
+        if entries and entries[-1] is self._newest:
+            self._last = entries[-1]['wind_speed']
 
 
 class GustSupport(object):
@@ -735,6 +851,7 @@ class SensorQC(object):
             self.limits.update(limits)
         self.reseed_seconds = reseed_seconds
         self.gust_support = gust_support or GustSupport()   # DEC-0245
+        self.wind_hold = WindHold()                         # DEC-0259
         self._baseline = {}  # key -> (value, time of last accepted or resynced)
 
     def check_bounds(self, key, value):
@@ -1871,6 +1988,7 @@ class RtldavisDriver(weewx.drivers.AbstractDevice, weewx.engine.StdService):
         self.channels = channels
         # 2.5625 s for channel 1, 62.5 ms more per channel
         gust_support.period = 2.5 + 0.0625 * channels['wind_channel']
+        self._sensor_qc.wind_hold.period = gust_support.period
         # Which anemometer feeds the wind channel (DEC-0255). vp2, the default, keeps
         # the Envoy speed table and the Pro direction formula.
         anemometer_type = str(stn_dict.get('anemometer_type', 'vp2')).strip().lower()
@@ -2001,6 +2119,7 @@ class RtldavisDriver(weewx.drivers.AbstractDevice, weewx.engine.StdService):
                    (' + '.join(proofs), ', '.join(sorted(nulled))))
             if 'wind_speed' in data:
                 qc.gust_support.note(None, time.monotonic())   # received, not accepted
+                qc.wind_hold.heard(time.monotonic())
             return True
         # Every value is in bounds, so only the delta test is left to run.
         for key in qc.limits:
@@ -2017,7 +2136,7 @@ class RtldavisDriver(weewx.drivers.AbstractDevice, weewx.engine.StdService):
         # (DEC-0245). Not proof against the frame: only the gust goes.
         mono = time.monotonic()
         if 'wind_speed' in data:
-            qc.gust_support.note(data['wind_speed'], mono)
+            self._hold_wind(data, mono)
         if data.get('wind_gust_10') is not None:
             reason = qc.gust_support.check(data['wind_gust_10'], mono)
             if reason is not None:
@@ -2026,6 +2145,58 @@ class RtldavisDriver(weewx.drivers.AbstractDevice, weewx.engine.StdService):
                        (data['wind_gust_10'], reason))
                 data['wind_gust_10'] = None    # null-on-rejection, DEC-0006
         return False
+
+    _late_wind = ()       # held readings now cleared, to publish (DEC-0259)
+
+    def _hold_wind(self, data, now):
+        """DEC-0259: hold a sharp rise until the station's next stored gust confirms or
+        contradicts it. Readings to publish late wait in _late_wind for genLoopPackets."""
+        hold, support = self._sensor_qc.wind_hold, self._sensor_qc.gust_support
+        late = hold.expired(now)
+        if data['wind_speed'] is None:          # rejected above
+            hold.heard(now)
+            support.note(None, now)
+        else:
+            speed = data['wind_speed']
+            held, lone = hold.reading(data, now)
+            if held:
+                support.note_repeat(now)        # received; its speed counts once confirmed
+                for k in WIND_KEYS:
+                    if k in data:
+                        data[k] = None
+            else:
+                support.note(speed, now)
+            if lone is not None:
+                self._log_lone_spike(lone)
+        if data.get('wind_gust_10_raw') is not None:
+            confirmed, dropped = hold.stored_gust(data['wind_gust_10_raw'], now)
+            late += confirmed
+            for e in dropped:
+                logerr("wind_speed: rejecting implausible value %s (%s mph raw, but the station's "
+                       "own strongest wind is %s mph raw -- damaged reading, not weather; "
+                       "DEC-0259)" % (e['wind_speed'], e['wind_speed_raw'],
+                                      data['wind_gust_10_raw']))
+        for e in late:
+            support.note(e['wind_speed'], now)
+            if e['lone']:
+                self._log_lone_spike(e)
+        self._late_wind = (*self._late_wind, *late)
+
+    @staticmethod
+    def _log_lone_spike(entry):
+        loginf("wind_speed: lone spike of %.0f mph published; the readings on both sides are "
+               "under %d%% of it (a gust, or a bad station reading; DEC-0259)" %
+               (entry['wind_speed'] / MPH_TO_MPS, WIND_HOLD_SHARE * 100))
+
+    def _late_wind_packets(self):
+        """The held readings now cleared, as wind-only packets stamped now: one confirmed
+        after its archive record closed goes into the next (DEC-0259)."""
+        late, self._late_wind = self._late_wind, ()
+        for e in late:
+            packet = {k: e[v] for k, v in self.sensor_map.items() if v in WIND_KEYS}
+            packet['dateTime'] = int(time.time() + 0.5)
+            packet['usUnits'] = weewx.METRICWX
+            yield packet
 
     def _data_to_packet(self, data):
         frame_corrupt = self._sensor_qc_enabled and self._apply_sensor_qc(data)
@@ -2122,6 +2293,17 @@ class RtldavisDriver(weewx.drivers.AbstractDevice, weewx.engine.StdService):
             # yet for this transmitter since startup or the last counter reset".
             'last_pkt_ts': [0.0] * 4,
             'prev_pkt_ts': [0.0] * 4,
+            # DEC-0264 (S241): the archive event fires about 15 s after the
+            # record it closes, so counters read at the event booked that
+            # much of the NEXT record into this one. `recent` holds each
+            # packet not yet booked, as (arrival time, Go's counter), so
+            # _update_summaries can cut at the record's own end. `tail` is
+            # the missed slots after the last booked packet that the previous
+            # record already counted; `asof_cnt` is Go's counter at the cut,
+            # which _reset_stats takes as the next baseline.
+            'recent': [[] for _ in range(4)],
+            'tail': [0] * 4,
+            'asof_cnt': [None] * 4,
             'pct_good': [None] * 4,    # percentage of good messages per transmitter
             'pct_good_all': None,      # percentage of good messages for all transmitters
             'dup_count': 0,            # DEC-0035 (S43): Go demodulator double-decodes this period
@@ -2137,7 +2319,11 @@ class RtldavisDriver(weewx.drivers.AbstractDevice, weewx.engine.StdService):
     def _reset_stats(self):
         self.stats['last_ts'] = self.stats['curr_ts']
         for i in range(0, 4):
-            self.stats['last_cnt'][i] = self.stats['curr_cnt'][i]
+            # DEC-0264: the baseline is the counter at the record's end, so a
+            # packet that arrived after it is counted in the next record.
+            asof = self.stats['asof_cnt'][i]
+            self.stats['last_cnt'][i] = self.stats['curr_cnt'][i] if asof is None else asof
+            self.stats['asof_cnt'][i] = None
             self.stats['pct_good'][i] = None
         self.stats['pct_good_all'] = None
         self.stats['dup_count'] = 0
@@ -2174,10 +2360,52 @@ class RtldavisDriver(weewx.drivers.AbstractDevice, weewx.engine.StdService):
                     # packets Go counted but never emitted during init.
                     self.stats['last_cnt'][i] = new_cnt[i]
                 self.stats['last_pkt_ts'][i] = now
+                recent = self.stats['recent'][i]
+                recent.append((now, new_cnt[i]))
+                if len(recent) > RECENT_MAX:
+                    # no archive event is draining the list: keep the newest
+                    del recent[0]
             self.stats['curr_cnt'][i] = new_cnt[i]
 
-    def _update_summaries(self):
+    def _asof(self, i, record_ts):
+        """Transmitter i as of the END of the record being closed (DEC-0264):
+        the arrival time of its last packet, Go's counter at that packet, and
+        the slots missed between that packet and the record's end.
+
+        With no record time (an older caller, or a record with no dateTime)
+        the cut is the archive event itself, which is what this driver did
+        before S241."""
+        st = self.stats
+        recent = st['recent'][i]
+        if record_ts is None:
+            st['recent'][i] = []
+            return st['last_pkt_ts'][i], st['curr_cnt'][i], 0
+        # A loop packet's dateTime is its arrival time rounded to the second,
+        # and WeeWX files it by that, so the record ending at T holds every
+        # packet that arrived before T + 0.5 s.
+        edge = record_ts + 0.5
+        after = [e for e in recent if e[0] >= edge]
+        before = [e for e in recent if e[0] < edge]
+        st['recent'][i] = after
+        if not after:
+            last, cnt = st['last_pkt_ts'][i], st['curr_cnt'][i]
+        elif before:
+            last, cnt = before[-1]
+        else:
+            # every unbooked packet belongs to a later record
+            last, cnt = st['prev_pkt_ts'][i], st['last_cnt'][i]
+        tail = 0
+        if 0.0 < last < edge:
+            period = st['loop_times'][st['activeTrIds'][i]]
+            tail = max(0, math.ceil((edge - last) / period) - 1)
+            if after:
+                # the slots between two packets are known exactly
+                tail = min(tail, max(0, round((after[0][0] - last) / period) - 1))
+        return last, cnt, tail
+
+    def _update_summaries(self, record_ts=None):
         self.stats['curr_ts'] = int(time.time())
+        asof = [self._asof(i, record_ts) for i in range(0, 4)]
         logdbg("ARCHIVE_STATS: last time: last_cnt[0-3]: %12d %8d %8d %8d %8d" % (self.stats['last_ts'], self.stats['last_cnt'][0], self.stats['last_cnt'][1], self.stats['last_cnt'][2], self.stats['last_cnt'][3]))
         logdbg("ARCHIVE_STATS: curr time: curr_cnt[0-3]: %12d %8d %8d %8d %8d" % (self.stats['curr_ts'], self.stats['curr_cnt'][0], self.stats['curr_cnt'][1], self.stats['curr_cnt'][2], self.stats['curr_cnt'][3]))
         # DEC-0035 (S43): a permanent, cheap counter, logged once per archive
@@ -2218,7 +2446,9 @@ class RtldavisDriver(weewx.drivers.AbstractDevice, weewx.engine.StdService):
                     # y is a pointer to the channel number of the active transmitters (9 means: not-active)
                     # the loop_time is different for each transmitter
                     x = self.stats['activeTrIds'][i]
-                    self.stats['count'][i] = self.stats['curr_cnt'][i] - self.stats['last_cnt'][i]
+                    last_pkt_ts, asof_cnt, tail = asof[i]
+                    self.stats['asof_cnt'][i] = asof_cnt
+                    self.stats['count'][i] = asof_cnt - self.stats['last_cnt'][i]
                     # test if not init (counters reset to zero)
                     if self.stats['count'][i] > 0:
                         # S120/#317: denominate by ISS slots between the
@@ -2232,9 +2462,20 @@ class RtldavisDriver(weewx.drivers.AbstractDevice, weewx.engine.StdService):
                         # That needs `count` and the delta to start from the
                         # same packet, which the seed and the skipped first
                         # boundary now keep (#402).
-                        delta = self.stats['last_pkt_ts'][i] - self.stats['prev_pkt_ts'][i]
-                        self.stats['max_count'][i] = round(delta / self.stats['loop_times'][x])
-                        self.stats['prev_pkt_ts'][i] = self.stats['last_pkt_ts'][i]
+                        #
+                        # DEC-0264: both ends are now the record's own. The
+                        # slots after the last packet up to the record's end
+                        # are missed slots of THIS record (`tail`), and the
+                        # ones the previous record counted that way come off.
+                        # A dead minute still writes no value and its slots
+                        # still land on the record that hears the transmitter
+                        # again, as before.
+                        delta = last_pkt_ts - self.stats['prev_pkt_ts'][i]
+                        slots = round(delta / self.stats['loop_times'][x])
+                        owed = min(self.stats['tail'][i], max(0, slots - self.stats['count'][i]))
+                        self.stats['max_count'][i] = slots - owed + tail
+                        self.stats['prev_pkt_ts'][i] = last_pkt_ts
+                        self.stats['tail'][i] = tail
                         if self.stats['max_count'][i] > 0:
                             self.stats['missed'][i] = self.stats['max_count'][i] - self.stats['count'][i]
                             self.stats['pct_good'][i] = 100.0 * self.stats['count'][i] / self.stats['max_count'][i]
@@ -2250,6 +2491,9 @@ class RtldavisDriver(weewx.drivers.AbstractDevice, weewx.engine.StdService):
                         # post-reset packet instead of spanning the reset.
                         self.stats['prev_pkt_ts'][i] = 0.0
                         self.stats['last_pkt_ts'][i] = 0.0
+                        self.stats['recent'][i] = []
+                        self.stats['tail'][i] = 0
+                        self.stats['asof_cnt'][i] = None
                     # count[i] == 0: no packets past the baseline this period
                     # (RF-dead, or only the seed, #402), not a reset. Leave
                     # last_pkt_ts/prev_pkt_ts untouched so the next period's
@@ -2277,13 +2521,19 @@ class RtldavisDriver(weewx.drivers.AbstractDevice, weewx.engine.StdService):
             # _reset_stats still moves last_cnt up to it. Move the slot
             # baseline with it, or the next delta spans two periods while
             # its count spans one.
+            # DEC-0264: as of the record's end, like every later boundary.
+            # The slots after that packet belong to the record skipped here.
             for i in range(0, 4):
-                self.stats['prev_pkt_ts'][i] = self.stats['last_pkt_ts'][i]
+                last_pkt_ts, asof_cnt, tail = asof[i]
+                self.stats['prev_pkt_ts'][i] = last_pkt_ts
+                self.stats['tail'][i] = tail
+                if self.stats['curr_cnt'][i] > 0:
+                    self.stats['asof_cnt'][i] = asof_cnt
 
     def new_archive_record(self, event):
         logdbg("new_archive_record")
         # calculations per archive period
-        self._update_summaries()  # calculate summaries
+        self._update_summaries(event.record.get('dateTime'))  # calculate summaries
         # Store the summaries in the database
         # for the pct_good values in the DEFAULT_SENSOR_MAP
         if self.stats['pct_good_all'] is not None:
@@ -2458,6 +2708,13 @@ class RtldavisDriver(weewx.drivers.AbstractDevice, weewx.engine.StdService):
             # #536 (DEC-0229): rare, under one a day, so each is logged with its
             # bytes and offset. The count comes from the crc_stats line above.
             loginf("Go time gate dropped a frame: %s" % _line.strip())
+        if "reanchor packet:" in _line:
+            # DEC-0265: the gate saw two off-schedule frames one or more whole
+            # periods apart and moved the schedule to them. Rare, and each one
+            # means the decoder's clock or the station's timing moved, so it is
+            # logged with its bytes and offset. The frame itself follows as an
+            # ordinary data line.
+            loginf("Go time gate moved the schedule: %s" % _line.strip())
         if "repeat packet:" in _line:
             # DEC-0135 (S116): Go accepted an identical payload that
             # arrived a full loop period later -- a real transmission
@@ -2576,6 +2833,8 @@ class RtldavisDriver(weewx.drivers.AbstractDevice, weewx.engine.StdService):
                         if pkt_key != self._last_pkt:
                             self._last_pkt = pkt_key
                             packet = self._data_to_packet(data)
+                            for late in self._late_wind_packets():
+                                yield late
                             if packet is not None:
                                 dbg_parse(3, "pkt= %s" % packet)
                                 yield packet
@@ -2586,6 +2845,7 @@ class RtldavisDriver(weewx.drivers.AbstractDevice, weewx.engine.StdService):
                             # as received (DEC-0245).
                             if 'wind_speed' in data and self._sensor_qc_enabled:
                                 self._sensor_qc.gust_support.note_repeat(time.monotonic())
+                                self._sensor_qc.wind_hold.heard(time.monotonic())
                             dbg_parse(3, "ignoring repeat packet %s" % pkt_key)
                     elif lines:
                         # NOTE (S24 L6): effectively unreachable -- PacketFactory
@@ -2853,6 +3113,8 @@ class RtldavisDriver(weewx.drivers.AbstractDevice, weewx.engine.StdService):
                 gust_raw = pkt[3]  # mph
                 gust_index_raw = pkt[5] >> 4    # its age, in 20-packet periods
                 gust_sector_raw = pkt[5] & 0xF  # its direction: raw byte >> 4
+                if data['channel'] == self.channels['wind_channel']:
+                    data['wind_gust_10_raw'] = gust_raw     # for WindHold (DEC-0259); not mapped
                 # Only the channel that carries the wind (DEC-0247, like message 1
                 # above): an ISS with a separate anemometer, or any other
                 # transmitter, does not own this gust.
