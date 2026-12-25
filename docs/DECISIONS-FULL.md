@@ -14619,7 +14619,7 @@ It depends on librtlsdr's wording. A `ReadAsync` that returns without the line s
 
 ## DEC-0259 — A wind reading is dropped only when the station's own stored gust contradicts it; a lone spike is flagged, not dropped (S233)
 
-**Status:** Accepted (owner's "Agree" in chat, 2026-12-22); built S233, not released · **Date:** 2026-12-22 (S233, Opus 5.6) · **Prompted by:** #584, ERR-0012, ERR-0014 · **Adds to:** DEC-0257 (unchanged) · **Applies:** DEC-0006 · **Leaves alone:** DEC-0029's wind step limit · **Design:** `docs/DAVIS-PARITY-DESIGN.md` §3.3
+**Status:** Accepted (owner's "Agree" in chat, 2026-12-22); built S233, in prod with v2.9.0 since 2026-12-25 · **Date:** 2026-12-22 (S233, Opus 5.6) · **Prompted by:** #584, ERR-0012, ERR-0014 · **Adds to:** DEC-0257 (unchanged) · **Applies:** DEC-0006 · **Leaves alone:** DEC-0029's wind step limit · **Design:** `docs/DAVIS-PARITY-DESIGN.md` §3.3
 
 ### Decision
 
@@ -14784,7 +14784,7 @@ The owner's guidance: be wary of excluding transient gusts. When in doubt, keep 
 
 ## DEC-0264 — rxCheckPercent is cut at the record's own end; packet logging costs our decoder nothing (S241)
 
-**Status:** Accepted (owner's "Approve and push" in chat, 2026-12-25); built S241. Not in prod until the next release · **Date:** 2026-12-25 (S241, Fable 5.2) · **Adds to:** DEC-0137 to DEC-0139 (#317, the slot count), #402 · **Read by:** DEC-0110's wind guard · **Idea from:** jbonzey's reports [weewx-packages#22](https://github.com/weewx-packages/weewx-rtldavis/issues/22), [#23](https://github.com/weewx-packages/weewx-rtldavis/issues/23) and [#24](https://github.com/weewx-packages/weewx-rtldavis/issues/24) on the Python port · **Plan:** DEC-0262 row 3
+**Status:** Accepted (owner's "Approve and push" in chat, 2026-12-25); built S241, in prod with v2.9.0 since 2026-12-25 · **Date:** 2026-12-25 (S241, Fable 5.2) · **Adds to:** DEC-0137 to DEC-0139 (#317, the slot count), #402 · **Read by:** DEC-0110's wind guard · **Idea from:** jbonzey's reports [weewx-packages#22](https://github.com/weewx-packages/weewx-rtldavis/issues/22), [#23](https://github.com/weewx-packages/weewx-rtldavis/issues/23) and [#24](https://github.com/weewx-packages/weewx-rtldavis/issues/24) on the Python port · **Plan:** DEC-0262 row 3
 
 ### Decision
 
@@ -14829,7 +14829,7 @@ The owner's guidance: be wary of excluding transient gusts. When in doubt, keep 
 
 ### Limits
 
-- Not in prod. It ships with the next release (plan row 5), on the owner's go. The check after that release: one day of packet logging, then the same record-by-record comparison, expecting 0 and 0.
+- In prod with v2.9.0 since 2026-12-25 (S243). Check still owed: one day of packet logging, then the same record-by-record comparison, expecting 0 and 0.
 - Arrival times are when the driver reads the line, not when the radio heard it. A packet read late while the main thread is busy can land one record late; its slot moves with it.
 - With `archive_delay` under about 3 s, a packet due just before the record's end can arrive after the event, and its slot is booked as missed. The next record stays at or under 100%. Our delay is 15 s.
 - The logging comparison is not a randomized test. The days differ in weather.
@@ -14839,7 +14839,7 @@ The owner's guidance: be wary of excluding transient gusts. When in doubt, keep 
 
 ## DEC-0265 — The schedule gate follows a schedule that moved, and keeps its clock off the host's (S242)
 
-**Status:** Accepted (owner's "Approve and push" in chat, 2026-12-25); built S242. Not in prod until the next release · **Date:** 2026-12-25 (S242, Fable 5.2) · **Changes:** DEC-0229 (the time gate) · **Idea from:** jbonzey's report on the Python port, [weewx-packages#21](https://github.com/weewx-packages/weewx-rtldavis/issues/21) · **Plan:** DEC-0262, row 4
+**Status:** Accepted (owner's "Approve and push" in chat, 2026-12-25); built S242, in prod with v2.9.0 since 2026-12-25 · **Date:** 2026-12-25 (S242, Fable 5.2) · **Changes:** DEC-0229 (the time gate) · **Idea from:** jbonzey's report on the Python port, [weewx-packages#21](https://github.com/weewx-packages/weewx-rtldavis/issues/21) · **Plan:** DEC-0262, row 4
 
 ### Decision
 
@@ -14893,7 +14893,7 @@ The clock change is not in that table, because a recorded log cannot show what t
 
 ### Limits
 
-- Not in prod. It ships with the next release (plan row 5), on the owner's go. Watch after it: `Go time gate moved the schedule`.
+- In prod with v2.9.0 since 2026-12-25 (S243). Watch: `Go time gate moved the schedule`.
 - **A schedule that moves later by more than about 0.36 s:** the decoder hops away 362 ms after the expected time, so those frames are never decoded and the rule has nothing to see. That is the 6:16:25 case. The clock change covers it when the cause is a step; otherwise the 51-miss re-sync is the backstop, as before.
 - **Another station with the same transmitter ID,** heard on the same channel one slot ahead, is on a schedule of its own. DEC-0229 dropped its frames for good. Now the decoder can move to it if our own station misses a slot between two of its frames. With the gate off, or upstream, it is accepted at once. None is known here.
 - No test can step a host's clock, so the clock change is pinned in source (`time.Since`) and by the Dockerfile's guard, not by behavior.

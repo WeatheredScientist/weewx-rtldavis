@@ -15,33 +15,29 @@ not any one consumer. The dashboard is a **separate repo** — no dashboard chan
 
 ### ▶▶ FIRST: the ten-session plan (DEC-0262), `docs/ROADMAP.md` "The S239 plan"
 
-S242 (DEC-0265): a sixth decoder patch, `patch/rtldavis-reanchor.patch`. On 12-06 the prod host's clock moved and the
-time gate dropped 51 real frames in a row; now the schedule runs on a monotonic clock and two off-schedule frames that
-agree re-anchor it. On `dev` with S241's DEC-0264 (`rxCheckPercent` cut at the record's own end); neither is in prod.
+S243: **v2.9.0 is in prod** since 2026-12-25 12:15 PM ET, two records lost (12:16, 12:17). It carries DEC-0259 (bad-wind
+rule), DEC-0264 (`rxCheckPercent` cut at the record's own end) and DEC-0265 (the time gate follows a moved schedule).
 S240's comparison tooling (DEC-0263) has still not met a real port log, board or Pi.
-**S243, in progress:** v2.9.0 (DEC-0259, 0264, 0265), driver `ws.15`, is on `dev`, not in prod. Next is
-`ops/restart_release.sh v2.9.0 --go`, then `main`, tags, release, Hub: each on the owner's go. Packet logs: marvin's
+**Next: S244,** miss-cause diagnostics in the Go decoder: design and DEC, the owner's yes to the design. Packet logs: marvin's
 `weewx.log.2026-12-23` and `.2026-12-24` (kept to about 01-22; packet logging is off, `ops/packet_logging.sh`).
 
 1. **The owner's Pi 400 setup is the critical path** (30 min, `docs/PI4-TESTBED-DESIGN.md` §9): stage 1 then runs
    4 days and the comparison 9. The Pi is not built. Stage 2's station is the AcuRite 01528; the Heltec board is not bought.
    The dashboard rides the board's Part A (§11, ops#576): post there when Part A starts.
-2. **DEC-0259 is ready to release** (passed to 26 mph raw, S237, `docs/DAVIS-PARITY-DESIGN.md` §3.3): v2.9.0 is the plan's fifth session.
-   After it, check DEC-0264 live: one day of packet logging, then no record may show or hide a miss that is not its own.
-   DEC-0265 has no live test: the Dockerfile's guard must print its `reanchor` line in the build, and the watch is below.
+2. **Check DEC-0264 live:** one day of packet logging, then no record may show or hide a miss that is not its own.
+   DEC-0265 has no live test: its build guard passed 12-25, and the watch is below.
 3. **After the next release:** check that the stray Docker Hub repo `weewx-rtldavisatest` is still gone (the owner deleted
    it 12-23, for the second time). `:latest` moves only by `scripts/move_latest.sh`.
 4. The Foundation cleanup waits for the owner's go (ops#482).
 
 **Lifeboat (DEC-0256) is standby:** the V4L `rehearse` ran live 12-20, and the kit was remade 12-23 for v2.8.0; `leave`, `return` and the merge
 hop have never run live. Any real use takes a fresh kit. `docs/LIFEBOAT-RUNBOOK.md` is the order.
-Prod rollback: `:v2.7.0-prod-pre-v2.8.0`, tag it `:marvin-live`, restart.
+Prod rollback: `:v2.8.0-prod-pre-v2.9.0`, tag it `:marvin-live`, restart.
 
 ### What's settled (do not re-derive)
 
-DEC-0229's time gate is unchanged in prod (`-tolerance 0` in the live `cmd` is its off switch); DEC-0265 changes it
-on `dev`. `-maxmissed` stays 51: ten logged days had no run of 2 to 51 misses outside 12-06. On 12-06 marvin's time
-service stepped its clock, very likely on a bad pool server (ops#581); it can recur until marvin has several time sources. **P0.8 phase 6 is built out** (acceptance test left, job 6). **ROADMAP reconciled S242;
+DEC-0229's time gate runs with DEC-0265's change (`-tolerance 0` in the live `cmd` turns it off). `-maxmissed` stays 51: ten logged days had no run of 2 to 51 misses outside 12-06. On 12-06 marvin's time
+service stepped its clock, very likely on a bad pool server; it has six sources since 12-25 (ops#581). **P0.8 phase 6 is built out** (acceptance test left, job 6). **ROADMAP reconciled S242;
 next check S252.**
 
 **DEC-0253:** a record or a
@@ -55,8 +51,7 @@ keep the `Added record 2026-…` stamps, flag steps over 90 s. A past day's log 
 
 **DEC-0234:** `loopjson` 1.2.0 in prod since 2026-11-12 22:42:25 ET (writer sha `8c2365d6…`).
 Rollback: owner-run `git -C /srv/docker/weewx checkout 694938f -- loop_json_writer.py`, restart.
-DEC-0242 shipped with it: `influx.py` `0.20+ws.3` (sha `c853eb82…`). Tag `influx-v0.20+ws.3` is the owner's go, from `main`:
-`dev`'s copy is `ws.4` (v2.9.0). **Next DEC: DEC-0266. Next ERR: ERR-0016.**
+`influx.py` is `0.20+ws.4` in prod since 12-25 (sha `b6ac104f…`). **Next DEC: DEC-0266. Next ERR: ERR-0016.**
 
 **V4L (S202):** a Blog V4L; only librtlsdr v2.0.3 drives it; ~98% since the antenna was raised (11-26).
 Findings: `docs/RTLSDR-V4-AND-PINNING.md`.
@@ -81,7 +76,7 @@ does not release a commit or merge: the owner answers in that session's own wind
    gust. cdavis289's emulated VP2 console (3.88) accepted our five stored gusts, but lets their false 58 and 117 mph
    through on two matching stored-gust reports. We sent four windy-night events on 12-24. We still owe the 6313's readings
    for those times, from the owner, who sees the draft first. The 6313 corrects wind speed, close to our table (§6): keep
-   the table. DEC-0259's bad-wind rule is on `dev`, tested to 26 mph raw; the step limit stays until stronger wind is tested.
+   the table. DEC-0259's bad-wind rule is in prod, tested to 26 mph raw; the step limit stays until stronger wind is tested.
 2. **`s202-v4l-test`** retired to tag `record/s202-v4l-test` (S227). Cherry-pick its rtl_433 change if the
    433 MHz work starts.
 3. **DEC-0258** has never met a real unplugged dongle; its log line is `sample stream ended (USB, not RF)`.
@@ -92,17 +87,17 @@ does not release a commit or merge: the owner answers in that session's own wind
 6. **Phase 6's acceptance test** and the first arm64 run against a live radio. The NAS USB fault test
    stays proposed (`docs/RTLSDR-V4-AND-PINNING.md`).
 7. **Watch only:** first `RtldavisDecoderFatal` (should pair with a unit restart) · `no bar_absolute`
-   · WU gold star · OWM/Windy rain in mm (ERR-0010) · `Go burst gate dropped a frame` (last 12-20) · `Go time gate moved the schedule` (after v2.9.0) ·
+   · WU gold star · OWM/Windy rain in mm (ERR-0010) · `Go burst gate dropped a frame` (last 12-20) · `Go time gate moved the schedule` ·
    first `unhealthy` · RH fog trigger (`BACKLOG.md`) · `rejecting implausible`, `unknown message type`, loopjson `not finite`. ops#440
    cleanup at the end (`BACKLOG.md`). Carry-forwards: `BACKLOG.md`.
 8. **Sensor box (ops#524 + ops#110): back burner** (owner, 12-13) until a station is in hand and a host has agreed;
    ops#110 stays a Jan to Feb 2027 design round. ops#465 B5 waits on the owner's free time.
 
-## Current state (S235)
+## Current state (S243)
 
 | Thing | State |
 |---|---|
-| Prod | marvin, `v2.8.0` since 2026-12-21 8:54 PM ET, weewx 5.6.0, gain 372, `debug_rtld = 1`. Writer 1.2.0 since 2026-11-12; `influx.py` ws.3 |
+| Prod | marvin, `v2.9.0` since 2026-12-25 12:15 PM ET, weewx 5.6.0, gain 372, `debug_rtld = 1`. Writer 1.2.0 since 2026-11-12; `influx.py` ws.4 |
 | InfluxDB / monitor | `weewx-influxdb.service`; monitor sha `2f8a1eda…` (S193's message-only edit live at next restart), `REMEDY_MODE=none` |
 | Reception | 99.9% mean at USB `5-1` |
 | `main`/`dev` | `main` = v2.8.0 (`prod-baseline-20261221b`, tag `v2.8.0`); `dev` = `main` plus DEC-0259 (`rtldavis.py`, `influx.py`), DEC-0264, DEC-0265 (a sixth Go patch), the token tool and docs |

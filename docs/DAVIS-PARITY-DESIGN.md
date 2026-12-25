@@ -1,7 +1,7 @@
 # Should this driver match a Davis console, or beat it?
 
 **Status:** Evaluation. The owner has settled one point: we keep our own false-gust check. §3.3's rule for
-bad wind readings is agreed, built (DEC-0259) and tested on a windier night (S237), not released. The rest is open.
+bad wind readings is agreed, built (DEC-0259) and tested on a windier night (S237), in prod with v2.9.0. The rest is open.
 **Date:** 2026-12-21, updated 2026-12-22 with two console lookups (§6) and an injected-fault test (§5.2) · **Prompted by:** #584
 **Touches:** DEC-0029, DEC-0245, DEC-0251, DEC-0254, DEC-0255, DEC-0257, DEC-0259, `docs/INTERFACES.md`
 

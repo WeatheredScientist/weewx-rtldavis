@@ -3,7 +3,7 @@
 **Status:** Direction (what next, in what order). For *why* see DECISIONS.md; for *how* see
 ARCHITECTURE.md; for *what's on the bench right now* see `BOOT.md` (the single source of truth for
 the current session + active thread).
-**Last updated:** 2026-12-25 (S242 — the plan's row 4 done, DEC-0265, and the full reconciliation; before it S241, row 3, DEC-0264, S240, row 2, DEC-0263, and S239, the ten-session plan). Last full reconciliation: S242, on
+**Last updated:** 2026-12-25 (S243 — the plan's row 5 done, v2.9.0 in prod; before it S242, row 4, DEC-0265, and the full reconciliation, S241, row 3, DEC-0264, S240, row 2, DEC-0263, and S239, the ten-session plan). Last full reconciliation: S242, on
 time; detail in the guardrail section. Next check: S252.
 Earlier banner entries (S56 to S212, one per targeted or full pass) are in `docs/ROADMAP-ARCHIVE.md`, Blocks 1, 7, 8 and 9; the S231 guardrail entry is Block 10.
 
@@ -76,7 +76,7 @@ one that does not. Ideas from other projects are measured on our own packets fir
 | 2 | S240 | ✅ Port-comparison tooling (DEC-0263): `ops/ab_adapt.py`, `ops/ab_compare.py`, `ops/pi_arm_swap.py`, `ops/heltec_capture.py`, 48 tests | — |
 | 3 | S241 | ✅ Reception at record edges and logging cost (DEC-0264): 8 of 1,298 records misfiled a miss, fixed in the driver for the next release; logging costs our decoder nothing, no change | — |
 | 4 | S242 | ✅ Schedule gate (DEC-0265): on 12-06 a moved host clock made the gate drop 51 real frames in a row; a sixth patch keeps the schedule on a monotonic clock and re-anchors when two off-schedule frames agree (1 and 2 frames lost in replay, not 51 and 27). `-maxmissed` unchanged. For the next release. The roadmap check, done | — |
-| 5 | S243 | Release v2.9.0 to prod: DEC-0259, DEC-0264 and DEC-0265 | go for the release |
+| 5 | S243 | ✅ v2.9.0 in prod 12-25: DEC-0259, DEC-0264 and DEC-0265 | — |
 | 6 | S244 | Miss-cause diagnostics in the Go decoder, after `jbonzey/weewx-rxprobe`: signal and noise per hop, and whether a miss was weak, absent or a collision. Design and DEC | yes to the design |
 | 7 | S245 | Build it. Aimed at the two open P2 questions: the long freezes and the RF-dead episodes | — |
 | 8 | S246 | MQTT output with Home Assistant discovery: an opt-in extension that reads the loop contract | yes to the design |
@@ -147,9 +147,9 @@ S210c; their full text, with every PR and issue number, is `docs/ROADMAP-ARCHIVE
 - [x] **Phase 1 — what a new user copies** (#451 to #455, S158/S159). Quickstart proven on a fresh Linux
       host: container half S162 (arm64), host steps 10-23 in marvin's disposable guest (ops#427), the
       three systemd-unit checks S187 (2026-11-02, ops#439, `marvin-vm --usb-host`).
-- [~] **Phase 2 — the image, one release at a time.** v2.0.21 (S169) through v2.8.0; **v2.8.0 is in
-      prod since 2026-12-21 8:54 PM ET** (S232: DEC-0257, DEC-0258, the arm64 librtlsdr fix #686).
-      Before it: v2.7.0 (12-21, S230: DEC-0254, DEC-0255), v2.6.0 (12-13,
+- [~] **Phase 2 — the image, one release at a time.** v2.0.21 (S169) through v2.9.0; **v2.9.0 is in
+      prod since 2026-12-25 12:15 PM ET** (S243: DEC-0259, DEC-0264, DEC-0265).
+      Before it: v2.8.0 (12-21, S232: DEC-0257, DEC-0258, the arm64 librtlsdr fix #686), v2.7.0 (12-21, S230: DEC-0254, DEC-0255), v2.6.0 (12-13,
       DEC-0249 and weewx 5.6.0) and v2.5.0 (12-02, DEC-0235, DEC-0237, DEC-0238's librtlsdr v2.0.3,
       which drives a Blog V4L). `:latest` = `:v2.8.0` since 2026-12-21. **Left:** the first arm64 run against a live radio (README says
       smoke-tested until then). Each release carries a one-line reason for its number; a major needs
@@ -179,7 +179,7 @@ S210c; their full text, with every PR and issue number, is `docs/ROADMAP-ARCHIVE
 Errors in the Go decoder itself are their own track, P1.9 below; its image changes ride phase 2's
 release or the one after.
 
-## P1 — Data integrity & Sensor-QC hardening (S18–S55c) — ✅ DONE; its follow-on bad-wind rule is built, not released (DEC-0259)
+## P1 — Data integrity & Sensor-QC hardening (S18–S55c) — ✅ DONE; its follow-on bad-wind rule is in prod with v2.9.0 (DEC-0259)
 One continuous arc, not several separate efforts: RF/decode corruption that passes CRC has produced
 impossible values (rain, wind, humidity, temperature) since S18, and each release below closed one
 corruption class. Full decision trail in DEC-0021/0022/0024/0026/0029/0033/0037/0042/0044/0049/
@@ -222,7 +222,7 @@ here.
 signature DEC-0044, first-frost test of the signed-decode negative branch, DEC-0056's
 rain-rejection revisit trigger) lives in **`BACKLOG.md` §Standing watches** — moved there from
 `BOOT.md` at S67 (DEC-0072), since a watch that has not fired is not in-flight work. Not duplicated
-here, and not evidence this P1 item is still "in progress." **On `dev`, not released:** DEC-0259, a wind
+here, and not evidence this P1 item is still "in progress." **In prod with v2.9.0 (12-25):** DEC-0259, a wind
 reading the station's own stored gust contradicts is dropped (#698, #699); it passed its replay on a
 windier night (S237). **In prod with v2.8.0 (12-21):**
 DEC-0245 as amended by DEC-0257 (the driver nulls an ISS 10-minute gust that received wind cannot support, #584). **In prod with v2.7.0 (12-21):** DEC-0254, `windGust10` corrected at the gust's own direction (#668), and DEC-0255, the opt-in Vue wind setting. **In prod with v2.6.0 (12-13):** DEC-0249, confirm-on-reject with a catch-up cap of 45 (`docs/RAIN-CAP-DESIGN.md` §7 is
@@ -241,7 +241,7 @@ tar deletion, ops#260 step 4) closed S126. Checklist, times and the S125 details
 
 # MEDIUM TERM (P2–P3) — after v2.0.11
 
-## P1.9 — Fix corruption at the decoder (Go), not only downstream (S156–) — ✅ CLOSED (S219): steps 1–4 done; DEC-0229's 30-day re-run held (1 gap outside restarts, 3 records, against S188's 16 and 50). S242: DEC-0265 changes the gate, built, for the next release
+## P1.9 — Fix corruption at the decoder (Go), not only downstream (S156–) — ✅ CLOSED (S219): steps 1–4 done; DEC-0229's 30-day re-run held (1 gap outside restarts, 3 records, against S188's 16 and 50). S242: DEC-0265 changes the gate, in prod with v2.9.0
 P1 closed every corruption class with filters in the Python driver; the source is in the Go decoder
 and is still there. What the Go side has shown, and where each stands:
 
@@ -261,7 +261,7 @@ and is still there. What the Go side has shown, and where each stands:
   frames in a row after a 449 ms step, two re-syncs, 27 more; prod accepted 212 of 427 frames in
   20 minutes, the V4L on the NAS 414. A sixth patch, `patch/rtldavis-reanchor.patch`: schedule times
   from a monotonic clock, and a second off-schedule frame whole periods after the first re-anchors.
-  Replayed: 1 and 2 frames lost. Built, not released.
+  Replayed: 1 and 2 frames lost. In prod with v2.9.0 (12-25).
 - **A noise decode re-anchors the hop clock** (DEC-0229, S188): upstream hops on any CRC-valid
   frame from an active ID with no arrival-time check, so a chance CRC pass at a random moment costs
   51 blind hops and a re-init, 2 to 5 min with no station. Measured: 12 of 15 driver-rejected
