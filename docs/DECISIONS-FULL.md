@@ -14754,7 +14754,7 @@ The owner's guidance: be wary of excluding transient gusts. When in doubt, keep 
 
 ## DEC-0263 — The port and board comparison is computed by one script, written and tested before the run (S240)
 
-**Status:** Built S240; the owner's go for the push is the acceptance · **Date:** 2026-12-25 (S240, Fable 5.2) · **Adds to:** DEC-0260 §5, DEC-0261 §11 · **Applies:** DEC-0236 (its pairing method, unchanged), DEC-0008, DEC-0045 · **Design:** `docs/PI4-TESTBED-DESIGN.md` §5 "Tooling"
+**Status:** Accepted (owner's "Approve and push" in chat, 2026-12-25); built S240, not yet run on real hardware · **Date:** 2026-12-25 (S240, Fable 5.2) · **Adds to:** DEC-0260 §5, DEC-0261 §11 · **Applies:** DEC-0236 (its pairing method, unchanged), DEC-0008, DEC-0045 · **Design:** `docs/PI4-TESTBED-DESIGN.md` §5 "Tooling"
 
 ### Decision
 
