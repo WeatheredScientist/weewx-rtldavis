@@ -14713,3 +14713,41 @@ The owner's guidance: be wary of excluding transient gusts. When in doubt, keep 
 - An adapter and a capture script have to be written and merged before the run.
 - The firmware changes almost daily, so a result holds for the one version tested.
 - The two receivers use different antennas. That is part of the question, but it means a miss does not say which part fell short.
+
+## DEC-0262 — The next ten sessions: take in the community's reception findings, release DEC-0259, add MQTT, and run the port comparison before the 433 MHz stage (S239)
+
+**Status:** Accepted (owner's "Approve and push" in chat, 2026-12-25); nothing built · **Date:** 2026-12-25 (S239, Fable 5.2) · **Prompted by:** the owner's ask for a ten-session plan weighted toward what other projects have shipped recently · **Changes:** DEC-0260 (when the port comparison runs), DEC-0261 (when its radio half runs, by following the comparison) · **Applies:** DEC-0011, DEC-0014, DEC-0229, DEC-0234, DEC-0259 · **Plan:** `docs/ROADMAP.md` "The S239 plan"
+
+### Decision
+
+1. **The #514 port comparison runs right after stage 1 of the Pi test bed, before the 433 MHz stage.** Its method, bars and schedule (`docs/PI4-TESTBED-DESIGN.md` §5) are unchanged. The Heltec board's radio half still shares its eight days.
+2. **The next ten sessions, in order** (`docs/ROADMAP.md` holds the table and its status): this plan; the port comparison's tooling; reception counting at record edges and logging on the hop path; schedule-gate upgrades; release v2.9.0; miss-cause diagnostics, design then build; an MQTT output with Home Assistant discovery; the stage 1 readout; the port comparison readout and the answer on co-maintaining.
+3. **The order is the commitment, not the session numbers.** A session that needs the Pi swaps with one that does not when the Pi is not ready.
+4. **Every item taken from another project is measured on our own packets before it is built,** and credited by name and issue number when it ships.
+
+### Why
+
+- **The Python port is where the other users are going.** Two people who compared it with the Go receiver on their own stations have moved to it. We said on #514 we would test it from early December; it had no start date and sat behind a purchase.
+- **The comparison needs only what stage 1 leaves in place:** the Pi, the stick and the antenna on 915 MHz. Stage 2 needs a bought station and an antenna change. Stage 1 takes 4 days unattended and the comparison 9, so the calendar limits them, not the number of sessions.
+- **Open reports on the port carry ideas we have not tried** (weewx-packages#21 to #25, all by jbonzey): a schedule gate that moves when two off-schedule frames agree and recovers in about 30 s; reception counted by frame time; per-packet logging that costs frames; and a diagnostics add-on (`jbonzey/weewx-rxprobe`) that says whether a missed packet was weak, absent or a collision. Our two oldest open questions, the long freezes and the RF-dead episodes, are that last question.
+- **We have no MQTT output.** Universal Weather Node and `amaroq74/rtldavis-mqtt` (new 2026-12-21) both publish to Home Assistant, the second largest group in `docs/STATION-LANDSCAPE-RESEARCH.md`.
+- **DEC-0259 passed its windy-night replay and is still only on `dev`.**
+
+### Not verified yet
+
+- Whether the record-edge miscount (weewx-packages#23) applies to our driver. Ours has counted ISS slots since #317, which is their #22; the edge case has not been checked.
+- Whether per-packet logging costs us frames (weewx-packages#24). Our decoder logs through a pipe to the driver, not from the radio thread of one process. Prod ran with packet logging on from 2026-12-23 7:52 PM to 12-24 5:33 PM ET, which gives a before and after.
+
+### Rejected
+
+- **Keep the comparison after stage 2:** the 12-23 answer. It ties a two-month-old promise to a purchase.
+- **Run the comparison on marvin now, without the Pi:** a second receiver beside prod was DEC-0260's retired alternative, and the Pi and V4L result is what the thread does not have yet.
+- **Move to the port before measuring it:** the No-Rewrite Rule (DEC-0014), and the port has no schedule gate or bad-wind rule yet.
+- **Refilling records after a restart in these ten sessions:** it changes how the decoder is started, so it gets a design of its own first. It is first after this plan.
+
+### Consequences and risks
+
+- The owner's 30 minutes to set up the Pi 400 starts a 13-day clock. Until then the sessions that need no Pi go first.
+- The saved windy-night packets on marvin are kept for 30 days, to about 2027-01-22: the two sessions that replay them go early.
+- Stage 2, the 433 MHz station, moves later by about 9 days.
+- v2.9.0, its `:latest` move and every post upstream still need the owner's go, each time.

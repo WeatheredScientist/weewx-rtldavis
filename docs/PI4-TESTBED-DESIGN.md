@@ -1,6 +1,7 @@
 # A Raspberry Pi test bed: the Davis station, then a 433 MHz station, then the whole stack
 
-**Status:** Accepted (DEC-0260, owner's yes in chat, 2026-12-23; §11 added by DEC-0261, 2026-12-25). Nothing is built. Replaces
+**Status:** Accepted (DEC-0260, owner's yes in chat, 2026-12-23; §11 added by DEC-0261, 2026-12-25; the port
+comparison moved ahead of stage 2 by DEC-0262, 2026-12-25). Nothing is built. Replaces
 `docs/ZAPHOD-DEV-RECEIVER-DESIGN.md` and #586, which planned the same stick for a Windows PC.
 **Date:** 2026-12-21 (S231), rewritten to the owner's goals 2026-12-23 (S236) · **Applies:** DEC-0011,
 DEC-0012, DEC-0225, DEC-0227, DEC-0228, DEC-0235, DEC-0236 (its method), DEC-0238
@@ -50,9 +51,9 @@ One Pi and one stick. The stick cannot receive 915 and 433 MHz at once, so the s
 | Stage | What | Done when |
 |---|---|---|
 | **1. The ISS** | Raspberry Pi OS 64-bit, `docs/QUICKSTART.md` and our image, timed; then a 60 s archive interval, 24 h to settle and 72 h scored | §4's bars. Then README and ROADMAP can stop saying "smoke-tested" for arm64 |
-| **2. A 433 MHz station** | A cheap bought station, stock WeeWX, `rtl_433`, our extensions, the BME680, and the dashboard | §6 |
-| **Port comparison** | The #514 promise, after stage 2 | §5: one readout, posted on #514, good or bad |
+| **Port comparison** | The #514 promise, right after stage 1 (DEC-0262) | §5: one readout, posted on #514, good or bad |
 | **Heltec board comparison** | A $30 radio board beside the stick: its WeeWX half after stage 1, its radio half during the port comparison | §11 |
+| **2. A 433 MHz station** | A cheap bought station, stock WeeWX, `rtl_433`, our extensions, the BME680, and the dashboard | §6 |
 | **3. The whole stack on one Pi** | Reception, database and dashboard together, then web hosting | §7 |
 
 Stage 1 changes only the computer and the stick, against a signal known to be good. Stage 2 then changes only the
@@ -183,7 +184,7 @@ alone, reported as weaker evidence with no PASS or FAIL.
   temperature and humidity are recorded as indoor values, so they never compete with the station's own. No WeeWX extension for the
   BME680 was found, so we write a small data service; `weewx-packages/bme280wx` is the nearest model. Mount it off the
   board: the Pi and the chip's own gas heater both warm it.
-- **The antenna** is reset for 433 MHz, and back to 915 MHz for the port comparison.
+- **The antenna** is reset for 433 MHz. The port comparison has already run by then (DEC-0262), so it stays there.
 - **Neighbors' sensors share the band.** The driver is set to this station's ID, and an ID can change with the
   batteries.
 
@@ -221,8 +222,8 @@ longitude rounded to one decimal; `BIAS_TEE=0`; the ≥ 90 reception bar; wipe a
 | 1 | Check the spare SSD's health, flash Raspberry Pi OS 64-bit, first boot, network, an ssh key for the agent | 30 min |
 | 2 | Place the Pi, the stick and the antenna (§10) | 15 min |
 | 3 | Stage 1: run the quick start, timed | 30 min |
-| 4 | Stage 2: buy the station (AcuRite 01528); set it up outdoors, wire the BME680, reset the antenna | 1 h |
-| 5 | Port comparison: antenna back to 915 MHz; say go for prod's frame logging on, and later off | 20 min |
+| 4 | Port comparison: say go for prod's frame logging on, and later off | 20 min |
+| 5 | Stage 2: buy the station (AcuRite 01528); set it up outdoors, wire the BME680, reset the antenna | 1 h |
 | 6 | Approve the results post on #514 | 5 min |
 | 7 | Heltec board (§11), any time after step 3: buy it (902-928 MHz, not the V4-R8), screw or clip on the antenna, plug it into the Pi for flashing, type the Wi-Fi password, then place it on its own charger | 20 min |
 
@@ -237,7 +238,7 @@ Unattended running: at least 4 days for stage 1 and 9 for the port comparison.
 | Where on the network? | The home LAN, wired, reached by ssh key only. This replaces the earlier "no route to prod" advice; what protects prod is that the Pi holds no production credential |
 | Which antenna, and where? | The small dipole already used with this stick, vertical, upstairs by a window facing the station, on a 1 to 3 m extension in the USB 2 port. If stage 1 reads under 90%, move it |
 | Who runs the acceptance test? | The owner, as a rehearsal (§4) |
-| When does the port comparison run? | After stage 2 |
+| When does the port comparison run? | Right after stage 1, before stage 2 (owner, 2026-12-25, DEC-0262; it was "after stage 2" on 12-23) |
 | Does the Heltec test need another prod restart? | No. Its radio half shares the port comparison's days (DEC-0261) |
 | How do the BME680 and 433 MHz fit together? | A bought station sends at 433 MHz; the BME680 is wired to the Pi |
 

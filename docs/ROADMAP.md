@@ -3,7 +3,7 @@
 **Status:** Direction (what next, in what order). For *why* see DECISIONS.md; for *how* see
 ARCHITECTURE.md; for *what's on the bench right now* see `BOOT.md` (the single source of truth for
 the current session + active thread).
-**Last updated:** 2026-12-24 (S237 — targeted: P1's DEC-0259 line). Last full reconciliation: S231, on
+**Last updated:** 2026-12-25 (S239 — the ten-session plan, DEC-0262; before it S237, P1's DEC-0259 line). Last full reconciliation: S231, on
 time; detail in the guardrail section. Next check: S242.
 Earlier banner entries (S56 to S212, one per targeted or full pass) are in `docs/ROADMAP-ARCHIVE.md`, Blocks 1, 7, 8 and 9.
 
@@ -62,6 +62,33 @@ Full operating rules live in CONVENTIONS / CLAUDE.md. The ones that bite most of
 **PUBLIC** (secret-scan gate, DEC-0012), **prod is sacred** (one dongle/receiver, deploy-to-dev-first,
 DEC-0011), **hot-swap what you iterate / bake what you trust** (DEC-0004), discuss design before
 coding, and the **No-Rewrite Rule** (DEC-0014).
+
+---
+
+# NOW — The S239 plan: ten sessions, S239 to S248 (DEC-0262)
+
+Agreed 2026-12-25. The order is the commitment, not the numbers: a session that needs the Pi swaps with
+one that does not. Ideas from other projects are measured on our own packets first, and credited.
+
+| # | Session | Work | Needs the owner |
+|---|---|---|---|
+| 1 | S239 | ✅ This plan (DEC-0262); the port comparison moved ahead of stage 2 | — |
+| 2 | S240 | Port-comparison tooling: the frame adapter, the swap script, the Heltec capture script, their tests (`docs/PI4-TESTBED-DESIGN.md` §5, §11) | — |
+| 3 | S241 | Reception counted at record edges (weewx-packages#23) and logging on the hop path (#24): measure on the saved 12-23 and 12-24 packets, fix what is real | — |
+| 4 | S242 | Schedule gate: re-anchor when two off-schedule frames agree, and a faster recovery (weewx-packages#21), replayed on saved logs. The roadmap check due at S242 | — |
+| 5 | S243 | Release v2.9.0 to prod: DEC-0259 and what sessions 3 and 4 produce | go for the release |
+| 6 | S244 | Miss-cause diagnostics in the Go decoder, after `jbonzey/weewx-rxprobe`: signal and noise per hop, and whether a miss was weak, absent or a collision. Design and DEC | yes to the design |
+| 7 | S245 | Build it. Aimed at the two open P2 questions: the long freezes and the RF-dead episodes | — |
+| 8 | S246 | MQTT output with Home Assistant discovery: an opt-in extension that reads the loop contract | yes to the design |
+| 9 | S247 | Pi stage 1 readout, phase 6's acceptance test, the arm64 claim; start the port comparison | the Pi 400 set up |
+| 10 | S248 | Port comparison and Heltec readout, posted on #514; the answer on co-maintaining | approve the post |
+
+**The calendar, not the session count, limits rows 9 and 10:** stage 1 runs 4 days unattended and the
+comparison 9, from the day the Pi is set up. The saved windy-night packets on marvin last to about
+2027-01-22, so rows 3 and 4 go early.
+
+**First after this plan:** a design for refilling records after a restart (each one costs two to six
+archive records today), then P0.8's announcement.
 
 ---
 
