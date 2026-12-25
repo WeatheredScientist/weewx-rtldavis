@@ -6,6 +6,11 @@ under [Pre-S16].
 
 ---
 
+## [S243] — 2026-12-25 — v2.9.0 release PR
+
+- Bump to v2.9.0, driver `0.20+ws.15`, `influx.py` `0.20+ws.4`. *Why 2.9.0:* a minor release; a loop packet's wind can now be empty while a sharp rise is checked (DEC-0259), and `rxCheckPercent` counts each miss in its own record (DEC-0264). No edit needed for an existing config. Also carries DEC-0265's decoder patch. `docs/RELEASE-NOTES-NEXT.md` is the draft.
+- README's version table named the loop writer as 1.1.0; it is 1.2.0.
+
 ## [S242] — 2026-12-25 — The time gate follows a schedule that moved (DEC-0265). No prod change
 
 - Read 31 days of the time gate's drops. 13 were lone noise frames, correctly dropped. One episode was not: on 2026-12-06, 6:11 to 6:28 AM ET, the prod host's clock moved by up to 0.9 s, the gate dropped 51 real frames in a row, the decoder re-synced twice and dropped 27 more. Prod accepted 212 of 427 frames in those 20 minutes; the V4L on the NAS decoded 414.
