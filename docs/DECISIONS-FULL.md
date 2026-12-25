@@ -14784,7 +14784,7 @@ The owner's guidance: be wary of excluding transient gusts. When in doubt, keep 
 
 ## DEC-0264 — rxCheckPercent is cut at the record's own end; packet logging costs our decoder nothing (S241)
 
-**Status:** Built S241; the owner's go for the push is the acceptance. Not in prod until the next release · **Date:** 2026-12-25 (S241, Fable 5.2) · **Adds to:** DEC-0137 to DEC-0139 (#317, the slot count), #402 · **Read by:** DEC-0110's wind guard · **Idea from:** jbonzey's reports [weewx-packages#22](https://github.com/weewx-packages/weewx-rtldavis/issues/22), [#23](https://github.com/weewx-packages/weewx-rtldavis/issues/23) and [#24](https://github.com/weewx-packages/weewx-rtldavis/issues/24) on the Python port · **Plan:** DEC-0262 row 3
+**Status:** Accepted (owner's "Approve and push" in chat, 2026-12-25); built S241. Not in prod until the next release · **Date:** 2026-12-25 (S241, Fable 5.2) · **Adds to:** DEC-0137 to DEC-0139 (#317, the slot count), #402 · **Read by:** DEC-0110's wind guard · **Idea from:** jbonzey's reports [weewx-packages#22](https://github.com/weewx-packages/weewx-rtldavis/issues/22), [#23](https://github.com/weewx-packages/weewx-rtldavis/issues/23) and [#24](https://github.com/weewx-packages/weewx-rtldavis/issues/24) on the Python port · **Plan:** DEC-0262 row 3
 
 ### Decision
 
