@@ -143,7 +143,7 @@ Four numbers move independently:
 | Image tag | `v2.9.0` | every release, by the rule below |
 | Driver | `0.20+ws.15` | upstream's 0.20 plus this project's patch level; rises with every driver behavior change. The startup line says which one is running |
 | Data contract | `loop_json_writer/1.2.0` | the shape or meaning of `loop-data.txt` and `current.json` changes (the `writer` key in both files) |
-| Extensions | `loopjson-v1.2.0`, `influx-v0.20+ws.2` | each extension releases on its own tag |
+| Extensions | `loopjson-v1.2.0`, `influx-v0.20+ws.4` | each extension releases on its own tag |
 
 **Image tags follow [SemVer](https://semver.org) against what you read from the image**: the loop
 JSON, the InfluxDB schema, the archive's columns and the documented run and mount layout. A major

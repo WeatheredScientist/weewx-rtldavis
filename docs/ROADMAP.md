@@ -151,7 +151,7 @@ S210c; their full text, with every PR and issue number, is `docs/ROADMAP-ARCHIVE
       prod since 2026-12-25 12:15 PM ET** (S243: DEC-0259, DEC-0264, DEC-0265).
       Before it: v2.8.0 (12-21, S232: DEC-0257, DEC-0258, the arm64 librtlsdr fix #686), v2.7.0 (12-21, S230: DEC-0254, DEC-0255), v2.6.0 (12-13,
       DEC-0249 and weewx 5.6.0) and v2.5.0 (12-02, DEC-0235, DEC-0237, DEC-0238's librtlsdr v2.0.3,
-      which drives a Blog V4L). `:latest` = `:v2.8.0` since 2026-12-21. **Left:** the first arm64 run against a live radio (README says
+      which drives a Blog V4L). `:latest` = `:v2.9.0` since 2026-12-25. **Left:** the first arm64 run against a live radio (README says
       smoke-tested until then). Each release carries a one-line reason for its number; a major needs
       the owner's explicit yes (DEC-0246). Per-release detail: archive Blocks 3 and 9.
 - [x] **Phase 3 — tests that cannot fail, then the bugs they hide** (#456, S159, PR #464; audit 32's
@@ -408,7 +408,7 @@ every figure and S-number, is `docs/ROADMAP-ARCHIVE.md` Block 5 (verbatim).
       Simulator; the image installs it from this repo since v2.0.21. Upstream had not moved since
       2021 (`distutils`, TLS verification off). **S207d (DEC-0242, #558):** `0.20+ws.3` drops the dead
       NAS-LEASE yield; `lease_dir` stays accepted and ignored with one INFO line. In prod since
-      2026-12-02 (S215, with v2.5.0's restart); the tag `influx-v0.20+ws.3` is the owner's go. **S209
+      2026-12-02 (S215, with v2.5.0's restart); released as `influx-v0.20+ws.4` on 2026-12-25 (S243), `ws.3` never tagged. **S209
       (DEC-0244):** the extension's installer idles `[[Influx]]` on `replace_me`.
 - [x] Opt-in extra fields and `loop_interval_s` in the loop-JSON feed (#473) — **designed S166/S168
       (DEC-0220, DEC-0221), built S170, shipped S171**: release `loopjson-v1.1.0`, in prod since
