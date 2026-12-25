@@ -24,6 +24,7 @@ logs, and the roadmap check that is due. Packet logs: marvin's `weewx.log.2026-1
 
 1. **The owner's Pi 400 setup is the critical path** (30 min, `docs/PI4-TESTBED-DESIGN.md` §9): stage 1 then runs
    4 days and the comparison 9. The Pi is not built. Stage 2's station is the AcuRite 01528; the Heltec board is not bought.
+   The dashboard rides the board's Part A (§11, ops#576): post there when Part A starts.
 2. **DEC-0259 is ready to release** (passed to 26 mph raw, S237, `docs/DAVIS-PARITY-DESIGN.md` §3.3): v2.9.0 is the plan's fifth session.
    After it, check DEC-0264 live: one day of packet logging, then no record may show or hide a miss that is not its own.
 3. **After the next release:** check that the stray Docker Hub repo `weewx-rtldavisatest` is still gone (the owner deleted
