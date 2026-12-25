@@ -14834,3 +14834,67 @@ The owner's guidance: be wary of excluding transient gusts. When in doubt, keep 
 - With `archive_delay` under about 3 s, a packet due just before the record's end can arrive after the event, and its slot is booked as missed. The next record stays at or under 100%. Our delay is 15 s.
 - The logging comparison is not a randomized test. The days differ in weather.
 - Tests: 16 in `tests/test_rxcheck_record_edge.py`. Eleven deliberate breaks of the change were each caught by a test.
+
+---
+
+## DEC-0265 — The schedule gate follows a schedule that moved, and keeps its clock off the host's (S242)
+
+**Status:** Accepted (owner's "Approve and push" in chat, 2026-12-25); built S242. Not in prod until the next release · **Date:** 2026-12-25 (S242, Fable 5.2) · **Changes:** DEC-0229 (the time gate) · **Idea from:** jbonzey's report on the Python port, [weewx-packages#21](https://github.com/weewx-packages/weewx-rtldavis/issues/21) · **Plan:** DEC-0262, row 4
+
+### Decision
+
+A sixth decoder patch, `patch/rtldavis-reanchor.patch`, applied after the other five.
+
+1. **The decoder keeps its schedule on its own clock, `timegate.Now()`:** the host's clock at the decoder's start plus the time run since, measured on the monotonic clock. A step of the host's clock no longer reaches the schedule. The log's time stamps are unchanged.
+2. **Two off-schedule frames that agree move the schedule.** One off-schedule frame is dropped, as before, and remembered. If the next off-schedule frame of that transmitter sits a whole number of loop periods (1 to 3) after it, within the gate's tolerance, the frame is accepted, which anchors the schedule to it. Go logs `reanchor packet: <hex> (<offset> ms)` and the driver logs `Go time gate moved the schedule:`. A frame on schedule clears the memory. Two decodes of one burst confirm nothing.
+3. **`-maxmissed` stays 51 and `-tolerance` stays 100 ms.**
+4. **Nothing else from #21 is taken:** no half-gain on the anchor, no wider late window, no unchecked first frames, no message-type check in the decoder.
+
+### What was measured
+
+**The gate's drops, 31 days of prod logs (2026-11-25 to 12-25).** 13 lone frames of noise, the nearest two 20 minutes apart, none followed by a gap: the gate doing its job, 0.4 a day. And one episode, 2026-12-06, 6:11 to 6:28 AM ET, in which it dropped real frames:
+
+| Time (ET) | What the log shows |
+|---|---|
+| 6:11:49 | A real frame arrives 449 ms early. Every later frame keeps the new timing. The gate drops 51 real frames in a row |
+| 6:14:11 | 52 misses: the decoder re-syncs, and hears the station again at 6:16:04 |
+| 6:16:25 | One frame dropped at +441 ms, then only misses. A second re-sync at 6:18:48, station back at 6:20:55 |
+| 6:26:38 | 27 real frames dropped as their offset climbs from +103 to +354 ms |
+| 6:27:54 | Timing jumps back 424 ms; reception resumes |
+
+- From 6:10 to 6:30 the transmitter sent 427 frames. Prod accepted 212. The V4L on the NAS, with its own clock, decoded 414, and its frames stayed within 43 ms of one fixed schedule. So the station never moved.
+- The two hosts' time stamps for the same frames moved against each other by up to 0.9 s in those 17 minutes. A late stamp could be slow processing; a stamp 449 ms early, held for minutes, cannot. So the prod host's clock was set back and forward. heartofgold read the host's journal the same day (ops#581): its time service, `systemd-timesyncd`, was following a single pool server, timed out on it at 6:27:52 and changed servers, and its next line is stamped a second earlier. That service sets the clock in one jump when it is off by 0.4 s or more and corrects it gradually below that, which is the pattern above: three jumps just over 0.4 s and one gradual 354 ms climb. That the server's bad replies caused the earlier two jumps and the climb is inferred; the service logs adjustments only at debug level. It can happen again until the host has several time sources.
+- This is the monitor's 12-06 outlier in DEC-0264: 56 of that day's 68 dropped packets.
+
+**Replayed on the decoder's own time stamps** (`tests/go/reanchor_test.go`):
+
+| Spell | Dropped as shipped | With the re-anchor rule |
+|---|---|---|
+| 6:11:49, the 449 ms step | 51 frames, then a re-sync | 1 frame, no re-sync |
+| 6:26:38, the climb to +354 ms | 27 frames | 2 frames |
+| The 13 lone noise frames | each dropped | each dropped, the station on schedule |
+
+The clock change is not in that table, because a recorded log cannot show what the monotonic clock read. If the 449 ms was a step of the host's clock, the first spell costs nothing at all with it.
+
+**`-maxmissed`.** In the ten days with packet logging (12-05 to 12-12, 12-23, 12-24) there were 137 single misses and no run of 2 to 51 misses outside 12-06. A lower limit would have gained nothing on any other day, and it makes a real fade cost a re-sync of up to 149 s. Unchanged.
+
+### Why both changes
+
+- The clock change removes one cause completely and costs four changed lines. It matters more on a Pi, which has no battery clock: its time is set after boot, often after the decoder has started.
+- The re-anchor rule covers every other cause, known or not: a gradual correction by the time service (it moves the monotonic clock too, so the 354 ms climb needs this rule), a decoder started on a noise frame, a station that was power-cycled.
+- The gate's purpose is kept. One frame of noise is still dropped. Two frames of noise agreeing within 100 ms, whole periods apart, inside 8.4 s, at 0.4 noise frames a day, is not a realistic event.
+
+### Alternatives considered
+
+- **The port's rule as written** (#21): the same two-frame agreement, plus a half-gain filter on the anchor, an early window of 150 ms and a late one of 300 ms, three unchecked frames after a sync, a message-type check, and 10 missed frames before a re-sync. Our accepted frames sit within 0.95 ms of the schedule (DEC-0229), so a filter and a wider window have nothing to fix here, and the driver already rejects impossible message types.
+- **Only the clock change.** Rejected: it does not help with a drift, and the cause on 12-06 is not proven to be a step.
+- **Only the re-anchor rule.** Rejected: a schedule that moves later by more than about 0.36 s is not heard at all (see Limits), and a step of the clock is exactly that case half the time.
+- **Time from the sample count instead of a clock.** Immune to both the clock and slow processing, but the hop timer runs on a clock, so the two would have to be reconciled at every hop. A larger change to upstream's loop, against DEC-0014.
+
+### Limits
+
+- Not in prod. It ships with the next release (plan row 5), on the owner's go. Watch after it: `Go time gate moved the schedule`.
+- **A schedule that moves later by more than about 0.36 s:** the decoder hops away 362 ms after the expected time, so those frames are never decoded and the rule has nothing to see. That is the 6:16:25 case. The clock change covers it when the cause is a step; otherwise the 51-miss re-sync is the backstop, as before.
+- **Another station with the same transmitter ID,** heard on the same channel one slot ahead, is on a schedule of its own. DEC-0229 dropped its frames for good. Now the decoder can move to it if our own station misses a slot between two of its frames. With the gate off, or upstream, it is accepted at once. None is known here.
+- No test can step a host's clock, so the clock change is pinned in source (`time.Since`) and by the Dockerfile's guard, not by behavior.
+- Tests: 9 in `tests/test_reanchor_patch.py` (every line the patch adds to or removes from `main.go` is on an allow-list), 8 Go tests in `tests/go/reanchor_test.go`, 3 through the real demodulator in `tests/go/reanchor_replay_test.go`, 1 driver test. Eleven deliberate breaks of the rule were each caught.

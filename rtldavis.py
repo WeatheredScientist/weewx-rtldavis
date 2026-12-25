@@ -169,6 +169,8 @@
 #   2026-12-25  DEC-0264 (no version bump until the next release): rxCheckPercent is cut
 #               at the record's own end, not at the archive event about 15 s later, so a
 #               missed slot is counted in the record it falls in.
+#   2026-12-25  DEC-0265: logs Go's `reanchor packet:` line, written when the time gate
+#               moves the schedule to two off-schedule frames that agree. Log only.
 #
 #   Full narrative, rationale and upstreaming status: CHANGES-FROM-UPSTREAM.md.
 #   Some of these fixes are offered upstream; this fork ships them in the meantime.
@@ -2705,6 +2707,13 @@ class RtldavisDriver(weewx.drivers.AbstractDevice, weewx.engine.StdService):
             # #536 (DEC-0229): rare, under one a day, so each is logged with its
             # bytes and offset. The count comes from the crc_stats line above.
             loginf("Go time gate dropped a frame: %s" % _line.strip())
+        if "reanchor packet:" in _line:
+            # DEC-0265: the gate saw two off-schedule frames one or more whole
+            # periods apart and moved the schedule to them. Rare, and each one
+            # means the decoder's clock or the station's timing moved, so it is
+            # logged with its bytes and offset. The frame itself follows as an
+            # ordinary data line.
+            loginf("Go time gate moved the schedule: %s" % _line.strip())
         if "repeat packet:" in _line:
             # DEC-0135 (S116): Go accepted an identical payload that
             # arrived a full loop period later -- a real transmission

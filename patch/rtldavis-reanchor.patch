@@ -1,0 +1,199 @@
+From: weewx-rtldavis (WeatheredScientist fork)
+Subject: rtldavis: keep the schedule on a clock that cannot jump, and follow a schedule that moved
+
+DEC-0265 (S242).  The time gate (rtldavis-timegate.patch, DEC-0229) drops a frame
+that is more than -tolerance ms off its transmitter's schedule.  The schedule was
+kept on the host's clock (time.Now().UnixNano()), and nothing could move it except
+an accepted frame.  So when the host's clock moved, every real frame was off the
+schedule and was dropped, until 51 misses forced a re-init.  On 2026-12-06 one
+host's clock moved by up to 0.9 s against another's over 17 minutes: the gate
+dropped 51 real frames in a row after a 449 ms step, the decoder re-synced twice,
+and it dropped 27 more as the clock drifted 353 ms.  A second receiver on another
+host decoded 414 of the 427 frames sent in those minutes.
+
+Two changes:
+
+1. The decoder's clock.  curTime is now timegate.Now(): the host's clock at start
+   plus the time run since, on the monotonic clock.  A step of the host's clock no
+   longer reaches the schedule.  The log's time stamps are unchanged.  A drift
+   applied by the kernel still reaches it, which is what the second change is for.
+
+2. The re-anchor rule.  One off-schedule frame is dropped, as before, and
+   remembered.  If the next off-schedule frame of that transmitter sits a whole
+   number of loop periods (1 to 3) after it, within the tolerance, the schedule
+   itself moved: the frame is accepted, which anchors the schedule to it, and
+   `reanchor packet: <hex> (<offset> ms)` is logged.  A frame on schedule clears
+   the memory.  Noise cannot do this except by chance: over 31 days of one
+   station's logs the gate dropped 13 lone noise frames, and none had a second
+   within 3 periods.  Replayed on the 2026-12-06 time stamps, the two spells cost
+   1 frame and 2 frames, not 51 and 27.
+
+Known limit: another station with the same ID, heard on the same channel one slot
+ahead, is on a schedule of its own.  Before this patch the gate dropped its frames
+for good; now the decoder can move to it if our own station misses a slot between
+two of its frames.  With the gate off, or upstream, it is accepted at once.
+
+-maxmissed is unchanged.
+
+tests/test_reanchor_patch.py audits every line this patch adds to or removes from
+main.go, runs the Go tests (tests/go/reanchor_test.go replays the real time
+stamps; tests/go/reanchor_replay_test.go runs moved frames through the real
+Demodulate and Parse), and builds the program where librtlsdr is installed.
+
+Applies AFTER rtldavis-dupgate.patch, rtldavis-crcstats.patch,
+rtldavis-burstgate.patch, rtldavis-timegate.patch and rtldavis-devsel.patch, to the
+rtldavis source bundled in src.tgz.
+
+--- a/timegate/timegate.go
++++ b/timegate/timegate.go
+@@ -9,9 +9,33 @@
+ // phase, and the station is lost for 2 to 5 minutes. A station cannot transmit off
+ // its schedule, so a frame that is off it is not a transmission.
+ //
+-// The gate decides nothing on its own: main.go asks Off and drops the frame, once
++// The gate decides nothing on its own: main.go asks Judge and drops the frame, once
+ // the transmitter is synced. Nothing here moves the schedule.
++//
++// Modified again 2026-12-25 (DEC-0265, patch/rtldavis-reanchor.patch): the decoder's
++// clock no longer follows steps of the host's clock, and two off-schedule frames
++// that agree with each other move the schedule.
+ 
++import "time"
++
++// started is read once. Now measures from it on the monotonic clock.
++var started = time.Now()
++
++// Now is the decoder's clock in ns: the host's clock when the decoder started plus
++// the time run since, measured on the monotonic clock. The schedule is a list of
++// times one loop period apart, so it must be kept on a clock that does not jump.
++// The host's own clock does, when it is set or a time service steps it. On
++// 2026-12-06 one step of 449 ms put every real frame off the schedule and the gate
++// dropped 51 of them.
++func Now() int64 {
++	return started.UnixNano() + int64(time.Since(started))
++}
++
++// FromWall turns a time read from the host's clock into the decoder's clock.
++func FromWall(wall int64) int64 {
++	return wall - (time.Now().UnixNano() - Now())
++}
++
+ // Offset returns the signed distance in ns from arrival to the nearest slot of the
+ // schedule through last with this period. It folds to the nearest slot rather than
+ // comparing with the next expected visit because, with more than one transmitter,
+@@ -41,3 +65,45 @@
+ 	}
+ 	return offset > tolerance
+ }
++
++// Verdict is what the gate says about one frame.
++type Verdict int
++
++const (
++	Accept   Verdict = iota // on schedule
++	Drop                    // off schedule
++	Reanchor                // off schedule, and one or more whole periods after the last dropped frame
++)
++
++// ConfirmSlots is how many loop periods may lie between two off-schedule frames
++// for the second to confirm the first.
++const ConfirmSlots = 3
++
++// Judge decides one frame of a synced transmitter. offset is Offset's answer for
++// it, and cand is that transmitter's candidate: the arrival time of the last frame
++// dropped as off schedule, or 0.
++//
++// A frame on schedule is accepted and clears the candidate. A frame off schedule
++// is dropped and becomes the candidate, as before. But a frame off schedule that
++// sits a whole number of loop periods (1 to ConfirmSlots) after the candidate,
++// within tolerance, is a second frame on the same new schedule. Noise cannot do
++// that except by chance; a schedule that moved does it with its next frame. The
++// caller accepts it, which anchors the schedule to it.
++//
++// Two decodes of one burst are 0 periods apart and confirm nothing.
++func Judge(offset, arrival int64, cand *int64, period, tolerance int64) Verdict {
++	if !Off(offset, tolerance) {
++		*cand = 0
++		return Accept
++	}
++	if *cand != 0 && period > 0 {
++		d := arrival - *cand
++		n := (d + period/2) / period
++		if n >= 1 && n <= ConfirmSlots && !Off(d-n*period, tolerance) {
++			*cand = 0
++			return Reanchor
++		}
++	}
++	*cand = arrival
++	return Drop
++}
+--- a/main.go
++++ b/main.go
+@@ -66,6 +66,7 @@
+     ex                int            // -ex = extra loopTime in msex
+     dupWindow         int            // -dupwindow = ms below which an identical packet is a same-burst re-decode
+     tolerance         int            // -tolerance = ms a frame may sit off its transmitter's schedule once synced; 0 = off
++    gateCand          [maxTr]int64   // DEC-0265: arrival of the last frame the time gate dropped, per transmitter; 0 = none
+     fc                int            // -fc = frequency correction for all channels
+     ppm               int            // -ppm = frequency correction of rtl dongle in ppm
+     gain              int            // -gain = tuner gain in tenths of a Db
+@@ -366,7 +367,7 @@
+             } else {
+                 if !initTransmitrs {
+                     // packet missed
+-                    curTime = time.Now().UnixNano()
++                    curTime = timegate.Now()  // DEC-0265: not the host's clock, which can be stepped
+                     // forget the handling of this channel; update lastVisitTime as if the packet was received
+                     chLastVisits[expectedChanPtr] += int64(idLoopPeriods[actChan[expectedChanPtr]])
+                     // update chLastHops as if the packet was received
+@@ -394,6 +395,7 @@
+                     // reset chLastVisits
+                     for i := 0; i < maxChan; i++ {
+                         chLastVisits[i] = 0
++                        gateCand[i] = 0
+                     }
+                     visitCount = 0
+                     totInit++
+@@ -414,10 +416,10 @@
+             // below reads the tracker, so what is accepted, dropped or hopped on is
+             // unchanged.
+             for _, ft := range p.CRCFailTimes {
+-                crcT.Fail(ft, nextHopChan)
++                crcT.Fail(timegate.FromWall(ft), nextHopChan)
+             }
+             p.CRCFailTimes = p.CRCFailTimes[:0]
+-            if line, ok := crcT.Report(time.Now().UnixNano()); ok {
++            if line, ok := crcT.Report(timegate.Now()); ok {
+                 log.Print(line)
+             }
+             // #459 (DEC-0223): each frame's position in the sample stream, and the
+@@ -439,7 +441,7 @@
+                     }
+                     continue  // read next message
+                 }
+-                curTime = time.Now().UnixNano()
++                curTime = timegate.Now()  // DEC-0265: not the host's clock, which can be stepped
+                 //log.Printf("msg.Data: %02X", msg.Data)
+                 // Keep track of duplicate packets.
+                 //
+@@ -494,11 +496,19 @@
+                 // undefined IDs have no schedule and are unchanged.
+                 if ch := msgIdToChan[int(msg.ID)]; !initTransmitrs && ch != 9 {
+                     offset := timegate.Offset(curTime, chLastVisits[ch], int64(idLoopPeriods[actChan[ch]]))
+-                    if timegate.Off(offset, int64(tolerance) * int64(time.Millisecond)) {
++                    // DEC-0265: one off-schedule frame is dropped as before. A second one
++                    // that sits a whole number of periods after it means the schedule
++                    // itself moved, so it is accepted below, which anchors the schedule
++                    // to it. The frame before it stays dropped.
++                    verdict := timegate.Judge(offset, curTime, &gateCand[ch], int64(idLoopPeriods[actChan[ch]]), int64(tolerance) * int64(time.Millisecond))
++                    if verdict == timegate.Drop {
+                         crcT.OffSched()
+                         log.Printf("offschedule packet: %02X (%+.1f ms)", msg.Data, float64(offset) / float64(time.Millisecond))
+                         continue  // read next message
+                     }
++                    if verdict == timegate.Reanchor {
++                        log.Printf("reanchor packet: %02X (%+.1f ms)", msg.Data, float64(offset) / float64(time.Millisecond))
++                    }
+                 }
+                 if seen == lastRecMsg {
+                     log.Printf("repeat packet: %02X (%.3f s)", msg.Data, float64(curTime - lastRecTime) / float64(time.Second))
