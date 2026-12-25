@@ -3,7 +3,7 @@
 **Status:** Direction (what next, in what order). For *why* see DECISIONS.md; for *how* see
 ARCHITECTURE.md; for *what's on the bench right now* see `BOOT.md` (the single source of truth for
 the current session + active thread).
-**Last updated:** 2026-12-25 (S243 — the plan's row 5 done, v2.9.0 in prod; before it S242, row 4, DEC-0265, and the full reconciliation, S241, row 3, DEC-0264, S240, row 2, DEC-0263, and S239, the ten-session plan). Last full reconciliation: S242, on
+**Last updated:** 2026-12-25 (S244 — DEC-0266, the Heltec board as a second way in, and the plan reordered; before it S243, row 5, v2.9.0 in prod, S242, row 4, DEC-0265, and the full reconciliation, S241, row 3, DEC-0264, S240, row 2, DEC-0263, and S239, the ten-session plan). Last full reconciliation: S242, on
 time; detail in the guardrail section. Next check: S252.
 Earlier banner entries (S56 to S212, one per targeted or full pass) are in `docs/ROADMAP-ARCHIVE.md`, Blocks 1, 7, 8 and 9; the S231 guardrail entry is Block 10.
 
@@ -65,9 +65,9 @@ coding, and the **No-Rewrite Rule** (DEC-0014).
 
 ---
 
-# NOW — The S239 plan: ten sessions, S239 to S248 (DEC-0262)
+# NOW — The S239 plan: S239 to S252 (DEC-0262, reordered by DEC-0266)
 
-Agreed 2026-12-25. The order is the commitment, not the numbers: a session that needs the Pi swaps with
+Agreed 2026-12-25 as ten sessions; DEC-0266 (S244) added four. The order is the commitment, not the numbers: a session that needs the Pi swaps with
 one that does not. Ideas from other projects are measured on our own packets first, and credited.
 
 | # | Session | Work | Needs the owner |
@@ -77,13 +77,20 @@ one that does not. Ideas from other projects are measured on our own packets fir
 | 3 | S241 | ✅ Reception at record edges and logging cost (DEC-0264): 8 of 1,298 records misfiled a miss, fixed in the driver for the next release; logging costs our decoder nothing, no change | — |
 | 4 | S242 | ✅ Schedule gate (DEC-0265): on 12-06 a moved host clock made the gate drop 51 real frames in a row; a sixth patch keeps the schedule on a monotonic clock and re-anchors when two off-schedule frames agree (1 and 2 frames lost in replay, not 51 and 27). `-maxmissed` unchanged. For the next release. The roadmap check, done | — |
 | 5 | S243 | ✅ v2.9.0 in prod 12-25: DEC-0259, DEC-0264 and DEC-0265 | — |
-| 6 | S244 | Miss-cause diagnostics in the Go decoder, after `jbonzey/weewx-rxprobe`: signal and noise per hop, and whether a miss was weak, absent or a collision. Design and DEC | yes to the design |
-| 7 | S245 | Build it. Aimed at the two open P2 questions: the long freezes and the RF-dead episodes | — |
-| 8 | S246 | MQTT output with Home Assistant discovery: an opt-in extension that reads the loop contract | yes to the design |
-| 9 | S247 | Pi stage 1 readout, phase 6's acceptance test, the arm64 claim; start the port comparison | the Pi 400 set up |
-| 10 | S248 | Port comparison and Heltec readout, posted on #514; the answer on co-maintaining | approve the post |
+| 6 | S244 | ✅ The Heltec board as a second way in (DEC-0266): supported once its WeeWX half passes; this plan reordered | — |
+| 7 | S245 | Miss-cause diagnostics in the Go decoder, after `jbonzey/weewx-rxprobe`: signal and noise per hop, and whether a miss was weak, absent or a collision. Design and DEC | yes to the design |
+| 8 | S246 | Build it. Aimed at the two open P2 questions: the long freezes and the RF-dead episodes | — |
+| 9 | S247 | Our two extensions against a simulated Heltec board (`docs/PI4-TESTBED-DESIGN.md` §11), without waiting for a real one | — |
+| 10 | S248 | Portable checks (#475): our bad-reading checks as a WeeWX service for any driver, on live packets and archive records. Design and DEC | yes to the design |
+| 11 | S249 | Build them | — |
+| 12 | S250 | MQTT output with Home Assistant discovery: an opt-in extension that reads the loop contract | yes to the design |
+| 13 | S251 | Pi stage 1 readout, phase 6's acceptance test, the arm64 claim; start the port comparison | the Pi 400 set up |
+| 14 | S252 | Port comparison and Heltec readout, posted on #514; the answer on co-maintaining | approve the post |
 
-**The calendar, not the session count, limits rows 9 and 10:** stage 1 runs 4 days unattended and the
+**The board's WeeWX run (§11 Part A) has no row of its own:** 72 h plus a 2 h stop, from the day a board is in hand, on
+the Pi or another always-on computer. The owner buys the board.
+
+**The calendar, not the session count, limits rows 13 and 14:** stage 1 runs 4 days unattended and the
 comparison 9, from the day the Pi is set up. The saved windy-night packets on marvin last to about
 2027-01-22, so rows 3 and 4 go early.
 
@@ -140,7 +147,8 @@ are closed (S151, DEC-0210). Same shape as P0.6 above
 
 ## P0.8 — Public readiness (S156–) — 🔶 OPEN, ordered by what a new user hits first
 Follows DEC-0213 (the README, `docs/DEPLOY.md` and `examples/` rewritten for a new user, PR #449).
-The announcement waits for phases 1 and 2 and for the dashboard going public. Phases run in order;
+The announcement waits for phases 1 and 2 and for the dashboard going public. It offers two ways in, the stick and,
+once its WeeWX half has passed, the Heltec board (DEC-0266); the board's radio readout does not hold it up. Phases run in order;
 items inside a phase don't depend on each other. Phases 1, 3, 4 and 5 are collapsed to one line each at
 S210c; their full text, with every PR and issue number, is `docs/ROADMAP-ARCHIVE.md` Block 3.
 

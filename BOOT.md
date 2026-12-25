@@ -11,20 +11,22 @@ not any one consumer. The dashboard is a **separate repo** — no dashboard chan
 
 ---
 
-## ▶ Resume here (S243)
+## ▶ Resume here (S244)
 
-### ▶▶ FIRST: the ten-session plan (DEC-0262), `docs/ROADMAP.md` "The S239 plan"
+### ▶▶ FIRST: the plan (DEC-0262, reordered by DEC-0266), `docs/ROADMAP.md` "The S239 plan"
 
 S243, closed: **v2.9.0 is in prod** (12-25, 12:15 PM ET, two records lost) **and published**: `main`, GitHub, Docker Hub,
 `:latest`, and the `influx-v0.20+ws.4` extension. It carries DEC-0259 (bad-wind
 rule), DEC-0264 (`rxCheckPercent` cut at the record's own end) and DEC-0265 (the time gate follows a moved schedule).
 S240's comparison tooling (DEC-0263) has still not met a real port log, board or Pi.
-**Next: S244,** miss-cause diagnostics in the Go decoder: design and DEC, the owner's yes to the design. Packet logs: marvin's
+**S244: DEC-0266,** the Heltec board is a second way in, not a rival: supported once its WeeWX half passes, on any always-on
+computer, no Pi needed (`docs/PI4-TESTBED-DESIGN.md` §11).
+**Next: S245,** miss-cause diagnostics in the Go decoder: design and DEC, the owner's yes to the design. Packet logs: marvin's
 `weewx.log.2026-12-23` and `.2026-12-24` (kept to about 01-22; packet logging is off, `ops/packet_logging.sh`).
 
 1. **The owner's Pi 400 setup is the critical path** (30 min, `docs/PI4-TESTBED-DESIGN.md` §9): stage 1 then runs
-   4 days and the comparison 9. The Pi is not built. Stage 2's station is the AcuRite 01528; the Heltec board is not bought.
-   The dashboard rides the board's Part A (§11, ops#576): post there when Part A starts.
+   4 days and the comparison 9. The Pi is not built. Stage 2's station is the AcuRite 01528.
+   **The Heltec board** is not bought; its Part A waits for nothing else. The dashboard rides it (ops#576): post there when it starts.
 2. **Check DEC-0264 live:** one day of packet logging, then no record may show or hide a miss that is not its own.
    DEC-0265 has no live test: its build guard passed 12-25, and the watch is below.
 3. `:latest` moves only by `scripts/move_latest.sh`; the stray `weewx-rtldavisatest` repo is still gone (12-25).
@@ -51,7 +53,7 @@ keep the `Added record 2026-…` stamps, flag steps over 90 s. A past day's log 
 
 **DEC-0234:** `loopjson` 1.2.0 in prod since 2026-11-12 22:42:25 ET (writer sha `8c2365d6…`).
 Rollback: owner-run `git -C /srv/docker/weewx checkout 694938f -- loop_json_writer.py`, restart.
-`influx.py` is `0.20+ws.4` in prod since 12-25 (sha `b6ac104f…`). **Next DEC: DEC-0266. Next ERR: ERR-0016.**
+`influx.py` is `0.20+ws.4` in prod since 12-25 (sha `b6ac104f…`). **Next DEC: DEC-0267. Next ERR: ERR-0016.**
 
 **V4L (S202):** a Blog V4L; only librtlsdr v2.0.3 drives it; ~98% since the antenna was raised (11-26).
 Findings: `docs/RTLSDR-V4-AND-PINNING.md`.
@@ -119,4 +121,4 @@ S239: Sonnet for routine work; a design call moves up (the plan's design session
 §1 any tool's zero/green · §2 any PR, merge or handoff write · §3 NAS, marvin or campaign · §4
 judging live, dead or shipped.
 
-_Last updated: 2026-12-25 (S243)._
+_Last updated: 2026-12-25 (S244)._

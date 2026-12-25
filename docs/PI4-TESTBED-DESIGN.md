@@ -1,7 +1,7 @@
 # A Raspberry Pi test bed: the Davis station, then a 433 MHz station, then the whole stack
 
 **Status:** Accepted (DEC-0260, owner's yes in chat, 2026-12-23; §11 added by DEC-0261, 2026-12-25; the port
-comparison moved ahead of stage 2 by DEC-0262, 2026-12-25; its tooling and readout by DEC-0263, S240). The Pi is not built. Replaces
+comparison moved ahead of stage 2 by DEC-0262, 2026-12-25; its tooling and readout by DEC-0263, S240; §11's purpose and timing changed by DEC-0266, S244). The Pi is not built. Replaces
 `docs/ZAPHOD-DEV-RECEIVER-DESIGN.md` and #586, which planned the same stick for a Windows PC.
 **Date:** 2026-12-21 (S231), rewritten to the owner's goals 2026-12-23 (S236) · **Applies:** DEC-0011,
 DEC-0012, DEC-0225, DEC-0227, DEC-0228, DEC-0235, DEC-0236 (its method), DEC-0238
@@ -52,7 +52,7 @@ One Pi and one stick. The stick cannot receive 915 and 433 MHz at once, so the s
 |---|---|---|
 | **1. The ISS** | Raspberry Pi OS 64-bit, `docs/QUICKSTART.md` and our image, timed; then a 60 s archive interval, 24 h to settle and 72 h scored | §4's bars. Then README and ROADMAP can stop saying "smoke-tested" for arm64 |
 | **Port comparison** | The #514 promise, right after stage 1 (DEC-0262) | §5: one readout, posted on #514, good or bad |
-| **Heltec board comparison** | A $30 radio board beside the stick: its WeeWX half after stage 1, its radio half during the port comparison | §11 |
+| **Heltec board comparison** | A $30 radio board as a second way in (DEC-0266): its WeeWX half as soon as a board is in hand, its radio half during the port comparison | §11 |
 | **2. A 433 MHz station** | A cheap bought station, stock WeeWX, `rtl_433`, our extensions, the BME680, and the dashboard | §6 |
 | **3. The whole stack on one Pi** | Reception, database and dashboard together, then web hosting | §7 |
 
@@ -255,7 +255,7 @@ longitude rounded to one decimal; `BIAS_TEE=0`; the ≥ 90 reception bar; wipe a
 | 4 | Port comparison: say go for prod's frame logging on, and later off | 20 min |
 | 5 | Stage 2: buy the station (AcuRite 01528); set it up outdoors, wire the BME680, reset the antenna | 1 h |
 | 6 | Approve the results post on #514 | 5 min |
-| 7 | Heltec board (§11), any time after step 3: buy it (902-928 MHz, not the V4-R8), screw or clip on the antenna, plug it into the Pi for flashing, type the Wi-Fi password, put its admin password in a root-only file on the Pi (`/etc/heltec-capture.pass`), then place it on its own charger | 20 min |
+| 7 | Heltec board (§11), any time, before the Pi if you like: buy it (902-928 MHz, not the V4-R8), screw or clip on the antenna, plug it into the Pi, or another computer, for flashing, type the Wi-Fi password, put its admin password in a root-only file on the Pi (`/etc/heltec-capture.pass`), then place it on its own charger | 20 min |
 
 Unattended running: at least 4 days for stage 1 and 9 for the port comparison.
 
@@ -274,7 +274,9 @@ Unattended running: at least 4 days for stage 1 and 9 for the port comparison.
 
 ## 11. The Heltec board comparison, pre-registered
 
-Added 2026-12-25 (S238, DEC-0261), before a board was bought or any data existed.
+Added 2026-12-25 (S238, DEC-0261), before a board was bought or any data existed. **Changed the same day by DEC-0266
+(S244), still before any data:** the board is a second way in, not a rival. No pass mark changed. What changed is when
+Part A runs, and what each result means.
 
 ### The question
 
@@ -285,7 +287,8 @@ pressure sensor.
 
 **Our stack is an RTL-SDR stick plugged into a Pi or another low-cost computer that is always on** (owner, 2026-12-25).
 WeeWX and the dashboard need that computer whichever receiver is used. So the board can only replace **the stick**, and it
-adds a second powered device and a Wi-Fi link. The test asks whether that trade is worth it.
+adds a second powered device and a Wi-Fi link. The test asks whether our stack works behind it, and tells a user what
+that trade costs.
 
 1. **Radio:** in the same room, over the same hours, does the board receive as well as a Pi, an RTL-SDR stick and our
    decoder?
@@ -305,9 +308,9 @@ adds a second powered device and a Wi-Fi link. The test asks whether that trade 
 
 ### Setup
 
-- **Board:** Heltec WiFi LoRa 32 V4, the 902-928 MHz option, not the V4-R8, with its supplied antenna. No BME280.
+- **Board:** Heltec WiFi LoRa 32 V4, the newest V4.3 with the 902-928 MHz SAW filter if it can be chosen, not the V4-R8, with its supplied antenna. No BME280.
 - **Firmware:** the newest 4.x release on the day it is installed, then fixed for the run, with its version and
-  checksum recorded. Flashed from the Pi with `esptool`, the `-factory` file at address `0x0`; their browser installer
+  checksum recorded. Flashed from the Pi, or another computer, with `esptool`, the `-factory` file at address `0x0`; their browser installer
   wants Chrome or Edge. The antenna is always connected before power, on the LoRa socket and not the 2.4 GHz one.
 - **Settings:** US band, Davis mode, our transmitter ID, 0.01 in bucket, vane type Pro2. Everything else about the
   radio stays at its default, frequency tracking included, because that is what a new user gets. Uploads, LoRaWAN,
@@ -316,9 +319,20 @@ adds a second powered device and a Wi-Fi link. The test asks whether that trade 
 - **Placement:** the same room as the stick's antenna, at least 1 m from it and from the Pi, on its own USB charger.
 - **Before scoring:** a 24 h burn-in. If its coverage is under 0.90, move it once and repeat.
 
-### Part A: WeeWX, after stage 1
+### Without waiting for the board: a simulated one
 
-Its own WeeWX folder and database on the Pi: stock WeeWX 5, `user.uwn`, our two extensions, a 5-minute interval, a 10 s
+Stock WeeWX 5, `user.uwn` at a pinned version and our two extensions, fed by a stand-in we write from UWN's published
+API (`/api/weewx`, `/api/weewx/records`, `/api/weewx/live`). It checks that the loop file meets the contract, that
+refilled records are neither missing nor doubled, and that missing fields stay absent. It finds our bugs early; it has
+no pass mark here and does not replace Part A.
+
+### Part A: WeeWX, as soon as a board is in hand
+
+It needs the board and an always-on computer on the same network, no USB radio. The Pi is the first choice, outside
+stage 1's scored hours, whose CPU figures it would change. If the Pi is not built yet, another always-on computer, never
+inside prod's WeeWX and with that host's owner agreeing first.
+
+Its own WeeWX folder and database: stock WeeWX 5, `user.uwn`, our two extensions, a 5-minute interval, a 10 s
 measurement cycle, `record_generation = hardware`. It never touches prod, and does not run during the port comparison,
 whose CPU figures it would change. 72 h, then one 2 h stop of WeeWX.
 
@@ -331,14 +345,16 @@ whose CPU figures it would change. 72 h, then one 2 h stop of WeeWX.
 
 **Setup, timed like stage 1:** from the first step to the first `Added record` line with real readings, using only UWN's
 own documents, with every wrong turn written down. Reported beside stage 1's time, with the price of each receiver, no
-bar: the owner will have done stage 1 first, which favors the board.
+bar: whichever is set up second is favored, because the owner has done the other first. If the two ran on different
+computers, the times are not compared.
 
 Reported, no bar: which contract fields are absent (`windGust10` and `rxCheckPercent` are expected to be), how far
 `windGust` falls below prod's, and how old the live wind is.
 
 **Added 2026-12-25 for the dashboard (ops#576). No pass mark changes.**
 
-- **Where Part A lives (intended, fixed when the Pi is built):** its WeeWX root is `/home/pi/weewx-uwn/`, with the
+- **Where Part A lives (intended, fixed when the Pi is built):** its WeeWX root is `/home/pi/weewx-uwn/` (on another
+  computer, `weewx-uwn/` in that user's home), with the
   loop file (`loop-data.txt`, `current.json`) and `archive/weewx.sdb` under it. The InfluxDB extension needs a server:
   InfluxDB 2 in a container on the Pi, port 8086 on loopback, bucket `weewx`.
 - **The database stays US,** stock WeeWX's default. The board's packets are METRICWX and WeeWX converts them, so the
@@ -381,12 +397,14 @@ It runs through the same eight scored days as §5, so prod's frame logging goes 
 
 ### What the result means
 
-The stick stays the stack's receiver unless the owner decides otherwise.
+The stick stays the default receiver. Part A decides whether the board is supported; Part B only what we say about its
+radio (DEC-0266).
 
-- **Both parts PASS:** the README lists the board as an alternative receiver for the same computer, with our extensions
-  as what to add, and says what it lacks (the list above). Making it the default is a separate decision.
-- **Part A passes, Part B fails:** the extensions are documented for people who already run UWN, and nothing else changes.
-- **Part A fails:** the fix is ours if the fault is in our extensions, otherwise a report to its developer, on the
-  owner's go.
+- **Part A passes:** the README lists the board as a second way in, with our extensions as what to add, the firmware and
+  driver versions tested, and what it lacks (the list above). It is marked experimental until Part B is read.
+- **Part B passes:** "experimental" comes off.
+- **Part B fails:** the board stays listed as experimental, with the measured numbers beside it.
+- **Part A fails:** the board is not listed until it passes. The fix is ours if the fault is in our extensions,
+  otherwise a report to its developer, on the owner's go.
 - **In no case** does it move prod, retire our decoder, or judge the board with a better antenna. One board at one site
   against one station is a small sample, and the write-up says so.
