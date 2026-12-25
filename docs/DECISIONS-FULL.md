@@ -14682,3 +14682,34 @@ The owner's guidance: be wary of excluding transient gusts. When in doubt, keep 
 - The owner runs the quick start, so it is a rehearsal; ROADMAP phase 6's outside tester is still owed.
 - The `rtl_433` driver fork has not been run here, and the BME680 service has to be written.
 - The station model waits for the research in `docs/STATION-LANDSCAPE-RESEARCH.md`.
+
+## DEC-0261 — A Heltec V4 radio board is tested beside our stick and decoder, with pass marks fixed before it is bought (S238)
+
+**Status:** Accepted (owner's yes in chat, 2026-12-25); nothing bought or built · **Date:** 2026-12-25 (S238, Opus 5.6) · **Prompted by:** the weewx-user thread [Alternate Davis / Ecowitt gateway that can sniff RF very affordably](https://groups.google.com/g/weewx-user/c/ivUbWMLXmiQ) · **Adds to:** DEC-0260 · **Applies:** DEC-0011, DEC-0234, DEC-0236 (its method) · **Design:** `docs/PI4-TESTBED-DESIGN.md` §11
+
+### Decision
+
+1. **Test Universal Weather Node on a Heltec WiFi LoRa 32 V4** as a new user would run it: supplied antenna, default radio settings, no soldering.
+2. **Two parts.** The WeeWX half runs on the Pi after stage 1: stock WeeWX 5, its driver, our loop-JSON and InfluxDB extensions. The radio half runs through the #514 port comparison's eight days and is scored frame by frame against prod.
+3. **The pass marks and what each result means are fixed now,** in §11. The stick stays the stack's receiver; a pass makes the board a documented alternative, and nothing more without a new decision.
+
+### Why
+
+- It does the radio half of our job for about $30, refills gaps after a WeeWX outage, and WeeWX users are adopting it. Whether it receives as well as a stick beside it has not been measured.
+- Our stack is a stick plugged into a Pi or another low-cost, always-on computer (owner, 2026-12-25). WeeWX needs that computer either way, so the board can only replace the stick. The fair comparison is board against stick, in the same room and hours, on setup work as well as reception.
+- It is a second source for the data contract and can be tried before the 433 MHz station.
+- Sharing the port comparison's days means prod's frame logging goes on and off once for both.
+
+### Rejected
+
+- **Its own scored week right after stage 1:** an earlier answer, but two more prod restarts and a second round of frame logging.
+- **Scoring on reception percentages:** the board and our driver count misses differently.
+- **Tuning the board first** (better antenna, frequency tracking on): it would no longer show what a new user gets.
+- **Judging it from its documents and users' reports:** the longest measured US run we found is about 10 hours.
+
+### Consequences and risks
+
+- The radio answer waits for the port comparison, which waits for stage 2.
+- An adapter and a capture script have to be written and merged before the run.
+- The firmware changes almost daily, so a result holds for the one version tested.
+- The two receivers use different antennas. That is part of the question, but it means a miss does not say which part fell short.
