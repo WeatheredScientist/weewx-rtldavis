@@ -1,7 +1,7 @@
 # A Raspberry Pi test bed: the Davis station, then a 433 MHz station, then the whole stack
 
 **Status:** Accepted (DEC-0260, owner's yes in chat, 2026-12-23; §11 added by DEC-0261, 2026-12-25; the port
-comparison moved ahead of stage 2 by DEC-0262, 2026-12-25). Nothing is built. Replaces
+comparison moved ahead of stage 2 by DEC-0262, 2026-12-25; its tooling and readout by DEC-0263, S240). The Pi is not built. Replaces
 `docs/ZAPHOD-DEV-RECEIVER-DESIGN.md` and #586, which planned the same stick for a Windows PC.
 **Date:** 2026-12-21 (S231), rewritten to the owner's goals 2026-12-23 (S236) · **Applies:** DEC-0011,
 DEC-0012, DEC-0225, DEC-0227, DEC-0228, DEC-0235, DEC-0236 (its method), DEC-0238
@@ -61,7 +61,7 @@ station side. The stages do not touch prod; the port comparison needs two short 
 
 **Before stage 1:** nothing is left to build. The two defects this design first listed (the arm64 image loading a
 librtlsdr that lacks the V4L, and `host-setup.sh` installing v2.4.0) were fixed in v2.8.0 (#686). The port
-comparison's readout adapter and swap script are still to write, before that comparison starts.
+comparison's adapter, readout, swap script and the board's capture script are written and tested (S240, §5 "Tooling").
 
 ## 4. Stage 1: the bars
 
@@ -139,9 +139,9 @@ frequency search alone can take 13. The readout runs once, at the end.
 
 ### Measures and bars
 
-Frames are paired with prod's by `ops/ab_frames.py` (DEC-0236). It reads our driver's `data:` lines; a
-small adapter turns the port's `frame <hex> from channel …` debug lines into the same form, using the log
-time, with tests, merged before the run.
+Frames are paired with prod's by `ops/ab_frames.py` (DEC-0236). It reads our driver's `data:` lines;
+`ops/ab_adapt.py port` turns the port's `frame <hex> from channel …` debug lines into the same form, using the log
+time. `ops/ab_compare.py` computes every figure below from the four logs (S240, merged before the run).
 
 | Measure | PASS bar for the port |
 |---|---|
@@ -167,6 +167,30 @@ the V4L against the V3, or commit us to co-maintaining; each is a separate decis
 
 **If the owner declines the prod restarts:** the same eight days, scored on `rxCheckPercent` and record gaps
 alone, reported as weaker evidence with no PASS or FAIL.
+
+### Tooling (S240, DEC-0263)
+
+| Tool | Where it runs | What it does |
+|---|---|---|
+| `ops/pi_arm_swap.py`, `ops/pi-arm-swap.timer` | the Pi, as root | `plan <first scored day>`, then at midnight ET and after every boot it stops the other arm and starts the day's. It records each run, with each receiver's CPU time and peak memory |
+| `ops/ab_adapt.py port` | the Mac | the port's log as `data:` lines |
+| `ops/ab_compare.py` | the Mac | the readout: both verdicts, the per-day table and the reported figures |
+
+**The port arm's WeeWX must log to a file** in our format (`%(asctime)s %(name)s %(levelname)s %(message)s`, the
+`[Logging]` block of `weewx.conf.example`), with `debug_rtld = 1` and the logger `user.rtldavis_receiver` at DEBUG.
+Its systemd unit is disabled, so a boot starts nothing before the swap script decides.
+
+**How the readout reads the bars** (fixed with the code, before any data):
+
+- A day is scored from 00:30 to midnight, and each arm's clock offset against prod is measured per day.
+- **Silence** is more than 60 s with no frame from an arm while prod decoded 10 or more. "Recovery within
+  10 minutes" means no silence is longer than that. It is counted the same way for Go, the port and the board.
+- **Crashes or restarts** are the port's receiver-start and dongle-error lines inside scored time. The midnight swap
+  falls in the unscored half hour.
+- **Prod gaps** are read from prod's frames, not its archive: more than 90 s with no frame is cut from every arm.
+- **Void:** more than an hour of prod silence or of lost board capture in a day, or a Pi reboot, which the swap
+  record shows. An antenna move is declared by hand.
+- **Worst five minutes** needs 50 or more prod frames in the bin.
 
 ## 6. Stage 2: the 433 MHz station
 
@@ -225,7 +249,7 @@ longitude rounded to one decimal; `BIAS_TEE=0`; the ≥ 90 reception bar; wipe a
 | 4 | Port comparison: say go for prod's frame logging on, and later off | 20 min |
 | 5 | Stage 2: buy the station (AcuRite 01528); set it up outdoors, wire the BME680, reset the antenna | 1 h |
 | 6 | Approve the results post on #514 | 5 min |
-| 7 | Heltec board (§11), any time after step 3: buy it (902-928 MHz, not the V4-R8), screw or clip on the antenna, plug it into the Pi for flashing, type the Wi-Fi password, then place it on its own charger | 20 min |
+| 7 | Heltec board (§11), any time after step 3: buy it (902-928 MHz, not the V4-R8), screw or clip on the antenna, plug it into the Pi for flashing, type the Wi-Fi password, put its admin password in a root-only file on the Pi (`/etc/heltec-capture.pass`), then place it on its own charger | 20 min |
 
 Unattended running: at least 4 days for stage 1 and 9 for the port comparison.
 
@@ -311,12 +335,17 @@ Reported, no bar: which contract fields are absent (`windGust10` and `rxCheckPer
 It runs through the same eight scored days as §5, so prod's frame logging goes on and off once for both and prod needs
 **no extra restart**. The stick swaps between Go and the port; the board just keeps running.
 
-- **Capture:** in Davis mode the board keeps its newest 256 KB of packet lines at `/api/davis/log`, by estimate
-  a little under an hour. A script on the Pi saves it every 15 minutes, with the board's uptime and the Pi's clock.
+- **Capture:** in Davis mode the board keeps its newest 256 KB of packet lines, by estimate a little under an hour.
+  They are at `/api/rf/trace` since the firmware of 2026-12-24 (`/api/davis/log` before; the script tries both) and
+  need the board's admin password. `ops/heltec_capture.py`, run by `ops/heltec-capture.timer`, saves them every
+  15 minutes with the board's uptime and the Pi's clock. The saved files hold neighbors' sensor readings too, so they
+  stay on the Pi.
 - **Scoring:** `ops/ab_frames.py` pairs those frames with prod's. An adapter keeps only the lines the board accepted
   (`ok`), takes the first 8 of the 10 bytes, which are the bytes our driver logs, turns uptime into
-  clock time and drops the overlap between saves. The adapter, the capture script and their tests are merged before the
-  run. The readout runs once, at the end, with §5's.
+  clock time and drops the overlap between saves (`ops/ab_adapt.py heltec`). It also checks each frame's CRC: if more
+  than 1 in 100 accepted frames fail, the firmware's byte order has changed and the readout stops. The adapter, the
+  capture script and their tests are merged (S240). The readout runs once, at the end, with §5's
+  (`ops/ab_compare.py --board`).
 
 | Measure | PASS bar for the board |
 |---|---|

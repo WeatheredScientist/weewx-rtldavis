@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Pi test bed only: every 15 minutes. The board keeps a little under an hour of lines, so two
+# missed runs in a row still lose nothing.
+[Unit]
+Description=Pi test bed: save the Heltec board's packet lines every 15 minutes
+
+[Timer]
+OnCalendar=*:0/15
+AccuracySec=10s
+
+[Install]
+WantedBy=timers.target
