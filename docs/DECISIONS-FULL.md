@@ -14839,7 +14839,7 @@ The owner's guidance: be wary of excluding transient gusts. When in doubt, keep 
 
 ## DEC-0265 — The schedule gate follows a schedule that moved, and keeps its clock off the host's (S242)
 
-**Status:** Proposed; built S242 on `s242-schedule-gate`, waiting for the owner's yes. Not in prod until the next release · **Date:** 2026-12-25 (S242, Fable 5.2) · **Changes:** DEC-0229 (the time gate) · **Idea from:** jbonzey's report on the Python port, [weewx-packages#21](https://github.com/weewx-packages/weewx-rtldavis/issues/21) · **Plan:** DEC-0262, row 4
+**Status:** Accepted (owner's "Approve and push" in chat, 2026-12-25); built S242. Not in prod until the next release · **Date:** 2026-12-25 (S242, Fable 5.2) · **Changes:** DEC-0229 (the time gate) · **Idea from:** jbonzey's report on the Python port, [weewx-packages#21](https://github.com/weewx-packages/weewx-rtldavis/issues/21) · **Plan:** DEC-0262, row 4
 
 ### Decision
 
