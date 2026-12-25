@@ -6,6 +6,10 @@ under [Pre-S16].
 
 ---
 
+## [S237] — 2026-12-24 — The bad-wind rule passed on a windier night (DEC-0259). No release
+
+- Replayed 27,724 new packets with gusts to 26 mph raw through the driver: no real reading dropped, all 27 held readings confirmed by the station within 98 s, every published value the same as the old driver's (`docs/DAVIS-PARITY-DESIGN.md` §3.3). Real wind above 26 mph is still untested, so the 20 m/s step limit stays.
+
 ## [S236] — 2026-12-23 — The Raspberry Pi test bed is agreed (DEC-0260). No prod change
 
 - `docs/PI4-TESTBED-DESIGN.md` rewritten to the owner's goals: one Pi 400 and the V4L read the Davis station first, then a bought 433 MHz station through stock WeeWX and `rtl_433`, then the whole stack runs on one Pi. The #514 port comparison follows the second stage. The Zaphod design is retired, never built. Nothing is built or bought.
