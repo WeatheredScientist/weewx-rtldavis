@@ -135,6 +135,7 @@ contribution (see [Upstreaming](#upstreaming) below).
 | 33 | **A dead sample stream ends the decoder** — `STREAM_LOST_MARK`, `ProcManager.end_child()` | 2026-12-21 | When the dongle's USB stream dies, librtlsdr prints `cb transfer status:` and the Go decoder stays alive and silent, so the driver waited 150 s and logged a stall as RF. The driver now logs the line as an error and ends the decoder, which counts as a decoder exit. Each decoder also gets its own stderr queue, so a line left by the one before a hot swap cannot end the new one. [DEC-0258] |
 | 34 | **A sharp rise in wind waits for message 9 and is dropped only if the station's own gust is lower** — `WindHold` (#584) | 2026-12-22 | Extends 32. A damaged packet that passes the CRC can carry a false wind speed, and the step limit misses it below about 45 mph, or at any speed when two arrive in a row. The station's own strongest wind of the last ten minutes cannot be below a wind it sent, so a lower one proves the reading bad. A lone spike the station confirms is published and logged, never dropped (DEC-0259) |
 | 35 | **`rxCheckPercent` is cut at the record's own end** — `_asof()` | 2026-12-25 | Refines 4 and the slot count of #317. WeeWX raises the archive event about 15 s after the record it closes, and the counters were read at that event, so a slot missed in those seconds was booked one record early: one record showed a miss it did not have and the next hid one (4 and 4 in 1,298 records here; reported for the Python port as weewx-packages#23). Each packet's arrival time is now kept until a record books it, and the count is cut at the record's `dateTime`. Totals were always right and are unchanged; a minute with no packet still writes no value (DEC-0264). |
+| 36 | **Go's `reanchor packet:` line is logged** | 2026-12-25 | Driver side of the sixth decoder patch below (DEC-0265). When the time gate moves the schedule to two off-schedule frames that agree, the driver logs `Go time gate moved the schedule:` with the frame's bytes and offset. Log only; no counter. |
 
 ### Why these filters exist: the corruption mechanism
 
@@ -245,6 +246,17 @@ start logs `dongle: using <i> of <n>: <maker> <product> SN <serial>`. The patch 
 ignored lookup and touches nothing in the demodulator, hop loop or packet path; the test audits
 every line. `doctor.select_dongle` implements the same rule, and both run against one case table
 (`tests/go/devsel_cases.json`). Applied after the time gate. **Belongs upstream** (owner's go).
+
+**A sixth patch, `patch/rtldavis-reanchor.patch` (DEC-0265, 2026-12-25): the gate follows a schedule
+that moved.** The time gate kept its schedule on the host's clock, and only an accepted frame could
+move it. When the host's clock moved (2026-12-06, up to 0.9 s in 17 minutes), every real frame was
+off the schedule: 51 were dropped in a row and the decoder re-synced twice. The patch reads every
+schedule time from `timegate.Now()`, a monotonic clock started at the host's time, and adds one rule:
+an off-schedule frame is dropped and remembered, and a second one 1 to 3 whole loop periods after it,
+within the tolerance, is accepted, which re-anchors the schedule (`reanchor packet:` in the log). A
+lone noise frame is still dropped. The two-frame rule is jbonzey's, from the Python port
+([weewx-packages#21](https://github.com/weewx-packages/weewx-rtldavis/issues/21)). Applied last.
+Upstream has no gate, so there is nothing to offer upstream.
 
 ## `influx.py`
 

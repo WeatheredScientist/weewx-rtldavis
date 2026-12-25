@@ -1031,3 +1031,18 @@ _P3 INTERFACES bullet:_
       (built; prod migrated and backfilled S210, 11-21 summaries rebuilt S211, `docs/WINDGUST10-MIGRATION.md`). Audited S197
       (`docs/INTERFACES-AUDIT-S197.md`, 16 findings): parts 1 to 4 and 8 done S199, parts 5 to 7 shipped
       as `loopjson` 1.2.0 (next line). What remains is the ops issue below.)
+
+## Block 10 (S242) — Guardrail entry for S231 (replaced by the S242 reconciliation)
+
+_From `docs/ROADMAP.md` at `c177cd4`, verbatim._
+
+- Last full reconciliation: **S231, 2026-12-21** — **on time** (due by S232). Every open or partial
+  line was read against DEC-0253 to DEC-0256, `CHANGELOG.md` S223 to S230, `BOOT.md`, the git and
+  release tags and the issue states. **Three lines moved:** P0.8 phase 2 (it ended at v2.6.0 and said
+  `:latest` = `:v2.5.0`; v2.7.0 is in prod since 12-21, `:latest` = `:v2.6.0` since 12-14, the image
+  has had librtlsdr v2.0.3 since v2.5.0 and DEC-0236 passed 12-13); P1's header text (DEC-0245's
+  margin also needs a re-measure after DEC-0254); P3's INTERFACES line (its last remainder, ops#488,
+  closed 11-30, so it is done). Classed, no line: DEC-0253 (process), DEC-0256 (a runbook, not run
+  live end to end), #650 and ops#543 (operations), #673 (a user question). Still open and verified:
+  phase 6's acceptance test, both P0 rows, the `influx-v0.20+ws.3` tag (not on origin). #579 is
+  left to its own S231 session.
