@@ -11,20 +11,21 @@ not any one consumer. The dashboard is a **separate repo** — no dashboard chan
 
 ---
 
-## ▶ Resume here (S238)
+## ▶ Resume here (S239)
 
-### ▶▶ FIRST: the Pi test bed, once the owner has set up the Pi 400
+### ▶▶ FIRST: the ten-session plan (DEC-0262), `docs/ROADMAP.md` "The S239 plan"
 
-S237 replayed DEC-0259's rule on the windy night of 12-23 to 12-24 (gusts to 26 mph raw): **passed**, no real reading
-dropped (`docs/DAVIS-PARITY-DESIGN.md` §3.3). It no longer blocks a release. The packets are in marvin's
-`weewx.log.2026-12-23` and `.2026-12-24` for 30 days. Packet logging is off (`ops/packet_logging.sh`).
+S239 agreed the order for S240 to S248 and moved the #514 port comparison to right after stage 1, before the
+433 MHz stage. **Next: S240, the port comparison's tooling** (frame adapter, swap script, Heltec capture script,
+tests; `docs/PI4-TESTBED-DESIGN.md` §5, §11). Then S241 and S242 replay marvin's `weewx.log.2026-12-23` and
+`.2026-12-24` (kept to about 01-22; packet logging is off, `ops/packet_logging.sh`).
 
-1. **Pi test bed** (`docs/PI4-TESTBED-DESIGN.md`, DEC-0260): accepted, nothing built. Next: the owner sets up the
-   Pi 400 for stage 1. Stage 2's station is the AcuRite 01528 (`docs/STATION-LANDSCAPE-RESEARCH.md`).
-   A $30 Heltec board is tested beside the stick (§11, DEC-0261): not bought; its adapter and capture script are not written.
-2. **After the next release:** check that the stray Docker Hub repo `weewx-rtldavisatest` is still gone (the owner deleted
+1. **The owner's Pi 400 setup is the critical path** (30 min, `docs/PI4-TESTBED-DESIGN.md` §9): stage 1 then runs
+   4 days and the comparison 9. Nothing is built. Stage 2's station is the AcuRite 01528; the Heltec board is not bought.
+2. **DEC-0259 is ready to release** (passed to 26 mph raw, S237, `docs/DAVIS-PARITY-DESIGN.md` §3.3): v2.9.0 is the plan's fifth session.
+3. **After the next release:** check that the stray Docker Hub repo `weewx-rtldavisatest` is still gone (the owner deleted
    it 12-23, for the second time). `:latest` moves only by `scripts/move_latest.sh`.
-3. The Foundation cleanup waits for the owner's go (ops#482).
+4. The Foundation cleanup waits for the owner's go (ops#482).
 
 **Lifeboat (DEC-0256) is standby:** the V4L `rehearse` ran live 12-20, and the kit was remade 12-23 for v2.8.0; `leave`, `return` and the merge
 hop have never run live. Any real use takes a fresh kit. `docs/LIFEBOAT-RUNBOOK.md` is the order.
@@ -47,7 +48,7 @@ keep the `Added record 2026-…` stamps, flag steps over 90 s. A past day's log 
 **DEC-0234:** `loopjson` 1.2.0 in prod since 2026-11-12 22:42:25 ET (writer sha `8c2365d6…`).
 Rollback: owner-run `git -C /srv/docker/weewx checkout 694938f -- loop_json_writer.py`, restart.
 DEC-0242 shipped with it: `influx.py` `0.20+ws.3` (sha `c853eb82…`). Tag `influx-v0.20+ws.3` is the owner's go, from `main`:
-`dev`'s copy changed in #699 and is `ws.4` at the next release. **Next DEC: DEC-0262. Next ERR: ERR-0016.**
+`dev`'s copy changed in #699 and is `ws.4` at the next release. **Next DEC: DEC-0263. Next ERR: ERR-0016.**
 
 **V4L (S202):** a Blog V4L; only librtlsdr v2.0.3 drives it; ~98% since the antenna was raised (11-26).
 Findings: `docs/RTLSDR-V4-AND-PINNING.md`.
@@ -108,11 +109,11 @@ unexplained, 2 RF-dead root cause (DEC-0081), 3 ERR-0005, 4 the 6-hourly email w
 
 ## Model tier
 
-S237: Sonnet for routine work; a design call moves up.
+S239: Sonnet for routine work; a design call moves up (the plan's design sessions are rows 6 and 8).
 
 ## Gotchas — `docs/GOTCHAS.md`
 
 §1 any tool's zero/green · §2 any PR, merge or handoff write · §3 NAS, marvin or campaign · §4
 judging live, dead or shipped.
 
-_Last updated: 2026-12-25 (S238)._
+_Last updated: 2026-12-25 (S239)._
