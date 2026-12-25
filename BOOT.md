@@ -22,7 +22,7 @@ S240's comparison tooling (DEC-0263) has still not met a real port log, board or
 S244, closed: **DEC-0266,** the Heltec board is a second way in, not a rival: supported once its WeeWX half passes, on any always-on
 computer, no Pi needed (`docs/PI4-TESTBED-DESIGN.md` §11).
 S245, closed: **miss-cause diagnostics designed** (DEC-0267, `docs/MISS-CAUSE-DESIGN.md`) and **a hole in the time gate found** (DEC-0268).
-Both are proposed: the owner's yes comes before any build. Our misses are 56% on channels 38 and 40, not weak signal, and the V4L missed the same ones.
+Both accepted by the owner 12-25, not built. Our misses are 56% on channels 38 and 40, not weak signal, and the V4L missed the same ones.
 **Next: S246,** build both as one decoder patch and a driver change. Start from `ARCHIVE/s245-missprobe/` (this Mac only: prototype, stand-in dongle, scripts).
 Packet logs: marvin's `weewx.log.2026-12-23` and `.2026-12-24` (kept to about 01-22; packet logging is off, `ops/packet_logging.sh`).
 

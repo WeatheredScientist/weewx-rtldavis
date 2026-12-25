@@ -14961,7 +14961,7 @@ A false gust is therefore more likely to reach the archive through the board: it
 
 ## DEC-0267 — The decoder measures why a packet was missed; the driver names the cause (S245)
 
-**Status:** Proposed; waits for the owner's yes · **Date:** 2026-12-25 (S245, Opus 5.6) · **Idea from:** jbonzey's [weewx-rxprobe](https://github.com/jbonzey/weewx-rxprobe) · **Corrects:** DEC-0081 (what a 150 s stall means), DEC-0237 (the 10-22 outage) · **Plan:** DEC-0262, rows 7 and 8 · **Design:** `docs/MISS-CAUSE-DESIGN.md`
+**Status:** Accepted (owner's "Approve and push" in chat, 2026-12-25); not built · **Date:** 2026-12-25 (S245, Opus 5.6) · **Idea from:** jbonzey's [weewx-rxprobe](https://github.com/jbonzey/weewx-rxprobe) · **Corrects:** DEC-0081 (what a 150 s stall means), DEC-0237 (the 10-22 outage) · **Plan:** DEC-0262, rows 7 and 8 · **Design:** `docs/MISS-CAUSE-DESIGN.md`
 
 ### Decision
 
@@ -14993,7 +14993,7 @@ rxprobe itself (it needs the Python port's receiver), the driver alone (it never
 
 ## DEC-0268 — The time gate drops a frame that comes too soon after a real one (S245)
 
-**Status:** Proposed; waits for the owner's yes · **Date:** 2026-12-25 (S245, Opus 5.6) · **Changes:** DEC-0229 (the time gate) · **Design:** `docs/MISS-CAUSE-DESIGN.md` §5
+**Status:** Accepted (owner's "Approve and push" in chat, 2026-12-25); not built · **Date:** 2026-12-25 (S245, Opus 5.6) · **Changes:** DEC-0229 (the time gate) · **Design:** `docs/MISS-CAUSE-DESIGN.md` §5
 
 ### Decision
 

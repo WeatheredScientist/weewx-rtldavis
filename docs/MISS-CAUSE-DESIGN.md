@@ -1,6 +1,6 @@
 # Design: why was a packet missed?
 
-**Status:** Proposed (S245, 2026-12-25, Opus 5.6), as DEC-0267 and DEC-0268. Nothing is built. S246 builds it on the owner's yes.
+**Status:** Accepted (owner, 2026-12-25) as DEC-0267 and DEC-0268 (S245, Opus 5.6). Not built; S246 builds it.
 **Idea from:** jbonzey's [weewx-rxprobe](https://github.com/jbonzey/weewx-rxprobe), a GPLv3 add-on for the Python port.
 
 **Recommendation:** build a small version. The decoder measures the signal power it already computes and prints numbers; the
