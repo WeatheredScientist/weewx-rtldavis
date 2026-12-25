@@ -1,6 +1,6 @@
 # A Raspberry Pi test bed: the Davis station, then a 433 MHz station, then the whole stack
 
-**Status:** Accepted (DEC-0260, owner's yes in chat, 2026-12-23). Nothing is built. Replaces
+**Status:** Accepted (DEC-0260, owner's yes in chat, 2026-12-23; §11 added by DEC-0261, 2026-12-25). Nothing is built. Replaces
 `docs/ZAPHOD-DEV-RECEIVER-DESIGN.md` and #586, which planned the same stick for a Windows PC.
 **Date:** 2026-12-21 (S231), rewritten to the owner's goals 2026-12-23 (S236) · **Applies:** DEC-0011,
 DEC-0012, DEC-0225, DEC-0227, DEC-0228, DEC-0235, DEC-0236 (its method), DEC-0238
@@ -52,6 +52,7 @@ One Pi and one stick. The stick cannot receive 915 and 433 MHz at once, so the s
 | **1. The ISS** | Raspberry Pi OS 64-bit, `docs/QUICKSTART.md` and our image, timed; then a 60 s archive interval, 24 h to settle and 72 h scored | §4's bars. Then README and ROADMAP can stop saying "smoke-tested" for arm64 |
 | **2. A 433 MHz station** | A cheap bought station, stock WeeWX, `rtl_433`, our extensions, the BME680, and the dashboard | §6 |
 | **Port comparison** | The #514 promise, after stage 2 | §5: one readout, posted on #514, good or bad |
+| **Heltec board comparison** | A $30 radio board beside the stick: its WeeWX half after stage 1, its radio half during the port comparison | §11 |
 | **3. The whole stack on one Pi** | Reception, database and dashboard together, then web hosting | §7 |
 
 Stage 1 changes only the computer and the stick, against a signal known to be good. Stage 2 then changes only the
@@ -223,6 +224,7 @@ longitude rounded to one decimal; `BIAS_TEE=0`; the ≥ 90 reception bar; wipe a
 | 4 | Stage 2: buy the station (AcuRite 01528); set it up outdoors, wire the BME680, reset the antenna | 1 h |
 | 5 | Port comparison: antenna back to 915 MHz; say go for prod's frame logging on, and later off | 20 min |
 | 6 | Approve the results post on #514 | 5 min |
+| 7 | Heltec board (§11), any time after step 3: buy it (902-928 MHz, not the V4-R8), screw or clip on the antenna, plug it into the Pi for flashing, type the Wi-Fi password, then place it on its own charger | 20 min |
 
 Unattended running: at least 4 days for stage 1 and 9 for the port comparison.
 
@@ -236,4 +238,107 @@ Unattended running: at least 4 days for stage 1 and 9 for the port comparison.
 | Which antenna, and where? | The small dipole already used with this stick, vertical, upstairs by a window facing the station, on a 1 to 3 m extension in the USB 2 port. If stage 1 reads under 90%, move it |
 | Who runs the acceptance test? | The owner, as a rehearsal (§4) |
 | When does the port comparison run? | After stage 2 |
+| Does the Heltec test need another prod restart? | No. Its radio half shares the port comparison's days (DEC-0261) |
 | How do the BME680 and 433 MHz fit together? | A bought station sends at 433 MHz; the BME680 is wired to the Pi |
+
+## 11. The Heltec board comparison, pre-registered
+
+Added 2026-12-25 (S238, DEC-0261), before a board was bought or any data existed.
+
+### The question
+
+[Universal Weather Node](https://github.com/franzenhof/universal-weather-node) (UWN) is open-source firmware that
+receives a Davis ISS on a Heltec WiFi LoRa 32 V4, a finished board of about $30 with USB-C, a screen and an antenna
+socket. Reading the ISS needs no soldering, PCB or breadboard; four jumper wires are needed only for an optional
+pressure sensor.
+
+**Our stack is an RTL-SDR stick plugged into a Pi or another low-cost computer that is always on** (owner, 2026-12-25).
+WeeWX and the dashboard need that computer whichever receiver is used. So the board can only replace **the stick**, and it
+adds a second powered device and a Wi-Fi link. The test asks whether that trade is worth it.
+
+1. **Radio:** in the same room, over the same hours, does the board receive as well as a Pi, an RTL-SDR stick and our
+   decoder?
+2. **WeeWX:** do our loop-JSON and InfluxDB extensions work on stock WeeWX with UWN's driver (`user.uwn`), and does
+   its refill after an outage work?
+3. **Setup:** on the same Pi, is it less work than the stick?
+
+**Known already, from their code, documents and users (2026-12-25), not from a run of ours:**
+
+- Reception reported by users: 96 to 98% (US, two transmitters, 3.6 h) and 99.8 to 100% (Australia, two transmitters).
+- WeeWX gets a loop packet once per measurement cycle, 30 s by default and 10 s at the least. Ours arrive with every
+  transmission, 2.8 s apart here.
+- `windGust` is the highest sample received. The station's own stored gust is decoded but not sent to WeeWX, and the
+  Davis wind-speed correction is not applied.
+- The rain bucket defaults to 0.2 mm. A US station needs 0.01 in, or rain reads 21% low.
+- Frequency tracking is off by default, and their documents say the transmitter drifts with temperature.
+
+### Setup
+
+- **Board:** Heltec WiFi LoRa 32 V4, the 902-928 MHz option, not the V4-R8, with its supplied antenna. No BME280.
+- **Firmware:** the newest 4.x release on the day it is installed, then fixed for the run, with its version and
+  checksum recorded. Flashed from the Pi with `esptool`, the `-factory` file at address `0x0`; their browser installer
+  wants Chrome or Edge. The antenna is always connected before power, on the LoRa socket and not the 2.4 GHz one.
+- **Settings:** US band, Davis mode, our transmitter ID, 0.01 in bucket, vane type Pro2. Everything else about the
+  radio stays at its default, frequency tracking included, because that is what a new user gets. Uploads, LoRaWAN,
+  virtual sensors, MQTT and the update check are off, and an admin password is set. It gets no location.
+- **Network:** the home Wi-Fi, reachable from the Pi, never from the internet.
+- **Placement:** the same room as the stick's antenna, at least 1 m from it and from the Pi, on its own USB charger.
+- **Before scoring:** a 24 h burn-in. If its coverage is under 0.90, move it once and repeat.
+
+### Part A: WeeWX, after stage 1
+
+Its own WeeWX folder and database on the Pi: stock WeeWX 5, `user.uwn`, our two extensions, a 5-minute interval, a 10 s
+measurement cycle, `record_generation = hardware`. It never touches prod, and does not run during the port comparison,
+whose CPU figures it would change. 72 h, then one 2 h stop of WeeWX.
+
+| Check | PASS |
+|---|---|
+| The loop file, read by `contract/check_contract.py loop --max-age 30` every 5 minutes | valid every time |
+| Archive records over the 72 h | none missing |
+| After the 2 h stop | every record filled in, none doubled |
+| Rain total against prod over the same hours | within 0.01 in, if it rains; else unread |
+
+**Setup, timed like stage 1:** from the first step to the first `Added record` line with real readings, using only UWN's
+own documents, with every wrong turn written down. Reported beside stage 1's time, with the price of each receiver, no
+bar: the owner will have done stage 1 first, which favors the board.
+
+Reported, no bar: which contract fields are absent (`windGust10` and `rxCheckPercent` are expected to be), how far
+`windGust` falls below prod's, and how old the live wind is.
+
+### Part B: the radio, during the port comparison
+
+It runs through the same eight scored days as §5, so prod's frame logging goes on and off once for both and prod needs
+**no extra restart**. The stick swaps between Go and the port; the board just keeps running.
+
+- **Capture:** in Davis mode the board keeps its newest 256 KB of packet lines at `/api/davis/log`, by estimate
+  a little under an hour. A script on the Pi saves it every 15 minutes, with the board's uptime and the Pi's clock.
+- **Scoring:** `ops/ab_frames.py` pairs those frames with prod's. An adapter keeps only the lines the board accepted
+  (`ok`), takes the first 8 of the 10 bytes, which are the bytes our driver logs, turns uptime into
+  clock time and drops the overlap between saves. The adapter, the capture script and their tests are merged before the
+  run. The readout runs once, at the end, with §5's.
+
+| Measure | PASS bar for the board |
+|---|---|
+| **Coverage** (share of prod's frames also received), mean over the **four Go days**, board minus Go | ≥ −2.0 percentage points |
+| Coverage over all eight days | ≥ 0.90 |
+| Frames that disagree with prod's bytes | ≤ 1 per 10,000 paired |
+| Restarts, freezes or human help | 0 |
+| Recovery from a lost signal | unaided, within 10 minutes, every time |
+
+- **Better, not only as good:** board minus Go is +2.0 points or more.
+- **Inconclusive, not a fail:** §5's rule about the Go days applies here too.
+- **Void:** lost capture is cut from every arm. A day with more than an hour lost is run again.
+- **Reported, no bar:** the worst five minutes; misses and frequency offset against outdoor temperature, which tests
+  the drift concern; frames rejected for their last two bytes, which our decoder does not read.
+
+### What the result means
+
+The stick stays the stack's receiver unless the owner decides otherwise.
+
+- **Both parts PASS:** the README lists the board as an alternative receiver for the same computer, with our extensions
+  as what to add, and says what it lacks (the list above). Making it the default is a separate decision.
+- **Part A passes, Part B fails:** the extensions are documented for people who already run UWN, and nothing else changes.
+- **Part A fails:** the fix is ours if the fault is in our extensions, otherwise a report to its developer, on the
+  owner's go.
+- **In no case** does it move prod, retire our decoder, or judge the board with a better antenna. One board at one site
+  against one station is a small sample, and the write-up says so.

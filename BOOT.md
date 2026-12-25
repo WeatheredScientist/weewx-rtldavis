@@ -11,7 +11,7 @@ not any one consumer. The dashboard is a **separate repo** — no dashboard chan
 
 ---
 
-## ▶ Resume here (S237)
+## ▶ Resume here (S238)
 
 ### ▶▶ FIRST: the Pi test bed, once the owner has set up the Pi 400
 
@@ -21,6 +21,7 @@ dropped (`docs/DAVIS-PARITY-DESIGN.md` §3.3). It no longer blocks a release. Th
 
 1. **Pi test bed** (`docs/PI4-TESTBED-DESIGN.md`, DEC-0260): accepted, nothing built. Next: the owner sets up the
    Pi 400 for stage 1. Stage 2's station is the AcuRite 01528 (`docs/STATION-LANDSCAPE-RESEARCH.md`).
+   A $30 Heltec board is tested beside the stick (§11, DEC-0261): not bought; its adapter and capture script are not written.
 2. **After the next release:** check that the stray Docker Hub repo `weewx-rtldavisatest` is still gone (the owner deleted
    it 12-23, for the second time). `:latest` moves only by `scripts/move_latest.sh`.
 3. The Foundation cleanup waits for the owner's go (ops#482).
@@ -46,7 +47,7 @@ keep the `Added record 2026-…` stamps, flag steps over 90 s. A past day's log 
 **DEC-0234:** `loopjson` 1.2.0 in prod since 2026-11-12 22:42:25 ET (writer sha `8c2365d6…`).
 Rollback: owner-run `git -C /srv/docker/weewx checkout 694938f -- loop_json_writer.py`, restart.
 DEC-0242 shipped with it: `influx.py` `0.20+ws.3` (sha `c853eb82…`). Tag `influx-v0.20+ws.3` is the owner's go, from `main`:
-`dev`'s copy changed in #699 and is `ws.4` at the next release. **Next DEC: DEC-0261. Next ERR: ERR-0016.**
+`dev`'s copy changed in #699 and is `ws.4` at the next release. **Next DEC: DEC-0262. Next ERR: ERR-0016.**
 
 **V4L (S202):** a Blog V4L; only librtlsdr v2.0.3 drives it; ~98% since the antenna was raised (11-26).
 Findings: `docs/RTLSDR-V4-AND-PINNING.md`.
@@ -114,4 +115,4 @@ S237: Sonnet for routine work; a design call moves up.
 §1 any tool's zero/green · §2 any PR, merge or handoff write · §3 NAS, marvin or campaign · §4
 judging live, dead or shipped.
 
-_Last updated: 2026-12-24 (S237)._
+_Last updated: 2026-12-25 (S238)._
