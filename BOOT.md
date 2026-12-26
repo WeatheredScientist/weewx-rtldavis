@@ -11,7 +11,7 @@ not any one consumer. The dashboard is a **separate repo** — no dashboard chan
 
 ---
 
-## ▶ Resume here (S245)
+## ▶ Resume here (S246)
 
 ### ▶▶ FIRST: the plan (DEC-0262, reordered by DEC-0266), `docs/ROADMAP.md` "The S239 plan"
 
@@ -22,15 +22,19 @@ S240's comparison tooling (DEC-0263) has still not met a real port log, board or
 S244, closed: **DEC-0266,** the Heltec board is a second way in, not a rival: supported once its WeeWX half passes, on any always-on
 computer, no Pi needed (`docs/PI4-TESTBED-DESIGN.md` §11).
 S245, closed: **miss-cause diagnostics designed** (DEC-0267, `docs/MISS-CAUSE-DESIGN.md`) and **a hole in the time gate found** (DEC-0268).
-Both accepted by the owner 12-25, not built. Our misses are 56% on channels 38 and 40, not weak signal, and the V4L missed the same ones.
-**Next: S246,** build both as one decoder patch and a driver change. Start from `ARCHIVE/s245-missprobe/` (this Mac only: prototype, stand-in dongle, scripts).
+Our misses are 56% on channels 38 and 40, not weak signal, and the V4L missed the same ones.
+S246, closed: **both built** as a seventh decoder patch and a driver change, plus two naming rules (DEC-0269). On `dev`, **not in prod: they need a release.**
+**Next: S247,** our two extensions against a simulated Heltec board (`docs/PI4-TESTBED-DESIGN.md` §11).
 Packet logs: marvin's `weewx.log.2026-12-23` and `.2026-12-24` (kept to about 01-22; packet logging is off, `ops/packet_logging.sh`).
 
 1. **The owner's Pi 400 setup is the critical path** (30 min, `docs/PI4-TESTBED-DESIGN.md` §9): stage 1 then runs
    4 days and the comparison 9. The Pi is not built. Stage 2's station is the AcuRite 01528.
-   **The Heltec board** is not bought (owner advised to, 12-25: V4.3 **R2**, 902-928 MHz; the R8 will not run); its Part A waits for nothing else. The dashboard rides it (ops#576): post there when it starts.
+   **Two Heltec boards are ordered** (owner, 12-25; V4.3 **R2** and **R8**, 902-928 MHz), not delivered. The R2 comes first, likely as a backup receiver for this
+   station; then the R8, compared with it (the firmware refuses the R8 today). Part A waits only for the R2. The dashboard rides it (ops#576): post there when it starts.
 2. **Check DEC-0264 live:** one day of packet logging, then no record may show or hide a miss that is not its own.
    DEC-0265 has no live test: its build guard passed 12-25, and the watch is below.
+   **After the release that carries DEC-0267:** one week, 90% of misses named other than "garbled", decoder CPU up under 10% (unproven: about 11% more
+   decoding work on the Mac). What channels 38 and 40 mean is fixed in advance (`docs/MISS-CAUSE-DESIGN.md` §6).
 3. `:latest` moves only by `scripts/move_latest.sh`; the stray `weewx-rtldavisatest` repo is still gone (12-25).
 4. The Foundation cleanup waits for the owner's go (ops#482).
 
@@ -55,7 +59,7 @@ keep the `Added record 2026-…` stamps, flag steps over 90 s. A past day's log 
 
 **DEC-0234:** `loopjson` 1.2.0 in prod since 2026-11-12 22:42:25 ET (writer sha `8c2365d6…`).
 Rollback: owner-run `git -C /srv/docker/weewx checkout 694938f -- loop_json_writer.py`, restart.
-`influx.py` is `0.20+ws.4` in prod since 12-25 (sha `b6ac104f…`). **Next DEC: DEC-0269. Next ERR: ERR-0016.**
+`influx.py` is `0.20+ws.4` in prod since 12-25 (sha `b6ac104f…`). **Next DEC: DEC-0270. Next ERR: ERR-0016.**
 
 **V4L (S202):** a Blog V4L; only librtlsdr v2.0.3 drives it; ~98% since the antenna was raised (11-26).
 Findings: `docs/RTLSDR-V4-AND-PINNING.md`.
@@ -97,21 +101,21 @@ does not release a commit or merge: the owner answers in that session's own wind
 8. **Sensor box (ops#524 + ops#110): back burner** (owner, 12-13) until a station is in hand and a host has agreed;
    ops#110 stays a Jan to Feb 2027 design round. ops#465 B5 waits on the owner's free time.
 
-## Current state (S245)
+## Current state (S246)
 
 | Thing | State |
 |---|---|
 | Prod | marvin, `v2.9.0` since 2026-12-25 12:15 PM ET, weewx 5.6.0, gain 372, `debug_rtld = 1`. Writer 1.2.0 since 2026-11-12; `influx.py` ws.4 |
 | InfluxDB / monitor | `weewx-influxdb.service`; monitor sha `2f8a1eda…` (S193's message-only edit live at next restart), `REMEDY_MODE=none` |
 | Reception | 99.9% mean at USB `5-1` |
-| `main`/`dev` | `main` = v2.9.0 (`prod-baseline-20261225`, tag `v2.9.0`); `dev` = `main` plus docs (S243's closeout, DEC-0266 to DEC-0268) |
+| `main`/`dev` | `main` = v2.9.0 (`prod-baseline-20261225`, tag `v2.9.0`); `dev` = `main` plus DEC-0266 to DEC-0269 (code: the seventh patch and the driver) |
 | Docker Hub | `:latest` = `:v2.9.0` = `16ac3c1e…` (12-25); `-amd64` = prod (`d25a20a2…`) |
 | Trackers | repo: #475 parked, #514, #584, #673 (new user installing) · ops: #576, #524, #470, #465, #110 |
 
 ## Blockers
 
 1 freeze mechanism (DEC-0068/0094): every gap since 11-25 has a known cause; the NAS-era long tail stays unexplained. 2 RF-dead root
-cause (DEC-0081): a 150 s stall is samples or host stopping, not deafness (DEC-0267); DEC-0267's minute line will name the next one.
+cause (DEC-0081): a 150 s stall is samples or host stopping, not deafness (DEC-0267); DEC-0267's minute line will name the next one, once released.
 3 ERR-0005, 4 the 6-hourly email watch.
 
 ## Model tier
@@ -123,4 +127,4 @@ S239: Sonnet for routine work; a design call moves up (the plan's design session
 §1 any tool's zero/green · §2 any PR, merge or handoff write · §3 NAS, marvin or campaign · §4
 judging live, dead or shipped.
 
-_Last updated: 2026-12-25 (S245)._
+_Last updated: 2026-12-25 (S246)._

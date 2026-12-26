@@ -1,6 +1,7 @@
 # Design: why was a packet missed?
 
-**Status:** Accepted (owner, 2026-12-25) as DEC-0267 and DEC-0268 (S245, Opus 5.6). Not built; S246 builds it.
+**Status:** Accepted (owner, 2026-12-25) as DEC-0267 and DEC-0268 (S245, Opus 5.6). Built S246, for the next release, with two
+rules added on the way (DEC-0269). §3 and §4 show what was built.
 **Idea from:** jbonzey's [weewx-rxprobe](https://github.com/jbonzey/weewx-rxprobe), a GPLv3 add-on for the Python port.
 
 **Recommendation:** build a small version. The decoder measures the signal power it already computes and prints numbers; the
@@ -60,7 +61,7 @@ decoder keeps the last second of it.
 
 | Line | When | Fields |
 |---|---|---|
-| `miss_diag:` | after each `packet missed` | transmitter, channel, noise, this channel's usual level, level in the expected slot, strongest burst within 20 ms, its offset and length, samples short |
+| `miss_diag:` | after each `packet missed` | transmitter, channel, noise, this channel's usual noise (`floor`) and usual level, level in the expected slot, strongest burst within 20 ms, its offset and length, samples short |
 | `rx_stats:` | once a minute, from its own goroutine | samples read against expected, longest gap between blocks, how late the timer ran, share of clipped samples |
 | `chan_stats:` | once an hour | per channel: usual level, noise |
 
@@ -79,11 +80,12 @@ every stall with output `RF class`: the label will come from `rx_stats`.
 | Cause | Rule, starting values |
 |---|---|
 | nothing heard | no burst 4 dB over the noise within 20 ms |
-| weak | a burst in the slot, 10 dB or more below the channel's usual level |
-| overlap | a burst over 7.6 ms long, or 3 dB over the usual level |
+| weak | a burst in the slot, 10 dB or more below the channel's usual level, or less than 12 dB over the noise (DEC-0269) |
+| overlap | a burst over 7.7 ms long, or 3 dB over the usual level, or noise 6 dB over this channel's usual noise (DEC-0269) |
 | garbled | usual level and length, still not decoded |
 | another device only | a burst nearby, none in the slot |
-| samples lost | samples short in the slot |
+| samples lost | 1,344 samples (5 ms, one packet) or more missing since the last accepted frame |
+| not measured | the slot was not in the samples kept, or the channel has no usual level yet |
 
 The decoder prints numbers and the driver names causes, so a rule can change without a new Go patch, and old logs can be read again.
 
@@ -96,15 +98,17 @@ Synthetic frames through the real `Demodulate` and `Parse`, 400 per row, station
 | Case | Missed | Named |
 |---|---|---|
 | Nothing sent | 400 | nothing heard 400 |
-| Weak, -2 to 2 dB | 287 | weak 287 |
+| Weak, -2 to 2 dB | 270 | weak 270 |
+| Station always near the limit | 53 | weak 53 |
 | Interferer 10 dB below the station | 0 | |
-| Interferer 3 dB below | 182 | overlap 169, garbled 13 |
-| Interferer equal | 350 | overlap 330, garbled 20 |
-| Interferer 10 dB above | 362 | overlap 362 |
-| Interferer, and the station not sending | 400 | overlap 282, another device only 78, garbled 38, weak 2 |
+| Interferer 3 dB below | 198 | overlap 187, garbled 11 |
+| Interferer equal | 362 | overlap 361, garbled 1 |
+| Interferer 10 dB above | 368 | overlap 368 |
+| Interferer longer than half a second, equal or 10 dB above (200 each) | 400 | overlap 400 |
+| Interferer, and the station not sending | 400 | overlap 285, another device only 89, garbled 26 |
 
 - **Limit:** under a strong burst it cannot tell whether our packet was also there. "Overlap" means "something else was on the channel".
-- **Cost:** 0.17 µs on top of 2.9 µs per block, about 6% of the decoding work, measured on the Mac.
+- **Cost:** 0.32 µs on top of 2.8 µs per block, about 11% of the decoding work, measured on the Mac. The prototype said 6%. The mark in §6 is on the whole decoder in prod, and is not measured yet.
 - The interferer is an invented signal. Real ones will move the thresholds.
 
 ## 5. The time gate has a hole (DEC-0268)
@@ -127,6 +131,8 @@ the next channel and is one hop ahead of the station from then on. It hears noth
 - **Size:** about 3 records every month or two.
 
 ## 6. Proof for the build
+
+Items 1 to 4 are done (S246): `tests/test_missdiag_patch.py`, `tests/test_miss_cause.py`, `tests/go/fakedongle.go`. Items 5 and 6 wait for the release.
 
 1. The patched decoder accepts byte for byte what it accepts today, on the existing replay tests. The gate fix has its own test, and the case above is the positive control.
 2. A stand-in dongle goes into `tests/go/`, so the whole program runs in CI. S231 and this session each wrote one and kept neither in the repo.

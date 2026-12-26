@@ -79,7 +79,7 @@ one that does not. Ideas from other projects are measured on our own packets fir
 | 5 | S243 | ✅ v2.9.0 in prod 12-25: DEC-0259, DEC-0264 and DEC-0265 | — |
 | 6 | S244 | ✅ The Heltec board as a second way in (DEC-0266): supported once its WeeWX half passes; this plan reordered | — |
 | 7 | S245 | ✅ Miss-cause diagnostics, designed (DEC-0267, `docs/MISS-CAUSE-DESIGN.md`). Our misses are not weak signal and not our receiver. A hole in the time gate found and reproduced (DEC-0268) | — |
-| 8 | S246 | Build DEC-0267 and DEC-0268 as one decoder patch and a driver change, for the next release | — |
+| 8 | S246 | ✅ Built DEC-0267 and DEC-0268 as a seventh decoder patch and a driver change, for the next release. Two rules added (DEC-0269): long interference is an "overlap", a station near the limit is "weak". Prod still has to show 90% of misses named and under 10% more CPU | — |
 | 9 | S247 | Our two extensions against a simulated Heltec board (`docs/PI4-TESTBED-DESIGN.md` §11), without waiting for a real one | — |
 | 10 | S248 | Portable checks (#475): our bad-reading checks as a WeeWX service for any driver, on live packets and archive records. Design and DEC | yes to the design |
 | 11 | S249 | Build them | — |
