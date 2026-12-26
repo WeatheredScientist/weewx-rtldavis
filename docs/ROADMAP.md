@@ -3,7 +3,7 @@
 **Status:** Direction (what next, in what order). For *why* see DECISIONS.md; for *how* see
 ARCHITECTURE.md; for *what's on the bench right now* see `BOOT.md` (the single source of truth for
 the current session + active thread).
-**Last updated:** 2026-12-25 (S247, row 9, DEC-0270; before it S244 — DEC-0266, the Heltec board as a second way in, and the plan reordered; before it S243, row 5, v2.9.0 in prod, S242, row 4, DEC-0265, and the full reconciliation, S241, row 3, DEC-0264, S240, row 2, DEC-0263, and S239, the ten-session plan). Last full reconciliation: S242, on
+**Last updated:** 2026-12-25 (S247, row 9, DEC-0270 and DEC-0271; before it S244 — DEC-0266, the Heltec board as a second way in, and the plan reordered; before it S243, row 5, v2.9.0 in prod, S242, row 4, DEC-0265, and the full reconciliation, S241, row 3, DEC-0264, S240, row 2, DEC-0263, and S239, the ten-session plan). Last full reconciliation: S242, on
 time; detail in the guardrail section. Next check: S252.
 Earlier banner entries (S56 to S212, one per targeted or full pass) are in `docs/ROADMAP-ARCHIVE.md`, Blocks 1, 7, 8 and 9; the S231 guardrail entry is Block 10.
 
@@ -80,7 +80,7 @@ one that does not. Ideas from other projects are measured on our own packets fir
 | 6 | S244 | ✅ The Heltec board as a second way in (DEC-0266): supported once its WeeWX half passes; this plan reordered | — |
 | 7 | S245 | ✅ Miss-cause diagnostics, designed (DEC-0267, `docs/MISS-CAUSE-DESIGN.md`). Our misses are not weak signal and not our receiver. A hole in the time gate found and reproduced (DEC-0268) | — |
 | 8 | S246 | ✅ Built DEC-0267 and DEC-0268 as a seventh decoder patch and a driver change, for the next release. Two rules added (DEC-0269): long interference is an "overlap", a station near the limit is "weak". Prod still has to show 90% of misses named and under 10% more CPU | — |
-| 9 | S247 | ✅ Our two extensions against a simulated Heltec board (DEC-0270, results in `docs/PI4-TESTBED-DESIGN.md` §11): no record missing or doubled in the database, units right, absent fields absent. One uploader bug fixed, one filed (#727: points dropped while InfluxDB is down). Not Part A | — |
+| 9 | S247 | ✅ Our two extensions against a simulated Heltec board (DEC-0270, results in `docs/PI4-TESTBED-DESIGN.md` §11): no record missing or doubled in the database, units right, absent fields absent. Two uploader bugs fixed for its next release (#727, DEC-0271: points were dropped while InfluxDB was down). Not Part A | — |
 | 10 | S248 | Portable checks (#475): our bad-reading checks as a WeeWX service for any driver, on live packets and archive records. Design and DEC | yes to the design |
 | 11 | S249 | Build them | — |
 | 12 | S250 | MQTT output with Home Assistant discovery: an opt-in extension that reads the loop contract | yes to the design |

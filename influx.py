@@ -41,6 +41,9 @@
 #   2026-12-25  a packet or record with none of the chosen values is skipped. It was sent as
 #               a point without fields, which InfluxDB refuses (400), and each one held the
 #               queue through three tries (no version bump until released).
+#   2026-12-25  an archive record waits while InfluxDB does not answer (no connection, or 502,
+#               503 or 504) and is no longer dropped after max_tries. What was queued behind
+#               it waits too (#727, DEC-0271; no version bump until released).
 #
 #   Full narrative and upstreaming status: CHANGES-FROM-UPSTREAM.md.
 #
@@ -196,6 +199,7 @@ except ImportError:
     from urllib2 import urlopen, Request, HTTPError, URLError  # type: ignore[no-redef]
     from httplib import BadStatusLine
 import sys
+import threading
 
 import weewx
 import weewx.restx
@@ -342,6 +346,11 @@ class Influx(weewx.restx.StdRESTbase):
         verify_ssl: verify the server's TLS certificate when server_url is
         https. Set to False only for self-signed / internal endpoints.
         Default is True
+
+        max_tries: how often to try a post before dropping it. An archive
+        record that gets no answer from InfluxDB is not dropped: it is tried
+        again until InfluxDB answers or WeeWX stops.
+        Default is 3
         """
         super(Influx, self).__init__(engine, cfg_dict)
         loginf("service version is %s" % VERSION)
@@ -425,6 +434,13 @@ class Influx(weewx.restx.StdRESTbase):
             self.bind(weewx.NEW_ARCHIVE_RECORD, self.new_archive_record)
         loginf("Data will be uploaded to %s" % site_dict['server_url'])
 
+    def shutDown(self):
+        # A held record would use up WeeWX's 20 s wait for the thread, so let it go first.
+        for name in ('loop_thread', 'archive_thread'):
+            if hasattr(self, name):
+                getattr(self, name).stopping.set()
+        super(Influx, self).shutDown()
+
     def new_loop_packet(self, event):
         data = {'binding': 'loop'}
         data.update(event.packet)
@@ -480,6 +496,9 @@ class InfluxThread(weewx.restx.RESTThread):
         self.add_binding_tag = to_bool(add_binding_tag)
         self.verify_ssl = to_bool(verify_ssl)
         self._loop_stamp = (None, 0)    # last loop dateTime, and how many shared it
+        self.stopping = threading.Event()
+        self._is_archive = False        # is the point being posted an archive record?
+        self._no_answer = None          # why the last try got no answer, if it got none
 
     def _timestamp_ns(self, binding, date_time):
         """The point's time. InfluxDB overwrites a field written twice at one time in one
@@ -515,7 +534,34 @@ class InfluxThread(weewx.restx.RESTThread):
 
         return request
 
+    def process_record(self, record, dbmanager):
+        self._is_archive = record.get('binding') == 'archive'
+        super(InfluxThread, self).process_record(record, dbmanager)
+
+    def post_with_retries(self, request, data=None):
+        """Hold an archive record while InfluxDB does not answer (#727). After an outage WeeWX
+        queues the refilled records at once, and InfluxDB may still be starting. A point that
+        InfluxDB answers and refuses is dropped after max_tries, as before; so is a loop packet."""
+        holding = False
+        while True:
+            self._no_answer = None
+            try:
+                super(InfluxThread, self).post_with_retries(request, data)
+                if holding and self.log_failure:
+                    loginf("InfluxDB answers again; sending what was held")
+                return
+            except weewx.restx.FailedPost:
+                if not self._is_archive or self._no_answer is None or self.stopping.is_set():
+                    raise
+            if not holding:
+                holding = True
+                if self.log_failure:
+                    logerr("InfluxDB does not answer (%s). Holding archive records and trying "
+                           "again every %s s" % (self._no_answer, self.retry_wait))
+            self.stopping.wait(self.retry_wait)
+
     def check_response(self, response):
+        self._no_answer = None
         # TODO: Update for InfluxDB v2
         if response.code == 204:
             return
@@ -527,6 +573,9 @@ class InfluxThread(weewx.restx.RESTThread):
                                      (payload, response.code))
 
     def handle_exception(self, e, count):
+        # Only a gateway or a server that is not ready. A 500 can be about the point itself, and
+        # holding that one would block the queue for good.
+        self._no_answer = e if getattr(e, 'code', None) in (None, 502, 503, 504) else None
         if isinstance(e, HTTPError):
             payload = e.read().decode()
             logdbg("exception: %s payload: %s" % (e, payload))

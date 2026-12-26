@@ -23,8 +23,8 @@ S240's comparison tooling (DEC-0263) has still not met a real port log, board or
 S245, closed: **miss-cause diagnostics designed** (DEC-0267, `docs/MISS-CAUSE-DESIGN.md`) and **a hole in the time gate found** (DEC-0268).
 Our misses are 56% on channels 38 and 40, not weak signal, and the V4L missed the same ones.
 S246, closed: **both built** as a seventh decoder patch and a driver change, plus two naming rules (DEC-0269). On `dev`, **not in prod: they need a release.**
-S247, closed: **our two extensions pass against a simulated Heltec board** (DEC-0270, results in `docs/PI4-TESTBED-DESIGN.md` §11; not Part A). A small `influx.py`
-fix waits for its next release. **#727 needs the owner's choice:** points are dropped after three tries while InfluxDB is down.
+S247, closed: **our two extensions pass against a simulated Heltec board** (DEC-0270, results in `docs/PI4-TESTBED-DESIGN.md` §11; not Part A). **Two `influx.py`
+fixes wait for its next release:** an empty point is skipped, and an archive record waits while InfluxDB is down (#727, DEC-0271).
 **Next: S248,** the portable checks (#475): design and DEC, on the owner's yes to the design.
 Packet logs: marvin's `weewx.log.2026-12-23` and `.2026-12-24` (kept to about 01-22; packet logging is off, `ops/packet_logging.sh`).
 
@@ -60,7 +60,7 @@ keep the `Added record 2026-…` stamps, flag steps over 90 s. A past day's log 
 
 **DEC-0234:** `loopjson` 1.2.0 in prod since 2026-11-12 22:42:25 ET (writer sha `8c2365d6…`).
 Rollback: owner-run `git -C /srv/docker/weewx checkout 694938f -- loop_json_writer.py`, restart.
-`influx.py` is `0.20+ws.4` in prod since 12-25 (sha `b6ac104f…`). **Next DEC: DEC-0271. Next ERR: ERR-0016.**
+`influx.py` is `0.20+ws.4` in prod since 12-25 (sha `b6ac104f…`). **Next DEC: DEC-0272. Next ERR: ERR-0016.**
 
 **V4L (S202):** a Blog V4L; only librtlsdr v2.0.3 drives it; ~98% since the antenna was raised (11-26).
 Findings: `docs/RTLSDR-V4-AND-PINNING.md`.
@@ -109,9 +109,9 @@ does not release a commit or merge: the owner answers in that session's own wind
 | Prod | marvin, `v2.9.0` since 2026-12-25 12:15 PM ET, weewx 5.6.0, gain 372, `debug_rtld = 1`. Writer 1.2.0 since 2026-11-12; `influx.py` ws.4 |
 | InfluxDB / monitor | `weewx-influxdb.service`; monitor sha `2f8a1eda…` (S193's message-only edit live at next restart), `REMEDY_MODE=none` |
 | Reception | 99.9% mean at USB `5-1` |
-| `main`/`dev` | `main` = v2.9.0 (`prod-baseline-20261225`, tag `v2.9.0`); `dev` = `main` plus DEC-0266 to DEC-0270 (code: the seventh patch, the driver, `influx.py`) |
+| `main`/`dev` | `main` = v2.9.0 (`prod-baseline-20261225`, tag `v2.9.0`); `dev` = `main` plus DEC-0266 to DEC-0271 (code: the seventh patch, the driver, `influx.py`) |
 | Docker Hub | `:latest` = `:v2.9.0` = `16ac3c1e…` (12-25); `-amd64` = prod (`d25a20a2…`) |
-| Trackers | repo: #727, #475 parked, #514, #584, #673 (new user installing) · ops: #576, #524, #470, #465, #110 |
+| Trackers | repo: #475 parked, #514, #584, #673 (new user installing) · ops: #576, #524, #470, #465, #110 |
 
 ## Blockers
 

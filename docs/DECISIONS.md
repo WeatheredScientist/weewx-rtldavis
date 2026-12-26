@@ -1,7 +1,7 @@
 # Decision Log (INDEX) — weewx-rtldavis
 
 **Status:** Source of truth (index) · **Tier 1 session read** (DEC-0030)
-**Last updated:** 2026-12-25 (S247 — DEC-0270, the simulated Heltec board; full bodies in DECISIONS-FULL.md)
+**Last updated:** 2026-12-25 (S247 — DEC-0271, the uploader waits for InfluxDB; full bodies in DECISIONS-FULL.md)
 
 One row per decision — scan this at session start; **do not re-litigate** anything listed. The
 complete append-only bodies live in `docs/DECISIONS-FULL.md`; grep the DEC id there whenever a task
@@ -260,3 +260,4 @@ a later entry.
 | DEC-0268 | **The time gate drops a frame that comes less than half a period after the last accepted one.** A noise frame up to 100 ms after a real one passes today and costs 3 to 4 minutes (12-14, 3 records). Reproduced on the real decoder, and gone with the fix; none of 272,294 real frames came that soon. Full body in `DECISIONS-FULL.md` | Accepted (owner's "Approve and push" in chat, 2026-12-25); not built · **changes** DEC-0229 | 2026-12-25 (S245) |
 | DEC-0269 | **Two more rules for naming a miss: noise 6 dB over the channel's usual noise is an "overlap", and a slot under 12 dB over the noise is "weak".** Building DEC-0267 showed its table blamed the station for interference longer than half a second (400 of 400 "nothing heard") and called a station always near the limit "garbled". `miss_diag` gets a `floor` field; both numbers live in the driver. DEC-0267 and DEC-0268 are built with it. CPU in prod is not measured yet: about 11% more decoding work on the Mac, mark under 10% of the decoder. Full body in `DECISIONS-FULL.md` | Accepted (owner's "Fix both" in chat, 2026-12-25); built, for the next release · **changes** DEC-0267 | 2026-12-25 (S246) |
 | DEC-0270 | **The simulated Heltec board is a test in this repo that fetches the driver at a pinned commit, in its own CI job that is not required.** `user.uwn` is checked by checksum and never copied here. Stock WeeWX runs unmodified on a clock the test moves. The uploader skips a point with no fields. Results in `docs/PI4-TESTBED-DESIGN.md` §11, as simulated, not Part A. Full body in `DECISIONS-FULL.md` | Accepted (S247, choices inside the scope of DEC-0266) · **applies** DEC-0266 | 2026-12-25 (S247) |
+| DEC-0271 | **The InfluxDB uploader holds an archive record while InfluxDB does not answer, and no longer drops it after three tries.** "No answer" is no connection, a timeout, 502, 503 or 504. A refused point and a 500 are still dropped, and loop packets keep three tries. Records still waiting when WeeWX stops are not uploaded; SQLite has them. Full body in `DECISIONS-FULL.md` | Accepted (owner's "Fix it here" in chat, 2026-12-25); built, for the next `influx.py` release | 2026-12-25 (S247) |
