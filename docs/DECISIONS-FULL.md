@@ -15169,3 +15169,36 @@ What the uploader does when InfluxDB does not answer (#727). Three tries and a d
 - **Keep the module at the repository root, like `loop_json_writer.py`:** that file is there because the image copies it. This one is not in the image.
 - **Leave wind chill alone, as the design text says:** simpler, and wrong for a station that sends its own.
 - **Deleted setting means off:** a user who trims the section would lose a check without a word.
+
+## DEC-0274 — The MQTT output is a fourth extension that sends the loop file, and can never stop WeeWX (S250)
+
+**Status:** Accepted (owner's "Build our own" by option menu in chat, 2026-12-26); not built, S251 builds it · **Date:** 2026-12-26 (S250, Opus 5.6) · **Prompted by:** DEC-0262, plan row 12 · **Applies:** DEC-0006, DEC-0053, DEC-0220, DEC-0234, DEC-0244, OPS-DEC-0254 · **Design:** `docs/MQTT-OUTPUT-DESIGN.md`
+
+### Decision
+
+1. **A WeeWX service ships as the extension `loopmqtt`,** beside `loopjson`, `influx` and `readingqc`. It is not in our image and not in prod.
+2. **It reads the loop file and sends it unchanged,** at most every 10 s by default. The file already carries the units, strict JSON and age limits; `loopjson` does not change.
+3. **The day's rain goes on its own topic,** added up from the archive after each record, because stock WeeWX puts no day total in loop packets.
+4. **A value missing from the file is "unknown" in Home Assistant;** no messages for 5 minutes, or no connection, is "unavailable". The broker keeps only the online/offline status, never a value.
+5. **No MQTT fault may reach WeeWX:** `paho-mqtt`'s own thread owns the network and reconnects for ever; without a library, a broker or a valid setting the service logs one line and does nothing.
+6. **The image's next release gains `paho-mqtt`,** so that a user can add this or another MQTT extension.
+7. **The data contract stays 1.2;** MQTT is one more way to receive §1's JSON.
+8. **Nothing is said in public about the other extensions until our own test has run them,** and each post needs the owner's go.
+
+### Evidence (source read on 2026-12-26, nothing run)
+
+- Home Assistant 2026.12, `mqtt/sensor.py` `_update_state`: any message on the topic restarts `expire_after`, before the template is read. The text `None` sets a value to unknown.
+- MQTTPublish 1.3.0: the JSON template falls back to the old state; `_handle_record` raises `weewx.StopNow` when its thread has died after two restarts, which happens when the broker stays away. WeeWX 5.6.0's `weewxd` treats that as unrecoverable and exits. The 2.0 candidate lets `paho-mqtt` reconnect, but still stops WeeWX if its thread fails for another reason.
+- weewx-home-assistant 1.3.5: skips a missing value and sets no expiry.
+- WeeWX 5.6.0: `dayRain` is added for uploads of archive records (`restx.py`), not to loop packets.
+
+### What it does not cover
+
+- Nobody has asked for MQTT, and we run no broker or Home Assistant: it will be tested by machine, not lived with.
+- Battery and reception are not in the loop file, so they are not sent.
+
+### Alternatives considered
+
+- **A tested settings page for MQTTPublish:** no code to maintain. It needs several settings that must all be right, one of which keeps the station from stopping; its Home Assistant part is beta and 2.0 changes its settings.
+- **Drop MQTT:** open to revisit if the build's tests show the other extensions behave better than their source reads.
+- **One topic per value, or a separate program beside WeeWX:** in the design, §10.
