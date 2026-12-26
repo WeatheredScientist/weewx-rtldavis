@@ -24,6 +24,7 @@ S245 and S246, closed: **miss-cause diagnostics** (DEC-0267, DEC-0269, `docs/MIS
 Our misses are 56% on channels 38 and 40, not weak signal, and the V4L missed the same ones.
 S247, closed: **our two extensions pass against a simulated Heltec board** (DEC-0270; not Part A). **Two `influx.py`
 fixes wait for its next release:** an empty point is skipped, and an archive record waits while InfluxDB is down (#727, DEC-0271).
+**One `loop_json_writer.py` fix waits too** (PR 731): a stop that arrived during the file write was ignored.
 S248 and S249, closed: **the portable checks are designed and built** as the extension `readingqc` 1.0.0 (#475, DEC-0272, DEC-0273,
 `docs/PORTABLE-QC-DESIGN.md` §13). **Not released:** the tag `readingqc-v1.0.0` is the owner's yes. Not in the image or prod.
 **Next: S250**, the MQTT output: design first, then the owner's yes.
