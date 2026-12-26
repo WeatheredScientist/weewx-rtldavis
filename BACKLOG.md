@@ -140,6 +140,9 @@ Freeze rate and hours: ROADMAP's P0 freeze row (`ops/freeze_baseline.py`, `ops/s
   **S231 (2026-12-21):** heartofgold has one worktree, so that prune is done; the pre-commit mypy rev
   matches CI's 2.3.0 since S252; `WEEWX_CONTAINER` is still unset; `weewx-data/wxcheck.py` is still there.
 
+- **`loopmqtt` with a real broker and Home Assistant for a while (S251).** Nobody has lived with it, and Home Assistant 2026.12 is
+  untested. The Pi 5 (`deepthought`, not set up) could hold both, fed by WeeWX's Simulator; no radio needed. The Pi 400 stays with the
+  testbed. The Adafruit part bought with them is a BME680 sensor, not a controller (ops#470), and does not help here.
 - **Docker Hub README auto-sync:** add repo secrets `DOCKERHUB_USERNAME` + `DOCKERHUB_TOKEN` to
   activate `.github/workflows/dockerhub-description.yml` (green no-op until then). Owner action.
   **S231 (2026-12-21):** still no repo secrets, so the workflow is still a green no-op.

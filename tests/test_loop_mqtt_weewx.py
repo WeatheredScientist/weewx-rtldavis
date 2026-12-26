@@ -86,6 +86,13 @@ class Watched(Run):
         self.station.wait('status %s' % want, lambda: [
             m.payload for m in self.listeners[-1].on(STATUS)][-1:] == [want], timeout=40)
 
+    def caught_up(self):
+        """Wait until the listener has the newest packet. WeeWX is done with a packet before its
+        message has crossed the broker, so a test that looks at once can miss the last one."""
+        newest = self.feeds()[-1][0]
+        self.station.wait('the message of the newest packet', lambda: [
+            json.loads(m.payload)['dateTime'] for m in self.listeners[-1].on(LOOP)[-1:]] == [newest])
+
     def close(self):
         super().close()
         self.broker.kill()
@@ -116,6 +123,7 @@ def comes_and_goes(driver, tmp_path_factory):
         run.silent_from = run.board.now
         run.live(1230)
         run.stop()
+        run.wait_status(b'offline')
         run.wait_offline = [m.payload for m in run.on(STATUS)]
         run.board.run(run.board.now + 2 * HOUR)
         run.board.missing = set()
@@ -123,6 +131,7 @@ def comes_and_goes(driver, tmp_path_factory):
         run.wait_status(b'online')
         run.live(1200)
         run.gone = run.board.now
+        run.caught_up()
         run.broker_gone()
         run.live(2400)
         run.back = run.board.now
@@ -130,6 +139,7 @@ def comes_and_goes(driver, tmp_path_factory):
         run.wait_status(b'online')
         run.live(1800)
         run.stop()
+        run.wait_status(b'offline')
         run.rows = run.station.rows()
         if os.environ.get('LOOPMQTT_RECORD'):
             with open(os.environ['LOOPMQTT_RECORD'], 'w') as f:
@@ -249,6 +259,7 @@ def guarded(driver, tmp_path_factory):
         run.wait_status(b'online')
         run.from_time = run.board.now
         run.live(2430)
+        run.caught_up()
         yield run
     finally:
         run.close()
