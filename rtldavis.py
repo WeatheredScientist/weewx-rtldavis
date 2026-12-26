@@ -191,13 +191,26 @@ Run rtld on a thread and push the output onto a queue.
 
 ....
 
+The example below is for this project's Docker image in the US, and matches
+weewx.conf.example (see docs/QUICKSTART.md). Where a key is left out, the driver's
+own defaults differ from it:
+
+    cmd                    /home/pi/work/bin/rtldavis -tf EU   (upstream's path;
+                           the image has /usr/local/bin/rtldavis, so set cmd)
+    transceiver_frequency  EU
+    rain_bucket_type       1 (0.2 mm)
+    debug_rtld             0
+
+The driver adds -tf and -tr to cmd itself, from transceiver_frequency and the
+channel keys.
+
 [Rtldavis]
     # This section is for the rtldavis sdr-rtl USB receiver.
-    cmd = /home/pi/work/bin/rtldavis
+    cmd = /usr/local/bin/rtldavis -gain 0 -v -fc 0 -ppm 0
 
     # Radio frequency to use between USB transceiver and console: US, NZ or EU
     # US uses 915 MHz, NZ uses 921 MHz and EU uses 868.3 MHz.  Default is EU.
-    transceiver_frequency = EU
+    transceiver_frequency = US
 
     # Used channels: 0=not present, 1-8)
     # The channel of the Vantage Vue ISS or Vantage Pro or Pro2 ISS
@@ -212,13 +225,13 @@ Run rtld on a thread and push the output onto a queue.
     temp_hum_1_channel = 0
     temp_hum_2_channel = 0
     # rain bucket type (0: 0.01 inch, 1: 0.2 mm)
-    rain_bucket_type = 1
+    rain_bucket_type = 0
 
     # Print debug messages
     # 0=no logging; 1=minimum logging; 2=normal logging; 3=detailed logging
     debug_parse = 0
     debug_rain  = 0
-    debug_rtld  = 2    # rtldavis logging: 1=inf; 2=(1)+data+chan; 3=(2)+pkt
+    debug_rtld  = 1    # rtldavis logging: 1=inf; 2=(1)+data+chan; 3=(2)+pkt
 
     # The pct_good per transmitter can be saved to the database
     # This has only effect with 2 transmitters or more
@@ -329,7 +342,12 @@ check_weewx_version(weewx.__version__)
 # To reduce other disturbances, place a sensor in about 2m distance for the first
 # test.
 #
-# Call with:  /home/pi/work/bin/rtldavis -tf [transceiver-frequency: US, NZ or EU] -tr [transmitters]}
+# Call with:  /usr/local/bin/rtldavis -tf [transceiver-frequency: US, NZ or EU] -tr [transmitters]
+#
+# /usr/local/bin is where this project's Docker image puts the decoder. The default
+# below keeps upstream's path and EU: it applies only when [Rtldavis] has no cmd (or
+# this file is run by hand without --cmd), so set cmd (see weewx.conf.example). The
+# band comes from transceiver_frequency, whose default is also EU.
 #
 DEFAULT_CMD = '/home/pi/work/bin/rtldavis -tf EU'
 DEBUG_RAIN = 0

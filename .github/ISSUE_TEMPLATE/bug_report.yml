@@ -1,0 +1,70 @@
+name: Bug report
+description: Something does not work the way the docs say it should.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This issue is public. Before you paste any log, config or command output, remove
+        passwords, API keys, tokens, station IDs (for example your Weather Underground ID),
+        coordinates, your address and your email address.
+
+        Security problem? Do not file it here. See SECURITY.md to report it privately.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected and what you got instead.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Image tag or driver version
+      description: The image tag (for example v2.9.0), or the "driver version is" line in weewx.log. For an extension on its own, its name and version.
+    validations:
+      required: true
+  - type: input
+    id: weewx
+    attributes:
+      label: WeeWX version
+      description: The "Initializing weewxd version" line in weewx.log.
+  - type: input
+    id: host
+    attributes:
+      label: Host and architecture
+      description: For example "Raspberry Pi 5, Raspberry Pi OS 64-bit, arm64" or "Synology DS918+, amd64".
+    validations:
+      required: true
+  - type: input
+    id: dongle
+    attributes:
+      label: Dongle
+      description: For example "RTL-SDR Blog V3".
+  - type: input
+    id: station
+    attributes:
+      label: Station model and region
+      description: For example "Vantage Pro2, US" or "Vantage Vue, EU".
+  - type: textarea
+    id: doctor
+    attributes:
+      label: Output of doctor
+      description: |
+        In your weewx folder, run "docker compose stop", then
+        "docker compose run --rm weewx-rtldavis doctor", then "docker compose start".
+        Needs image v2.3.0 or newer. Leave empty if you do not run the image.
+      render: text
+  - type: textarea
+    id: logs
+    attributes:
+      label: Log lines
+      description: The lines of logs/weewx.log around the problem, with the private values removed.
+      render: text
+  - type: checkboxes
+    id: scrubbed
+    attributes:
+      label: Before you submit
+      options:
+        - label: I removed passwords, API keys, station IDs and coordinates from everything above.
+          required: true

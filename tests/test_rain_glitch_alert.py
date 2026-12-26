@@ -66,7 +66,7 @@ def test_email_says_to_check_the_log_before_reconciling(monkeypatch):
     order = [body.index(x) for x in (
         'Before adding any rain by hand', "'rain: counter move confirmed'",
         'Do not add it again', "'rain: counter recovered'", 'Add nothing',
-        'Neither, once later rain readings', 'WeatherLink console', 'DEC-0056 playbook')]
+        'Neither, once later rain readings', 'WeatherLink console', 'add any shortfall')]
     assert order == sorted(order)
 
 
