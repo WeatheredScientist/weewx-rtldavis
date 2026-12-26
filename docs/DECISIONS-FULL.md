@@ -15100,3 +15100,36 @@ What the uploader does when InfluxDB does not answer (#727). Three tries and a d
 
 - **Raise the default `max_tries`:** also holds a refused point, and loop packets.
 - **A new option to turn it on:** the old behavior loses data, and nobody would want it.
+
+## DEC-0272 — Bad-reading checks for any driver ship as a third extension, and a station's own records follow the live packets (S248)
+
+**Status:** PROPOSED, waiting for the owner's yes; nothing built · **Date:** 2026-12-25 (S248, Opus 5.6) · **Prompted by:** #475, DEC-0266 item 6 · **Applies:** DEC-0006, DEC-0029, DEC-0054, DEC-0103, DEC-0259 · **Design:** `docs/PORTABLE-QC-DESIGN.md`
+
+### Decision
+
+1. **A WeeWX service, `user.reading_qc.ReadingQC`, ships as the extension `readingqc`,** beside `loopjson` and `influx`. It is not in our image and not in prod.
+2. **In:** limits for the fields stock `[StdQC]` lacks (`windGust`, `UV`, `radiation`), a step limit, a rain limit that grows with time, and agreement between a station's record and the live packets of its period. **Out:** gust lower than speed, a dropped rain counter, and everything that needs a Davis frame.
+3. **The step rule compares with the last accepted reading, and with the refused one until the next readings settle it.** For temperature, humidity and UV, the same number repeated within 120 s settles nothing.
+4. **A record the station made loses a field if a reading refused in its own period proved false.** Wind and rain only if the record is at least as large as the refused value. Records WeeWX made from live packets are left alone. A refilled record gets limits only, and is never compared with a live value.
+5. **A refused value is null,** and so are the values that depend on it. No `_qc` flag; the data contract does not change.
+6. **It runs after `StdQC` and before `StdWXCalculate`.** The installer puts it there; the service checks at start.
+7. **Behind `user.rtldavis` with `sensor_qc` on, it does nothing.**
+
+### Evidence
+
+- Simulated board, stock WeeWX 5.6.0: false gusts of 116 and 298 mph, a false temperature and 0.8 in of false rain all reached the archive. A scratch prototype refused each one and touched nothing else, in 5.0.0 and 5.6.0.
+- 11 logged days reshaped as a board would send them, one false reading at a time: our driver's step rule published 61 of 138 false temperatures and 21 of 21 false humidities at a 10 s cycle, because the board repeats its last value. The new rule published 1 and 1. No real reading was refused.
+- WeeWX puts an extension's service last. There, the loop file still showed 116 mph.
+
+### What it does not cover
+
+- False gusts under the 45 mph step, which is all four of ours (28 to 39 mph).
+- A false gust within the limits in a refilled record, or in a record's last cycle before it is decided.
+- Any station but Davis is known only from source, documents and issues.
+
+### Alternatives considered
+
+- **The driver's `SensorQC` unchanged:** publishes repeated false readings.
+- **`data_services`:** simple to install, but before calibration, unit conversion and `[StdQC]`.
+- **Let WeeWX refill a refused field from the live packets:** dew point is worked out before the refill and would stay empty.
+- **A lower wind limit:** drops real squalls, against DEC-0259's guidance.
