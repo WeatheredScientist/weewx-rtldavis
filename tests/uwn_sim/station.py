@@ -74,10 +74,25 @@ def stage_extension(dest, name, module):
     return dest
 
 
-class Station:
-    """One WeeWX folder, its config and, while it runs, its weewxd."""
+def weectl(python, *args):
+    """Run the weectl beside `python`. RuntimeError, with its output, when it fails."""
+    done = subprocess.run([os.path.join(os.path.dirname(python), 'weectl')] + list(args),
+                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    if done.returncode:
+        raise RuntimeError('weectl %s failed:\n%s' % (' '.join(args), done.stdout))
+    return done.stdout
 
-    def __init__(self, python, folder, driver_dir, board, sink):
+
+def stage_reading_qc(dest):
+    return stage_extension(dest, 'readingqc', os.path.join('extensions', 'readingqc',
+                                                           'reading_qc.py'))
+
+
+class Station:
+    """One WeeWX folder, its config and, while it runs, its weewxd. `reading_qc` adds the
+    third extension of ours: 'first' installs it before the loop writer, 'last' after it."""
+
+    def __init__(self, python, folder, driver_dir, board, sink, reading_qc=None):
         self.python, self.board, self.sink = python, board, sink
         self.bin = os.path.dirname(python)
         self.root = os.path.join(folder, 'weewx-uwn')
@@ -87,23 +102,28 @@ class Station:
         self.feed = os.path.join(self.root, 'feed', 'loop-data.txt')
         self.process = None
         self.clock_file = os.path.join(folder, 'clock')
+        self.done_file = os.path.join(folder, 'done')
+        with open(self.done_file, 'wb') as f:
+            f.write(struct.pack('d', 0.0))
         self.set_clock(board.now)
         board.on_time = self.set_clock
         self.weectl('station', 'create', self.root, '--no-prompt',
                     '--driver=weewx.drivers.simulator', '--location=Simulated board',
                     '--latitude=40.0', '--longitude=-75.0', '--altitude=100,meter')
-        for extension in (
-                driver_dir,
-                stage_extension(os.path.join(folder, 'loopjson'), 'loopjson',
-                                'loop_json_writer.py'),
-                stage_extension(os.path.join(folder, 'influx'), 'influx', 'influx.py')):
+        extensions = [
+            driver_dir,
+            stage_extension(os.path.join(folder, 'loopjson'), 'loopjson', 'loop_json_writer.py'),
+            stage_extension(os.path.join(folder, 'influx'), 'influx', 'influx.py')]
+        if reading_qc:
+            extensions.insert(1 if reading_qc == 'first' else 3,
+                              stage_reading_qc(os.path.join(folder, 'readingqc')))
+        for extension in extensions:
             self.weectl('extension', 'install', extension, '--config', self.conf, '--yes')
+        # not an extension: a user has no such thing, and the tests of installing see none
+        shutil.copy(os.path.join(HERE, 'packet_done.py'), os.path.join(self.root, 'bin', 'user'))
 
     def weectl(self, *args):
-        done = subprocess.run([os.path.join(self.bin, 'weectl')] + list(args),
-                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
-        if done.returncode:
-            raise RuntimeError('weectl %s failed:\n%s' % (' '.join(args), done.stdout))
+        return weectl(self.python, *args)
 
     def configure(self, influx=None, target_unit=None, rain_rate=None):
         import configobj    # here, so the rest of the file loads in a bare venv
@@ -121,7 +141,9 @@ class Station:
             {'server_url': self.sink.url, 'org': 'test', 'bucket': 'weewx', 'token': 'test'})
         conf['StdRESTful']['Influx'].update(influx or {})
         # The two stock services left out print and make web pages; neither reads or feeds ours.
-        conf['Engine']['Services']['report_services'] = []
+        # In their place, last of all, the tests' own mark that a packet is finished.
+        conf['Engine']['Services']['report_services'] = ['user.packet_done.PacketDone']
+        conf['PacketDone'] = {'file': self.done_file}
         conf['Logging'] = {
             'root': {'level': 'INFO', 'handlers': ['file']},
             'handlers': {'file': {'class': 'logging.FileHandler', 'formatter': 'plain',
@@ -191,6 +213,11 @@ class Station:
             return json.loads(self.read_feed())['dateTime']
         except FileNotFoundError:
             return None
+
+    def done_time(self):
+        """The time of the newest loop packet that every service has finished with."""
+        with open(self.done_file, 'rb') as f:
+            return struct.unpack('d', f.read(8))[0]
 
     def rows(self):
         """The archive table as a list of dicts, oldest first; [] before it exists."""

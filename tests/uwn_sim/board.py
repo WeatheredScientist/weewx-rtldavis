@@ -13,6 +13,11 @@ here. It serves the three WeeWX addresses:
 The board has no clock of its own. A test moves it with `run(until)`, so hours of weather take
 seconds, and every value follows from its time alone, so a test can work out what WeeWX should
 have stored.
+
+A Davis station sends a new temperature about every 10 s and a new humidity, solar and UV value
+about every 51 s. Between them the board sends its last one again in every cycle (firmware
+4.1.17, by its source), and so does this stand-in (S249, DEC-0272): SENSOR_S. `faults` adds
+false readings, which reach the loop packets and the board's own records alike.
 """
 import collections
 import json
@@ -64,6 +69,11 @@ def weather(t):
     }
 
 
+# Seconds between new readings of a sensor that is slower than the board's cycle. Wind and rain
+# are new in every cycle.
+SENSOR_S = {'outTemp': 10.25, 'outHumidity': 51.25, 'radiation': 51.25, 'UV': 51.25}
+
+
 def quantize(value, decimals):
     """Round half away from zero, as the board does before it sends or stores a value."""
     scaled = value * 10 ** decimals
@@ -96,6 +106,11 @@ class SimulatedBoard:
         self.records = []        # every record held, oldest first
         self.loops = []          # every loop packet sent to a client
         self.missing = set()     # columns whose sensor is silent
+        # False readings: (column, begin, end, added). From `begin` until `end` the sensor
+        # reads what it read at `begin`, plus `added`: one false reading, sent again each
+        # cycle as the board does. For rain, `added` is on the bucket's total from `begin`
+        # on, so it arrives once; its `end` is not used.
+        self.faults = []
         self.online = True
         self.requests = []       # paths asked for, in order
         self.on_time = None      # called with each new time, before anything is sent
@@ -148,9 +163,30 @@ class SimulatedBoard:
         if self.on_time:
             self.on_time(t)
 
+    def sensors(self, t):
+        """What the board holds at time t: the newest reading of each sensor, with any false
+        reading in force."""
+        now, values = weather(t), {}
+        for name, value in now.items():
+            if name in SENSOR_S:
+                read_at = math.floor(t / SENSOR_S[name]) * SENSOR_S[name]
+                value = weather(read_at)[name]
+            else:
+                read_at = t
+            for column, begin, end, added in self.faults:
+                if column != name:
+                    continue
+                if name == 'rain':
+                    if t >= begin:
+                        value += added
+                elif begin <= read_at < end:
+                    value = weather(begin)[name] + added
+            values[name] = value
+        return values
+
     def _cycle(self, t):
         """One measurement cycle: a loop packet if a client listens, and the open record."""
-        values = {k: v for k, v in weather(t).items() if k not in self.missing}
+        values = {k: v for k, v in self.sensors(t).items() if k not in self.missing}
         sent = False
         if self._client:
             packet = {'dateTime': t}

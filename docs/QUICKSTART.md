@@ -182,8 +182,9 @@ by its maker and product strings.
 
 ## Not a Davis owner?
 
-Two pieces of this repository work with any WeeWX driver and need no Docker: the live JSON feed
-([extensions/loopjson](../extensions/loopjson/README.md)) and the InfluxDB 2 uploader
-([extensions/influx](../extensions/influx/README.md)). Install either with
+Three pieces of this repository work with any WeeWX driver and need no Docker: the live JSON feed
+([extensions/loopjson](../extensions/loopjson/README.md)), the InfluxDB 2 uploader
+([extensions/influx](../extensions/influx/README.md)) and the bad-reading checks
+([extensions/readingqc](../extensions/readingqc/README.md)). Install any of them with
 `weectl extension install <release zip URL>`. For non-Davis radio stations (Acurite, Ecowitt,
 LaCrosse and most 433 MHz brands) use `weewx-sdr` with `rtl_433`; this image only decodes Davis.
