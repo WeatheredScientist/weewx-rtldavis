@@ -19,6 +19,7 @@ import json
 import os
 import sys
 import threading
+import time
 import urllib.error
 
 import pytest
@@ -500,6 +501,25 @@ def test_refill_reaches_a_late_influxdb(driver, tmp_path, binding):
         log = '\n'.join(run.station.log_lines())
         assert log.count('InfluxDB does not answer') == 1
         assert log.count('InfluxDB answers again') == 1
+    finally:
+        run.close()
+
+
+def test_weewx_stops_while_the_loop_file_is_written(driver, tmp_path):
+    """weewxd stops by raising an exception wherever it is. The writer caught it, and WeeWX ran
+    on. A pipe nobody reads, in the place of the writer's temporary file, holds it there."""
+    run = Run(tmp_path, driver)
+    try:
+        run.board.run(START + 600)
+        run.start()
+        run.live(30)
+        before = run.station.feed_time()
+        os.mkfifo(run.station.feed + '.tmp')
+        run.board.run(run.board.now + 10)
+        time.sleep(1)
+        assert run.station.feed_time() == before      # it is held
+        run.station.stop()
+        assert 'failed to write' not in '\n'.join(run.station.log_lines())
     finally:
         run.close()
 

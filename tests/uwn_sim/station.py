@@ -159,7 +159,8 @@ class Station:
             return process.wait(40)
         except subprocess.TimeoutExpired:
             process.kill()
-            raise
+            process.wait()
+            raise RuntimeError('weewxd did not stop\n' + self.tail()) from None
 
     def tail(self):
         text = ''
