@@ -26,7 +26,7 @@ S247, closed: **our two extensions pass against a simulated Heltec board** (DEC-
 fixes wait for its next release:** an empty point is skipped, and an archive record waits while InfluxDB is down (#727, DEC-0271).
 **One `loop_json_writer.py` fix waits too** (PR 731): a stop that arrived during the file write was ignored.
 S248 and S249, closed: **the portable checks are designed and built** as the extension `readingqc` 1.0.0 (#475, DEC-0272, DEC-0273,
-`docs/PORTABLE-QC-DESIGN.md` §13). **Not released:** the tag `readingqc-v1.0.0` is the owner's yes. Not in the image or prod.
+`docs/PORTABLE-QC-DESIGN.md` §13). **Released 12-26** as `readingqc-v1.0.0`. Not in the image or prod.
 **Next: S250**, the MQTT output: design first, then the owner's yes.
 Packet logs: marvin's `weewx.log.2026-12-23` and `.2026-12-24` (kept to about 01-22; packet logging is off, `ops/packet_logging.sh`).
 
@@ -112,7 +112,7 @@ does not release a commit or merge: the owner answers in that session's own wind
 | Reception | 99.9% mean at USB `5-1` |
 | `main`/`dev` | `main` = v2.9.0 (`prod-baseline-20261225`, tag `v2.9.0`); `dev` = `main` plus DEC-0266 to DEC-0273 (code: the seventh patch, the driver, `influx.py`, `readingqc`) |
 | Docker Hub | `:latest` = `:v2.9.0` = `16ac3c1e…` (12-25); `-amd64` = prod (`d25a20a2…`) |
-| Trackers | repo: #475 (release), #514, #584, #673 (new user installing) · ops: #576, #524, #470, #465, #110 |
+| Trackers | repo: #514, #584, #673 (new user installing) · ops: #576, #524, #470, #465, #110 |
 
 ## Blockers
 
