@@ -590,6 +590,23 @@ def test_a_setting_that_cannot_be_used_is_said_once_and_the_rest_works(service, 
     assert len(errors) == 3 and all('is not usable' in e for e in errors)
 
 
+@pytest.mark.parametrize('reached', ['Limits', 'MaxStep', 'Rain'])
+def test_a_stop_of_weewx_is_not_taken_for_a_bad_setting(service, monkeypatch, caplog, reached):
+    """weewxd stops by raising `Terminate`, a plain Exception, wherever the engine is."""
+    class Terminate(Exception):
+        pass
+
+    def stopped(*args, **kwargs):
+        raise Terminate()
+    off = {name: {field: 'off' for field in rq.DEFAULTS[name]} for name in ('Limits', 'MaxStep')}
+    off.pop(reached, None)
+    svc = service(**off)
+    monkeypatch.setattr(svc, '_convert', stopped)
+    with pytest.raises(Terminate):
+        svc._rules({'usUnits': US})
+    assert not [r for r in caplog.records if r.levelname == 'ERROR']
+
+
 def test_a_packet_without_usunits_is_not_checked_and_said_once(service, caplog):
     svc = service()
     for t in (0, 10):

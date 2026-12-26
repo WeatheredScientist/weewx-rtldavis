@@ -13,6 +13,8 @@ under [Pre-S16].
 - Six clean hours are identical with the service and without. The 11 logged days lose no real reading (238,558 wind, 59,520 temperature, 12,194 humidity).
 - Added to the design: wind chill and apparent temperature go with refused wind, and a false low wind does not cost a record its wind (`docs/PORTABLE-QC-DESIGN.md` §13).
 - The stand-in board now repeats its slow sensors as the real one does, and takes false readings.
+- The board tests wait until WeeWX has finished a packet before they move the clock. They moved it on seeing the loop file, and CI measured a 15 s loop interval once.
+- A stop of WeeWX that arrives while `readingqc` reads its settings is passed on, not logged as a bad setting (the fault S247 found in the loop writer).
 
 ## [S248] — 2026-12-25 — Bad-reading checks for any driver: design (DEC-0272). No code or prod change
 

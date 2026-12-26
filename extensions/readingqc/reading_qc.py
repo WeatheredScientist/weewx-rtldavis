@@ -360,6 +360,15 @@ def _is_on(value):
     return str(value).strip().lower() in ('1', 'true', 'yes', 'on', 'y', 't')
 
 
+def _let_stop_through(error):
+    """For an `except Exception` that a packet can reach. weewxd stops by raising its own
+    `Terminate`, a plain Exception, from its signal handler, wherever the engine happens to be.
+    Caught there, the stop would be lost and WeeWX would run on. Known by its name: the class
+    is in the script that was started, not in a module to import."""
+    if type(error).__name__ == 'Terminate':
+        raise error
+
+
 def _section(config, name):
     """The defaults with the user's lines over them. A deleted line gives its default back;
     `off` is how one is turned off."""
@@ -466,6 +475,7 @@ class ReadingQC(StdService):
                 lowest = self._convert(converter, float(parts[0]), unit, field)
                 highest = self._convert(converter, float(parts[1]), unit, field)
             except Exception as e:
+                _let_stop_through(e)
                 self._complain(('Limits', field), 'ReadingQC: [[Limits]] %s = %s is not usable '
                                '(%s: %s); no limit for it', field, setting, type(e).__name__, e)
                 continue
@@ -479,6 +489,7 @@ class ReadingQC(StdService):
                 unit = parts[1] if len(parts) > 1 else None
                 step = self._convert(converter, float(parts[0]), unit, field, difference=True)
             except Exception as e:
+                _let_stop_through(e)
                 self._complain(('MaxStep', field), 'ReadingQC: [[MaxStep]] %s = %s is not '
                                'usable (%s: %s); no step check for it', field, setting,
                                type(e).__name__, e)
@@ -498,6 +509,7 @@ class ReadingQC(StdService):
                 rules.rain_allowance = allowance[0]
                 rules.units['rain'] = allowance[1]
             except Exception as e:
+                _let_stop_through(e)
                 rules.rain_rate = None
                 self._complain(('Rain',), 'ReadingQC: [[Rain]] is not usable (%s: %s); no rain '
                                'check', type(e).__name__, e)
