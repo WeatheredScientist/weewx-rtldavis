@@ -29,15 +29,15 @@ S249: **the portable checks**, released 12-26 as `readingqc-v1.0.0`. Not in the 
 S250 and S251: **the MQTT output is built** as the extension `loopmqtt` 1.0.0 (DEC-0275, `docs/MQTT-OUTPUT-DESIGN.md` §11).
 **Released 12-26** as `loopmqtt-v1.0.0`. Not in the image or prod. The other two MQTT extensions were
 not run: say nothing about them in public. The next release gains `paho-mqtt`.
-S252 (PR 735, merged) and S253 (job 2; its changelog line is in its PR) ran beside S251.
+S252 (PR 735) and S253 (PR 737, job 2) ran beside S251.
 **Next: S254**, plan row 14. **The roadmap check is due then.**
-Packet logs: marvin's `weewx.log.2026-12-23` and `.2026-12-24` (kept to about 01-22; packet logging is off, `ops/packet_logging.sh`).
+Packet logs: marvin's `weewx.log.2026-12-23` and `.2026-12-24` (kept to about 01-22). **Packet logging is ON since 12-26 1:58 PM ET** (job 2).
 
 1. **The owner's Pi 400 setup is the critical path** (30 min, `docs/PI4-TESTBED-DESIGN.md` §9): stage 1 then runs
    4 days and the comparison 9. The Pi is not built. Stage 2's station is the AcuRite 01528.
    **Two Heltec boards are ordered** (owner, 12-25; V4.3 **R2** and **R8**, 902-928 MHz), not delivered. The R2 comes first, likely as a backup receiver for this
    station; then the R8, compared with it (the firmware refuses the R8 today). Part A waits only for the R2. The dashboard rides it (ops#576): post there when it starts.
-2. **Check DEC-0264 live** (S253's script; needs the owner's yes for the logging): one day of packet logging, then no record may show or hide a miss that is not its own.
+2. **Read DEC-0264's live check after 12-27 2:00 PM ET** (`ops/rxcheck_check.py`), then the owner runs `ops/packet_logging.sh off`: no record may show or hide a miss that is not its own.
    DEC-0265 has no live test: its build guard passed 12-25, and the watch is below.
    **After the release that carries DEC-0267:** one week, 90% of misses named other than "garbled", decoder CPU up under 10% (unproven: about 11% more
    decoding work on the Mac). What channels 38 and 40 mean is fixed in advance (`docs/MISS-CAUSE-DESIGN.md` §6).

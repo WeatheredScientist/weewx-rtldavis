@@ -316,6 +316,15 @@ def test_weewx_stops_in_time_when_the_network_swallows_everything(driver, tmp_pa
         run.close()
 
 
+def _quiet(ear, seconds=1.0):
+    """Wait until nothing has come for `seconds`: what WeeWX had queued before is then in."""
+    seen, since = len(ear.messages), time.monotonic()
+    while time.monotonic() - since < seconds:
+        time.sleep(0.02)
+        if len(ear.messages) != seen:
+            seen, since = len(ear.messages), time.monotonic()
+
+
 def test_home_assistant_coming_back_gets_everything_again(driver, tmp_path):
     run = _short(driver, tmp_path, Broker(tmp_path), {})
     try:
@@ -323,15 +332,17 @@ def test_home_assistant_coming_back_gets_everything_again(driver, tmp_path):
         run.live(30)
         ear = run.listeners[-1]
         run.station.wait('a loop message', lambda: ear.on(LOOP))
-        before = len(ear.messages)
+        _quiet(ear)
+        latest = ear.on(LOOP)[-1].payload
         ear.publish('homeassistant/status', 'online')
-        run.station.wait('its answer', lambda: len(ear.messages) >= before + 4)
-        again = ear.messages[before:]
+        run.station.wait('the question', lambda: ear.on('homeassistant/status'))
+        _quiet(ear)
+        again = ear.messages[-4:]
         assert [m.topic for m in again] == ['homeassistant/status', DISCOVERY, LOOP, DAY]
-        assert again[2].payload == ear.on(LOOP)[-2].payload
+        assert again[2].payload == latest
         ear.publish('homeassistant/status', 'offline')
-        time.sleep(0.3)
-        assert len(ear.messages) == before + 5
+        _quiet(ear)
+        assert ear.messages[-1].payload == b'offline', 'only "online" is answered'
     finally:
         run.close()
 
