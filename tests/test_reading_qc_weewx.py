@@ -417,8 +417,10 @@ def test_units_and_standing_down_in_real_weewx(python):
         'outTemp': 4.0, 'outHumidity': 10.0, 'UV': 8.0, 'windSpeed': 20.0, 'windGust': 20.0},
         rel=1e-6)
     for system, gust in ((us_, 200.0), (metric, 321.8688), (wx, 89.408)):
-        assert system['limits'] == pytest.approx({
-            'windGust': [0.0, gust], 'UV': [0.0, 20.0], 'radiation': [0.0, 1800.0]}, rel=1e-4)
+        assert sorted(system['limits']) == ['UV', 'radiation', 'windGust']
+        assert system['limits']['windGust'] == pytest.approx([0.0, gust], rel=1e-4)
+        assert system['limits']['UV'] == pytest.approx([0.0, 20.0])
+        assert system['limits']['radiation'] == pytest.approx([0.0, 1800.0])
     assert us_['rain'] == pytest.approx([400 / 25.4, 5 / 25.4], rel=1e-6)
     assert metric['rain'] == pytest.approx([40.0, 0.5], rel=1e-6)
     assert wx['rain'] == pytest.approx([400.0, 5.0], rel=1e-6)

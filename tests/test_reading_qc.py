@@ -501,6 +501,11 @@ def service(monkeypatch):
     return make
 
 
+def pairs(limits):
+    """{field: (lowest, highest)} as a flat dict: pytest.approx takes no nested one."""
+    return {'%s %d' % (field, i): v for field, pair in limits.items() for i, v in enumerate(pair)}
+
+
 def loop(svc, **packet):
     svc.new_loop_packet(types.SimpleNamespace(packet=packet))
     return packet
@@ -509,7 +514,8 @@ def loop(svc, **packet):
 def test_the_shipped_settings_in_each_unit_system(service):
     svc = service()
     us, metric, wx = (svc._rules({'usUnits': s}) for s in (US, METRIC, METRICWX))
-    assert wx.steps == pytest.approx(RULES.steps) and wx.limits == pytest.approx(RULES.limits)
+    assert wx.steps == pytest.approx(RULES.steps)
+    assert pairs(wx.limits) == pytest.approx(pairs(RULES.limits))
     assert (wx.rain_rate, wx.rain_allowance) == (400.0, 5.0)
     # The trap of §7: a step of 4 degree_C is 7.2 degree_F, not the temperature 39.2.
     assert us.steps == pytest.approx({'outTemp': 7.2, 'outHumidity': 10.0, 'UV': 8.0,
