@@ -23,6 +23,8 @@ import sys
 import tempfile
 import types
 
+import pytest
+
 # --- stub the weewx deps so loop_json_writer.py imports without weewx installed ---
 def _pkg(name):
     m = types.ModuleType(name)
@@ -472,3 +474,43 @@ def test_every_write_carries_the_writer_version():
                 feed = json.load(f)
             assert feed['writer'] == 'loop_json_writer/1.2.0'
             assert feed['contract'] == '1.2'
+
+
+# --- WeeWX's stop (S247) --------------------------------------------------------------------
+
+class Terminate(Exception):
+    """As weewxd's own, which its SIGTERM handler raises wherever the engine happens to be."""
+
+
+def _fail_in(place, error, monkeypatch):
+    """Raise `error` at one of the points where the writer catches what goes wrong. Returns
+    the packet that gets there."""
+    import loop_json_writer
+
+    def fail(*args):
+        raise error
+
+    if place == 'unit conversion':
+        monkeypatch.setattr(loop_json_writer.weewx.units, 'to_US', fail)
+    elif place == 'file write':
+        monkeypatch.setattr(loop_json_writer.os, 'replace', fail)
+    else:
+        return _pkt(1000, outTemp=type('Odd', (), {'__float__': fail})())
+    return _pkt(1000, outTemp=70.0)
+
+
+_PLACES = pytest.mark.parametrize('place', ['unit conversion', 'file write', 'value'])
+
+
+@_PLACES
+def test_the_stop_of_weewx_is_let_through(place, tmp_path, monkeypatch):
+    w = _make_writer(str(tmp_path))
+    packet = _fail_in(place, Terminate(), monkeypatch)
+    with pytest.raises(Terminate):
+        w.new_loop(packet)
+
+
+@_PLACES
+def test_any_other_error_still_does_not_stop_weewx(place, tmp_path, monkeypatch):
+    w = _make_writer(str(tmp_path))
+    w.new_loop(_fail_in(place, RuntimeError('odd'), monkeypatch))

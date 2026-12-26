@@ -181,10 +181,19 @@ _KEY_RE = re.compile(r'^[A-Za-z][A-Za-z0-9_]{0,63}$')
 _MISSING = object()
 
 
+def _let_stop_through(error):
+    """For every `except Exception` a packet can reach. weewxd stops by raising its own
+    `Terminate`, a plain Exception, from its signal handler, wherever the engine happens to
+    be. Caught here, the stop was lost and WeeWX ran on. Known by its name: the class is in
+    the script that was started, not in a module to import."""
+    if type(error).__name__ == 'Terminate':
+        raise error
+
+
 def _clean(value, allow_str=False):
     """(value fit for the feed, None) or (_MISSING, why) -- DEC-0234 item 2.
 
-    Never raises: a value that cannot be handled is absent, like None. Real
+    Never raises, but for WeeWX's stop: a value that cannot be handled is absent, like None. Real
     numbers pass as int or float (a numpy integer through __index__, a numpy
     float or Decimal through __float__); a bool becomes 0 or 1, the archive's
     encoding; NaN and infinity are absent; a string passes only where allow_str
@@ -213,6 +222,7 @@ def _clean(value, allow_str=False):
             return _MISSING, 'is not finite'
         return _MISSING, 'is a %s, not a number' % type(value).__name__
     except Exception as e:
+        _let_stop_through(e)
         return _MISSING, 'cannot be converted (%s)' % e
 
 
@@ -455,6 +465,7 @@ class LoopJsonWriter(StdService):
         try:
             pkt = weewx.units.to_US(pkt)
         except Exception as e:
+            _let_stop_through(e)
             log.warning('LoopJsonWriter: unit conversion failed, using raw packet: %s' % e)
 
         # The packet's dateTime, as the feed will carry it: whole seconds, or
@@ -591,6 +602,7 @@ class LoopJsonWriter(StdService):
                     # only on success -- a failed write retries next packet
                     self._current_last = now
             except Exception as e:
+                _let_stop_through(e)
                 log.error('LoopJsonWriter: failed to write %s: %s' % (path, e))
 
     def _current_due(self, now):

@@ -6,6 +6,7 @@ Everything is installed the way a user would: `weectl station create`, then thre
 `Station.configure`.
 """
 import hashlib
+import http.client
 import json
 import os
 import shutil
@@ -14,6 +15,7 @@ import sqlite3
 import struct
 import subprocess
 import time
+import urllib.error
 import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -27,14 +29,34 @@ UWN_FILES = {
     'install.py': '406474a11470217ec3f8b5a4ea35993edcd51474efad367a908cb70fded26f97',
     'bin/user/uwn.py': 'f8a82504bcd95084f39e4adcbc36bb784ece5a606aa9f86585aa1b01d9919eab',
 }
+# Seconds to wait before each new try. GitHub answers 503 now and then, for a few seconds.
+FETCH_WAITS = (2, 5, 15)
+
+
+def fetch(url):
+    """The body at url. Tried again when nothing answers, the answer is cut short, or it is a 429
+    or a 5xx; any other refusal is final. OSError when it cannot be had."""
+    for wait in FETCH_WAITS + (None,):
+        try:
+            with urllib.request.urlopen(url, timeout=30) as response:
+                return response.read()
+        except urllib.error.HTTPError as e:
+            if wait is None or (e.code != 429 and e.code < 500):
+                raise
+        except OSError:
+            if wait is None:
+                raise
+        except http.client.HTTPException as e:
+            if wait is None:
+                raise OSError('%s: %r' % (url, e)) from e
+        time.sleep(wait)
 
 
 def fetch_driver(dest):
     """Put the pinned driver extension in dest. OSError when it cannot be fetched, ValueError
     when a file is not the one that was read and pinned."""
     for name, want in UWN_FILES.items():
-        with urllib.request.urlopen(UWN_URL % (UWN_COMMIT, name), timeout=30) as response:
-            data = response.read()
+        data = fetch(UWN_URL % (UWN_COMMIT, name))
         if hashlib.sha256(data).hexdigest() != want:
             raise ValueError('%s does not match its pinned checksum' % name)
         path = os.path.join(dest, name)
@@ -137,7 +159,8 @@ class Station:
             return process.wait(40)
         except subprocess.TimeoutExpired:
             process.kill()
-            raise
+            process.wait()
+            raise RuntimeError('weewxd did not stop\n' + self.tail()) from None
 
     def tail(self):
         text = ''
