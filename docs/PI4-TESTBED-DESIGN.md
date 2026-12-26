@@ -328,6 +328,37 @@ API (`/api/weewx`, `/api/weewx/records`, `/api/weewx/live`). It checks that the 
 refilled records are neither missing nor doubled, and that missing fields stay absent. It finds our bugs early; it has
 no pass mark here and does not replace Part A.
 
+#### Simulated results, 2026-12-25 (S247). Not Part A: no board, no radio, no Wi-Fi
+
+`tests/test_simulated_board.py` runs it again in about 15 seconds, on a clock it moves itself. WeeWX 5.6.0, 5.5.2 and
+5.0.0 on a Mac gave the same result, with driver `user.uwn` 1.0.1 (firmware 4.1.17), a 5-minute interval and the
+database in US units. The stand-in is written from UWN's documents and source; the InfluxDB end is a stand-in too.
+
+| Looked at | Seen in the simulation |
+|---|---|
+| Loop file against the contract | valid for every packet, 10 s cycle, `max_age` 30 s |
+| Records after 2 h without WeeWX, 40 min without network, and 2 h of board history before the first start | 74 of 74 in the database once, none doubled |
+| The same records in InfluxDB, while it answers | 74 of 74 once, each at its own time, with the right day's rain across midnight |
+| Units | right against conversions worked out separately, for a US and a METRICWX database; the loop file stays US |
+| Fields the board does not send | absent, never zero: `windGust10`, `rxCheckPercent`. A sensor that goes silent leaves the loop file after 300 s |
+
+**Found, ours:**
+
+- **Fixed, not released:** `influx.py` could send a point with no fields, which InfluxDB refuses. It needs unusual
+  settings: loop packets uploaded, and only chosen fields. Such a point is now skipped.
+- **Open, #727:** if InfluxDB does not answer while records are being refilled, a point is dropped after three tries.
+  3 of 23 were lost in a 32 s failure. The database still has them. `max_tries = 100000` under `[[Influx]]` lost none.
+
+**For Part A and the README:**
+
+- With the default 30 s cycle the driver also sends packets that hold only the time. WeeWX then works out its own rain
+  rate for that packet, so in rain the loop file switches between two rates. `rainRate = hardware` under
+  `[StdWXCalculate] [[Calculations]]` stops it. The 10 s cycle did not show it.
+- By reading the firmware, not a run: each record's rain is rounded to 0.01 mm, so a single 0.01 in tip is stored as
+  0.25 mm, up to 1.6% low.
+
+**Not shown:** a real board, its timing or its Wi-Fi; a real InfluxDB server; days of running.
+
 ### Part A: WeeWX, as soon as a board is in hand
 
 It needs the board and an always-on computer on the same network, no USB radio. The Pi is the first choice, outside
