@@ -6,6 +6,13 @@ under [Pre-S16].
 
 ---
 
+## [S250] — 2026-12-26 — MQTT output for Home Assistant: design (DEC-0274). No code or prod change
+
+- `docs/MQTT-OUTPUT-DESIGN.md`: a fourth extension, `loopmqtt`, sends the loop file and the day's rain to the user's own broker, with Home Assistant discovery. Not in the image; the image gains only the `paho-mqtt` library.
+- Two maintained extensions already do this. Read in their source, not run: by default both leave a dead sensor's last value on screen, and MQTTPublish 1.3.0 stops WeeWX after about two minutes without a broker. The build tests both claims before we say them in public.
+- Found: Home Assistant restarts a value's expiry on any message to its topic, so one live sensor keeps the dead ones in the same message looking alive. `loopmqtt` sends "unknown" instead.
+- Found: stock WeeWX puts no day's rain total in loop packets, so it comes from the database.
+
 ## [S249] — 2026-12-26 — Bad-reading checks for any driver: built as `readingqc` 1.0.0 (DEC-0273). No prod change
 
 - `extensions/readingqc/`: the service, an installer that puts it after `StdQC`, a build script, an install proof and a workflow. Not in the image.
@@ -23,12 +30,3 @@ under [Pre-S16].
 - Found by simulation: through a Heltec board, a false 116 mph gust reaches the archive, the loop file and InfluxDB today.
 - Found: the board repeats its last temperature every cycle, so our driver's rule ("the next reading agrees") would publish 61 of 138 false ones. The new rule published 1. Tried on 11 days of our packets; no real reading was refused.
 - It would not have caught our own false gusts (28 to 39 mph), and says so.
-
-## [S247] — 2026-12-25 — Our two extensions against a simulated Heltec board (DEC-0270, DEC-0271). No prod change
-
-- `tests/test_simulated_board.py` runs stock WeeWX with Universal Weather Node's driver and our loop-JSON and InfluxDB extensions against a stand-in for the board. The driver is fetched at a pinned commit, not copied. It has its own CI job, not required.
-- 74 of 74 records reached the database and InfluxDB once, at their own time, after a 2 h stop and a 40 min network cut. The loop file met the contract, units were right, absent fields stayed absent. Simulated, not Part A: `docs/PI4-TESTBED-DESIGN.md` §11.
-- Fixed in `influx.py`, for its next release: a point with no fields is skipped. InfluxDB refuses it.
-- Fixed in `influx.py`, for its next release (#727, DEC-0271): an archive record waits while InfluxDB does not answer. It was dropped after three tries, and 3 of 23 refilled points were lost in 32 s. A refused point is still dropped. Points waiting when WeeWX stops are still lost from InfluxDB.
-- 12-26: the test's download of the driver is tried four times. One 503 from GitHub had failed the job on `dev`.
-- 12-26: fixed in `loop_json_writer.py`, for its next release: WeeWX ignored a stop (SIGTERM) that arrived while the loop file was written. The writer caught WeeWX's own stop exception as a failed write. Also in v2.9.0. Found when the simulated-board job hung once.

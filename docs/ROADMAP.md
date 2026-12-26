@@ -65,7 +65,7 @@ coding, and the **No-Rewrite Rule** (DEC-0014).
 
 ---
 
-# NOW — The S239 plan: S239 to S252 (DEC-0262, reordered by DEC-0266)
+# NOW — The S239 plan: S239 to S253 (DEC-0262, reordered by DEC-0266)
 
 Agreed 2026-12-25 as ten sessions; DEC-0266 (S244) added four. The order is the commitment, not the numbers: a session that needs the Pi swaps with
 one that does not. Ideas from other projects are measured on our own packets first, and credited.
@@ -83,14 +83,15 @@ one that does not. Ideas from other projects are measured on our own packets fir
 | 9 | S247 | ✅ Our two extensions against a simulated Heltec board (DEC-0270, results in `docs/PI4-TESTBED-DESIGN.md` §11): no record missing or doubled in the database, units right, absent fields absent. Two uploader bugs fixed for its next release (#727, DEC-0271: points were dropped while InfluxDB was down). Not Part A | — |
 | 10 | S248 | ✅ Portable checks (#475), designed (DEC-0272, `docs/PORTABLE-QC-DESIGN.md`): a third extension, `readingqc`. The board repeats its last temperature, so our driver's step rule would pass a false one; the new rule does not | — |
 | 11 | S249 | ✅ Built as the extension `readingqc` 1.0.0 (DEC-0273, results in `docs/PORTABLE-QC-DESIGN.md` §13): the design's four false readings no longer reach the loop file, InfluxDB or the database in real WeeWX 5.0.0 and 5.6.0; the 11 logged days lose no real reading. Released 12-26 as `readingqc-v1.0.0` | — |
-| 12 | S250 | MQTT output with Home Assistant discovery: an opt-in extension that reads the loop contract | yes to the design |
-| 13 | S251 | Pi stage 1 readout, phase 6's acceptance test, the arm64 claim; start the port comparison | the Pi 400 set up |
-| 14 | S252 | Port comparison and Heltec readout, posted on #514; the answer on co-maintaining | approve the post |
+| 12 | S250 | ✅ MQTT output with Home Assistant discovery, designed (DEC-0274, `docs/MQTT-OUTPUT-DESIGN.md`): an opt-in fourth extension, `loopmqtt`, that sends the loop file and the day's rain. By their source, the two that exist keep showing a dead sensor's last value, and one stops WeeWX when the broker is down; the build tests that first | — |
+| 13 | S251 | Build `loopmqtt`; `paho-mqtt` in the image's next release | yes to its release |
+| 14 | S252 | Pi stage 1 readout, phase 6's acceptance test, the arm64 claim; start the port comparison | the Pi 400 set up |
+| 15 | S253 | Port comparison and Heltec readout, posted on #514; the answer on co-maintaining | approve the post |
 
 **The board's WeeWX run (§11 Part A) has no row of its own:** 72 h plus a 2 h stop, from the day a board is in hand, on
 the Pi or another always-on computer. The owner buys the board.
 
-**The calendar, not the session count, limits rows 13 and 14:** stage 1 runs 4 days unattended and the
+**The calendar, not the session count, limits rows 14 and 15:** stage 1 runs 4 days unattended and the
 comparison 9, from the day the Pi is set up. The saved windy-night packets on marvin last to about
 2027-01-22, so rows 3 and 4 go early.
 
