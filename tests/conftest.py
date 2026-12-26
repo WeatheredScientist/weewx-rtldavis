@@ -34,7 +34,7 @@ import pytest
 
 # Repo root and ops/, once. The per-file sys.path.insert shims are gone (S178).
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-for _path in (os.path.join(ROOT, "ops"), ROOT):
+for _path in (os.path.join(ROOT, "ops"), os.path.join(ROOT, "extensions", "readingqc"), ROOT):
     if _path not in sys.path:
         sys.path.insert(0, _path)
 
@@ -109,7 +109,9 @@ def _install_weewx_superset():
 
 
 _install_weewx_superset()
-for _name in ("rtldavis", "dewpoint_service"):
+# reading_qc (extensions/readingqc/) is imported here for the same reason: it keeps the weewx
+# it finds at its first import, and tests/test_reading_qc.py needs this one.
+for _name in ("rtldavis", "dewpoint_service", "reading_qc"):
     importlib.import_module(_name)
 
 

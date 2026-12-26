@@ -13,9 +13,14 @@ The WeeWX half needs a Python that has WeeWX 5, and the network for the driver:
 It is skipped without one; REQUIRE_SIMULATED_BOARD=1 makes that a failure.
 """
 import calendar
+import hashlib
+import http.server
 import json
 import os
 import sys
+import threading
+import time
+import urllib.error
 
 import pytest
 
@@ -24,15 +29,13 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(
 import check_contract  # noqa: E402
 from uwn_sim import station as station_module  # noqa: E402
 from uwn_sim.board import FIELDS, SimulatedBoard  # noqa: E402
-from uwn_sim.influx_sink import InfluxSink, parse_line  # noqa: E402
+from uwn_sim.influx_sink import parse_line  # noqa: E402
+from uwn_sim.run import HOUR, NS, START, Run, play_outage  # noqa: E402
 
-# 8 PM Eastern. WeeWX waits for a clock later than its own installation, so the date is ahead;
-# local midnight falls inside the outage, where dayRain has to start again.
-START = calendar.timegm((2035, 1, 16, 1, 0, 0))
+# Local midnight falls inside the outage, where dayRain has to start again.
 MIDNIGHT = calendar.timegm((2035, 1, 16, 5, 0, 0))
-HOUR = 3600
-NS = 1000000000
 TTL = 300   # the loop file's cache
+DRIVER = b'# a stand-in for the driver file\n'
 
 # METRICWX to US, worked out here and not taken from WeeWX.
 TO_US = {
@@ -113,6 +116,87 @@ def test_sink_refuses_what_influxdb_refuses(line):
         parse_line(line)
 
 
+# --- fetching the driver ----------------------------------------------------------------------
+
+@pytest.fixture
+def github(monkeypatch):
+    """A stand-in for GitHub. It gives the answers in `answers`, in order, and repeats the last:
+    a status, 'short' for a 200 that ends early, or 'drop' for none at all. `waits` is what
+    fetch slept."""
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            answer = server.answers[min(server.asked, len(server.answers) - 1)]
+            server.asked += 1
+            if answer == 'drop':
+                return
+            self.send_response(200 if answer == 'short' else answer)
+            self.send_header('Content-Length', str(len(DRIVER) + (answer == 'short')))
+            self.end_headers()
+            self.wfile.write(DRIVER)
+
+        def log_message(self, *args):
+            pass
+
+    server = http.server.HTTPServer(('127.0.0.1', 0), Handler)
+    server.asked, server.answers, server.waits = 0, [200], []
+    monkeypatch.setattr(station_module, 'UWN_URL',
+                        'http://127.0.0.1:%d/%%s/%%s' % server.server_port)
+    monkeypatch.setattr(station_module, 'UWN_FILES',
+                        {'install.py': hashlib.sha256(DRIVER).hexdigest()})
+    monkeypatch.setattr(station_module.time, 'sleep', server.waits.append)
+    thread = threading.Thread(target=server.serve_forever, kwargs={'poll_interval': 0.01})
+    thread.start()
+    yield server
+    server.shutdown()
+    thread.join()
+    server.server_close()
+
+
+@pytest.mark.parametrize('trouble', [503, 500, 429, 'short', 'drop'])
+def test_fetch_tries_again_after_a_passing_fault(github, tmp_path, trouble):
+    github.answers = [trouble, trouble, 200]
+    station_module.fetch_driver(str(tmp_path))
+    assert (tmp_path / 'install.py').read_bytes() == DRIVER
+    assert github.asked == 3 and github.waits == [2, 5]
+
+
+@pytest.mark.parametrize('trouble', [503, 'short', 'drop'])
+def test_fetch_gives_up_with_an_oserror(github, tmp_path, trouble):
+    github.answers = [trouble]
+    with pytest.raises(OSError):
+        station_module.fetch_driver(str(tmp_path))
+    assert github.asked == 4 and github.waits == [2, 5, 15]
+
+
+def test_fetch_tries_again_when_it_cannot_connect(tmp_path, monkeypatch):
+    # Raised here: on a Mac a real connection to a closed port can hang for seconds.
+    asked, waits = [], []
+
+    def refuse(url, timeout):
+        asked.append(url)
+        raise urllib.error.URLError(ConnectionRefusedError())
+
+    monkeypatch.setattr(station_module.urllib.request, 'urlopen', refuse)
+    monkeypatch.setattr(station_module.time, 'sleep', waits.append)
+    with pytest.raises(OSError):
+        station_module.fetch_driver(str(tmp_path))
+    assert len(asked) == 4 and waits == [2, 5, 15]
+
+
+def test_fetch_does_not_repeat_a_refusal(github, tmp_path):
+    github.answers = [404, 200]
+    with pytest.raises(OSError):
+        station_module.fetch_driver(str(tmp_path))
+    assert github.asked == 1 and github.waits == []
+
+
+def test_fetch_does_not_repeat_a_file_that_is_not_the_pinned_one(github, tmp_path, monkeypatch):
+    monkeypatch.setattr(station_module, 'UWN_FILES', {'install.py': '0' * 64})
+    with pytest.raises(ValueError):
+        station_module.fetch_driver(str(tmp_path))
+    assert github.asked == 1 and not list(tmp_path.iterdir())
+
+
 # --- real WeeWX -----------------------------------------------------------------------------
 
 def _need(message):
@@ -131,82 +215,11 @@ def driver(tmp_path_factory):
         _need('cannot fetch the board driver: %s' % e)
 
 
-class Run:
-    """A board, a database server and a WeeWX station, and the loop files seen on the way."""
-
-    def __init__(self, folder, driver_dir, cycle_s=10, **config):
-        self.board = SimulatedBoard(START, cycle_s=cycle_s)
-        self.sink = InfluxSink()
-        self.station = station_module.Station(
-            os.environ['WEEWX_TEST_PYTHON'], str(folder), driver_dir, self.board, self.sink)
-        self.station.configure(**config)
-        self.stretches = []      # one list of (time, raw file, board packet) per connection
-
-    def live(self, seconds):
-        """Run on while WeeWX listens, reading the loop file after every packet."""
-        def on_step(t, sent):
-            if sent:
-                self.station.wait('loop file at %d' % t, lambda: self.station.feed_time() == t)
-                self.stretches[-1].append((t, self.station.read_feed(), self.board.loops[-1]))
-        self.board.run(self.board.now + seconds, on_step)
-
-    def start(self):
-        self.stretches.append([])
-        self.station.start()
-
-    def stop(self):
-        newest = self.board.records[-1]['dateTime']
-        self.station.wait('point for the newest record', lambda: any(
-            p.time_ns == newest * NS for p in self.archive_points()))
-        self.station.stop()
-
-    def cut_network(self, seconds):
-        before = self.board.connects
-        self.board.go_offline()
-        self.board.run(self.board.now + seconds)
-        self.board.go_online()
-        self.stretches.append([])
-        assert self.board.wait_for_client(before), self.station.tail()
-
-    def archive_points(self):
-        return self.sink.series('record,binding=archive')
-
-    def feeds(self):
-        return [(t, json.loads(raw), packet)
-                for stretch in self.stretches for t, raw, packet in stretch]
-
-    def close(self):
-        self.station.stop()
-        self.board.close()
-        self.sink.close()
-
-
 @pytest.fixture(scope='module')
 def outage(driver, tmp_path_factory):
-    """The board runs 2 h before WeeWX is first started. 20 min in, its solar and UV sensors go
-    silent. WeeWX is then stopped for 2 h, and later the network is cut for 40 min."""
     run = Run(tmp_path_factory.mktemp('outage'), driver)
     try:
-        run.board.run(START + 2 * HOUR)
-        run.first_refill = (START, run.board.now)
-        run.start()
-        run.live(1200)
-        run.board.missing = {'UV', 'radiation'}
-        run.silent_from = run.board.now
-        run.live(1230)
-        run.stop()
-        stopped, asked = run.board.now, len(run.board.requests)
-        run.board.run(stopped + 2 * HOUR)
-        run.start()
-        run.pages = [r for r in run.board.requests[asked:] if '/records' in r]
-        run.stopped = (stopped, run.board.now)
-        run.live(1800)
-        cut = run.board.now
-        run.cut_network(2400)
-        run.cut = (cut, run.board.now)
-        run.live(1200)
-        run.stop()
-        run.rows = run.station.rows()
+        play_outage(run)
         yield run
     finally:
         run.close()
@@ -414,6 +427,25 @@ def test_refill_reaches_a_late_influxdb(driver, tmp_path, binding):
         log = '\n'.join(run.station.log_lines())
         assert log.count('InfluxDB does not answer') == 1
         assert log.count('InfluxDB answers again') == 1
+    finally:
+        run.close()
+
+
+def test_weewx_stops_while_the_loop_file_is_written(driver, tmp_path):
+    """weewxd stops by raising an exception wherever it is. The writer caught it, and WeeWX ran
+    on. A pipe nobody reads, in the place of the writer's temporary file, holds it there."""
+    run = Run(tmp_path, driver)
+    try:
+        run.board.run(START + 600)
+        run.start()
+        run.live(30)
+        before = run.station.feed_time()
+        os.mkfifo(run.station.feed + '.tmp')
+        run.board.run(run.board.now + 10)
+        time.sleep(1)
+        assert run.station.feed_time() == before      # it is held
+        run.station.stop()
+        assert 'failed to write' not in '\n'.join(run.station.log_lines())
     finally:
         run.close()
 

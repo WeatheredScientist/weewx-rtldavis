@@ -116,6 +116,11 @@ Two outputs are the project's contract with anything that reads it, specified in
   as a WeeWX extension, patched for Python 3.12+ and verified TLS:
   [extensions/influx](extensions/influx/README.md).
 
+A third extension works on the way in: [extensions/readingqc](extensions/readingqc/README.md)
+refuses single readings that jump too far, from any WeeWX driver. It is new and tested on one
+station and a simulated one. Behind this image's own driver it does nothing, because the driver
+has its own checks.
+
 They were built for the Eagle Hunt Weather dashboard, and nothing in them is specific to it.
 
 ## Pressure

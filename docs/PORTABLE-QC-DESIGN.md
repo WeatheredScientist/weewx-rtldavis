@@ -1,6 +1,7 @@
 # Design: bad-reading checks for any WeeWX driver
 
-**Status:** Accepted (owner, 2026-12-25) as DEC-0272 (S248, Opus 5.6). Not built; S249 builds it.
+**Status:** Accepted (owner, 2026-12-25) as DEC-0272 (S248, Opus 5.6). Built S249 as `extensions/readingqc/`, version 1.0.0
+(DEC-0273, §13). Not released, not in our image, not in prod.
 **Issue:** #475. **Why now:** DEC-0266, the Heltec board has no wind check that we could find.
 
 **Recommendation:** ship a third extension, `readingqc`, beside `loopjson` and `influx`. It refuses single readings that jump
@@ -229,3 +230,37 @@ Publishing is a separate yes. Installing turns it on.
 - **Hold a packet until the next one confirms it:** a WeeWX service cannot.
 
 **Not decided:** whether the driver should take over the new step rule. It would save one good reading per false one. That is a prod change and needs its own decision.
+
+## 13. As built (S249, DEC-0273)
+
+`extensions/readingqc/reading_qc.py` 1.0.0, with `install.py`, `scripts/build_readingqc_zip.sh`, `scripts/prove_readingqc.sh` and
+`.github/workflows/readingqc.yml`. Its README is the user's page.
+
+**§10's tests, as run:**
+
+| # | Test | Result |
+|---|---|---|
+| 1 | The rules alone (`tests/test_reading_qc.py`, 84 tests) | pass |
+| 2 | Real WeeWX behind the simulated board (`tests/test_reading_qc_weewx.py`): every row of §1 | Each false reading is absent from the loop file, the loop and archive points and the database, and nothing else changed in 363 packets and 24 records. Run here on 5.0.0 and 5.6.0; CI runs 5.0.0 to 5.6.0 |
+| 3 | The same six hours, clean, with the service and without | 74 records, every loop file and every InfluxDB point identical; nothing refused |
+| 4 | Install before and after `loopjson`, reinstall over a broken order, uninstall | order right each time; the user's `[StdQC]` line and edited `[ReadingQC]` values survive |
+| 5 | Behind `user.rtldavis` | binds nothing; with `sensor_qc = false` it is active (stand-in and real WeeWX) |
+| 6 | The 11 logged days through the real code | no real reading refused: 238,558 wind, 59,520 temperature, 12,194 humidity, 11,907 UV, 59,610 rain as sent; none as a board would send them at 10 s (91,793 packets) or 30 s (30,592) |
+
+The stand-in board now sends its last temperature, humidity, solar and UV reading again in every cycle, as §3 says the board does, and takes
+false readings (`tests/uwn_sim/board.py`).
+
+**Where the build differs from, or adds to, the text above:**
+
+- **Wind chill and apparent temperature also go with refused wind** (§6 listed them only with temperature and humidity). A station's own wind chill
+  from a false 116 mph wind would otherwise be published.
+- **A live value outside `[[Limits]]` counts as false for its record,** like a step refusal that proved false (§4 named only the step).
+- **Only a refused reading above the accepted one is compared with the record's gust** (§4). A false low wind cannot raise a record's highest.
+- **`rainRate` after refused rain is not empty:** WeeWX works out its own rate from the rain that passed (stock `rainRate = prefer_hardware`). Measured:
+  0.2 in/h where the board said 0.21.
+- **The clock:** times are compared without their sign. A step back of more than 300 s starts a field again; a smaller one changes nothing.
+- **Settings:** a deleted line gives its default back, and `off` turns one off. A field the user adds waits 120 s on a repeated number, like temperature.
+- **"Refilled"** means no live packet fell inside the record's period.
+- **Where the file lives:** `extensions/readingqc/reading_qc.py`, not the repository root, so the image's build never sees it.
+
+**Still open:** a real board, a station other than Davis, and whether our driver should take over the step rule (§12).
