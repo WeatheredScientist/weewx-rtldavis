@@ -32,6 +32,8 @@ class Run:
         def on_step(t, sent):
             if sent:
                 self.station.wait('loop file at %d' % t, lambda: self.station.feed_time() == t)
+                # and until WeeWX is done with the packet, or the clock moves under it
+                self.station.wait('packet %d finished' % t, lambda: self.station.done_time() == t)
                 self.stretches[-1].append((t, self.station.read_feed(), self.board.loops[-1]))
         self.board.run(self.board.now + seconds, on_step)
 
