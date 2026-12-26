@@ -67,6 +67,7 @@ COPY patch/rtldavis-burstgate.patch /tmp/rtldavis-burstgate.patch
 COPY patch/rtldavis-timegate.patch /tmp/rtldavis-timegate.patch
 COPY patch/rtldavis-devsel.patch /tmp/rtldavis-devsel.patch
 COPY patch/rtldavis-reanchor.patch /tmp/rtldavis-reanchor.patch
+COPY patch/rtldavis-missdiag.patch /tmp/rtldavis-missdiag.patch
 
 RUN curl -fsSL -o /tmp/src.tgz \
     "https://github.com/weewx-contrib/weewx-rtldavis/raw/${RTLDAVIS_SRC_COMMIT}/src.tgz" && \
@@ -108,6 +109,11 @@ RUN curl -fsSL -o /tmp/src.tgz \
     echo "reanchor (DEC-0265): the schedule is kept on timegate.Now(), not the host's clock, and two off-schedule frames that agree move it; main.go must call timegate.Now 3 times and timegate.Judge once, and read the host's clock only to seed rand:" && \
     test "$(grep -c 'timegate\.Now()' main.go)" = "3" && test "$(grep -c 'timegate\.Judge(' main.go)" = "1" && \
     test "$(grep -c 'time\.Now()' main.go)" = "1" && test "$(grep -c 'timegate\.Off(' main.go)" = "0" && \
+    patch -p1 --batch --forward < /tmp/rtldavis-missdiag.patch && \
+    echo "missdiag (DEC-0267, DEC-0268): a missed slot is measured, and a frame too soon after a real one is dropped; main.go must have missT on 9 lines and rxH on 4, and ask timegate.JudgeSince once, never Judge:" && \
+    test "$(grep -c 'missT' main.go)" = "9" && test "$(grep -c 'rxH' main.go)" = "4" && \
+    test "$(grep -c 'timegate\.JudgeSince(' main.go)" = "1" && test "$(grep -c 'timegate\.Judge(' main.go)" = "0" && \
+    test -f missdiag/missdiag.go && test -f missdiag/health.go && \
     GOBIN=/usr/local/bin go install -buildvcs=false -v .
 
 #--------------------------------------------

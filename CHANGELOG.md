@@ -6,6 +6,14 @@ under [Pre-S16].
 
 ---
 
+## [S246] — 2026-12-25 — The log says why a packet was missed (DEC-0267 to DEC-0269). No prod change
+
+- A seventh decoder patch, `patch/rtldavis-missdiag.patch`, measures signal power at each miss. The driver logs one line a miss, `Missed a packet: <cause>`. A stall or drought line now says whether samples kept arriving; it no longer calls every stall "RF class".
+- The same patch closes the hole in the time gate: a noise frame within half a period after a real one is dropped. On the whole decoder with a stand-in dongle, it cost a re-sync before and costs nothing now.
+- DEC-0269: two rules added to the design. Interference longer than half a second is an "overlap", not "nothing heard"; a station always near the limit is "weak", not "garbled".
+- Not proven: the CPU cost in prod. On the Mac it is about 11% more decoding work, where the prototype said 6%.
+- Two Heltec boards are ordered (V4.3 R2 and R8); `BOOT.md` said the board was not bought.
+
 ## [S245] — 2026-12-25 — Why a packet is missed: design (DEC-0267), and a hole in the time gate (DEC-0268). No code or prod change
 
 - `docs/MISS-CAUSE-DESIGN.md`: the decoder will measure signal power at each miss and the driver will name the cause. Accepted, not built. Idea from jbonzey's weewx-rxprobe.
@@ -18,18 +26,3 @@ under [Pre-S16].
 - DEC-0266 changes DEC-0261's framing: our offer is everything after the receiver, and the board is supported once its WeeWX half passes. The radio comparison still runs, with its pass marks unchanged, and decides only whether the board is still called experimental.
 - The board's WeeWX half no longer waits for the Pi's stage 1. Our two extensions also run against a simulated board, without waiting for a real one.
 - The plan is reordered (`docs/ROADMAP.md`): the portable checks (#475) join it, because no wind check was found in the board's firmware (read at 4.1.17, not run).
-
-## [S243] — 2026-12-25 — v2.9.0 published
-
-- Promoted to `main` (#722), tags `v2.9.0` and `prod-baseline-20261225`, GitHub release, Hub `:v2.9.0` joined multi-arch (`16ac3c1e…`), `:latest` moved to it (owner's yes). The release stayed a draft until the Hub tag existed.
-- The InfluxDB uploader extension is released as `influx-v0.20+ws.4`; its last release was `ws.2`. The install line in `extensions/influx/README.md` names it.
-- The stray Docker Hub repo `weewx-rtldavisatest` is still gone.
-
-## [S243] — 2026-12-25 — v2.9.0 in prod
-
-- `ops/restart_release.sh v2.9.0 --go` at 12:15 PM ET, GREEN on its first run: image `d25a20a2…`, driver `0.20+ws.15` (sha `e5abfd6c…`), `influx.py` `0.20+ws.4`. Two archive records missed (12:16, 12:17). DEC-0265's build guard passed. Rollback `:v2.8.0-prod-pre-v2.9.0`.
-
-## [S243] — 2026-12-25 — v2.9.0 release PR
-
-- Bump to v2.9.0, driver `0.20+ws.15`, `influx.py` `0.20+ws.4`. *Why 2.9.0:* a minor release; a loop packet's wind can now be empty while a sharp rise is checked (DEC-0259), and `rxCheckPercent` counts each miss in its own record (DEC-0264). No edit needed for an existing config. Also carries DEC-0265's decoder patch. `docs/RELEASE-NOTES-NEXT.md` is the draft.
-- README's version table named the loop writer as 1.1.0; it is 1.2.0.

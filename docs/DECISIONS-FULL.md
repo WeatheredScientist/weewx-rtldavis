@@ -15010,3 +15010,38 @@ Once synced, the decoder drops a frame that arrives less than half a loop period
 
 - **A tighter tolerance** (DEC-0229's open idea): shrinks the hole and does not close it.
 - **Leave it:** about 3 records every month or two. The fix is a few lines and ships with DEC-0267's patch.
+
+## DEC-0269 — Two more rules for naming a miss: a raised noise is an overlap, and a faint station is weak (S246)
+
+**Status:** Accepted (owner's "Fix both" in chat, 2026-12-25); built S246 with DEC-0267 and DEC-0268, for the next release · **Date:** 2026-12-25 (S246, Opus 5.6) · **Changes:** DEC-0267 (its table of causes) · **Design:** `docs/MISS-CAUSE-DESIGN.md` §3, §4
+
+### Decision
+
+1. **Noise 6 dB or more over the channel's usual noise is an "overlap".** `miss_diag` gets one more field, `floor`: that channel's usual noise, the median of its last 15 visits.
+2. **A slot less than 12 dB over the noise is "weak",** also when that is this station's usual level.
+
+Both numbers are starting values in the driver. Changing them needs no new decoder.
+
+### Why
+
+- Building the synthetic test found two cases DEC-0267's rules name wrongly.
+- Interference longer than half a second fills the time the noise is measured in, so it raises the noise it is compared with. The rules said "nothing heard" 400 times of 400: they blamed the station for another device. With rule 1, all 200 misses at each of two interferer strengths are "overlap".
+- A station always near the decoding limit is never far below its own usual level, so its misses were "garbled". That is the new user with a poor antenna, the person DEC-0267 is for. With rule 2, 53 of 53 are "weak".
+
+### Built as designed, with these choices
+
+- The time-gate fix keeps its own memory of the last accepted frame, because the gate's existing one also moves on a miss. A dropped frame still becomes the candidate for DEC-0265's re-anchor rule.
+- "Samples lost" needs 1,344 samples missing since the last accepted frame (5 ms, one packet). The timing itself wanders by 1 to 2 ms.
+- A slot outside the kept samples prints `-`, and the driver says "not measured" instead of guessing.
+- With no `rx_stats` line, the stall label says so: the decoder was stopped, or was built without it.
+- The clipping count reads every seventh byte. Reading all of them doubled the cost.
+
+### Not proven
+
+- **CPU.** On the Mac the patch adds 0.32 µs to 2.8 µs a block, about 11% of the decoding work; the prototype said 6%. The mark is under 10% of the decoder's CPU in prod, which also includes reading the stick. It is measured after the release.
+- **Real interference.** The test's interferer is invented. The 90% mark in prod decides.
+
+### Alternatives considered
+
+- **Build DEC-0267's table as written:** both cases get a wrong or empty name, and the first misleads.
+- **Measure the noise over a longer time:** a longer interferer would still raise it, and the decoder would keep more samples.

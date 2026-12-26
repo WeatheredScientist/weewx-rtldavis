@@ -172,6 +172,11 @@
 #   2026-12-25  DEC-0265: logs Go's `reanchor packet:` line, written when the time gate
 #               moves the schedule to two off-schedule frames that agree. Log only.
 #   2026-12-25  ws.14 -> ws.15 for the v2.9.0 release.
+#   2026-12-25  DEC-0267/0269 (no version bump until the next release): names the cause of
+#               each missed packet from Go's `miss_diag:` line, and labels a stall or
+#               drought from Go's `rx_stats:` line. The ws.5 labels were wrong: a decoder
+#               that prints and then goes silent has lost its samples or was stopped; a
+#               deaf one prints a hop every 149 s (transmitter IDs 1 to 5, US).
 #
 #   Full narrative, rationale and upstreaming status: CHANGES-FROM-UPSTREAM.md.
 #   Some of these fixes are offered upstream; this fork ships them in the meantime.
@@ -542,6 +547,97 @@ def parse_burst_line(line):
     kind = {"duplicate packet": "duplicate", "burst copy": "copy",
             "burst conflict": "conflict"}[m.group(1)]
     return kind, int(m.group(2))
+
+
+# Go's `miss_diag:` line, one per missed packet (DEC-0267). Levels are dB, `at` and `len`
+# ms, `short` samples; "-" is a value Go could not measure.
+_MISS_DIAG = re.compile(
+    r"miss_diag: id=(\d+) ch=(\d+) "
+    + " ".join(r"%s=(-|-?\d+(?:\.\d+)?)" % _f
+               for _f in ("noise", "floor", "usual", "slot", "burst", "at", "len", "short"))
+    + r"\s*$")
+
+# Starting values from synthetic packets (docs/MISS-CAUSE-DESIGN.md), not from the air.
+MISS_SHORT_SAMPLES = 1344   # one packet, 5 ms; the timing itself wanders by 1 to 2 ms
+MISS_NOISE_RISE_DB = 6.0    # noise this far over the channel's usual noise is a signal
+MISS_BURST_DB = 4.0         # a burst stands this far over the noise (Go's BurstDB)
+MISS_LONG_MS = 7.7          # longer than any packet (a packet measures 5.7 to 6.7 ms)
+MISS_STRONG_DB = 3.0        # this far over the transmitter's usual level is not our packet
+MISS_FADE_DB = 10.0         # this far under the usual level is a fade
+MISS_WEAK_DB = 12.0         # under this over the noise a packet may not decode at any time
+
+
+def parse_miss_diag(line):
+    """Parse Go's `miss_diag:` line into a dict (None for a value it could not measure),
+    or return None for any other line. Pure function -- tests/test_miss_cause.py."""
+    m = _MISS_DIAG.search(line)
+    if m is None:
+        return None
+    d = {'id': int(m.group(1)), 'ch': int(m.group(2))}
+    for i, key in enumerate(("noise", "floor", "usual", "slot", "burst", "at", "len", "short")):
+        v = m.group(i + 3)
+        d[key] = None if v == "-" else float(v)
+    return d
+
+
+def miss_cause(d):
+    """Name the cause of one missed packet from parse_miss_diag's numbers (DEC-0267).
+
+    The order matters: lost samples make every other number unsafe, and a raised noise
+    hides any burst under it. "overlap" means something else was on the channel; it
+    cannot tell whether our packet was there too.
+    """
+    if d['short'] is not None and d['short'] >= MISS_SHORT_SAMPLES:
+        return "samples lost"
+    if (d['noise'] is not None and d['floor'] is not None
+            and d['noise'] - d['floor'] >= MISS_NOISE_RISE_DB):
+        return "overlap"        # interference longer than half a second (DEC-0269)
+    if None in (d['noise'], d['usual'], d['slot'], d['burst'], d['len']):
+        return "not measured"
+    if d['burst'] - d['noise'] < MISS_BURST_DB:
+        return "nothing heard"
+    if d['slot'] - d['noise'] < MISS_BURST_DB:
+        return "another device only"
+    if d['len'] > MISS_LONG_MS or d['burst'] > d['usual'] + MISS_STRONG_DB:
+        return "overlap"
+    if d['slot'] <= d['usual'] - MISS_FADE_DB or d['slot'] - d['noise'] < MISS_WEAK_DB:
+        return "weak"           # the second half: a station always near the limit (DEC-0269)
+    return "garbled"
+
+
+_RX_STATS = re.compile(
+    r"rx_stats: samples=(\d+) expected=(\d+) gap_ms=(\d+) late_ms=(-?\d+) clip=(\d+(?:\.\d+)?)%\s*$")
+
+RX_STATS_MAX_AGE_S = 90     # Go prints one every 60 s
+RX_LATE_MS = 1000           # its timer ran this late: the process or the host was stopped
+RX_FULL_SHARE = 0.95        # under this share of the samples, some are being lost
+
+
+def parse_rx_stats(line):
+    """Parse Go's once-a-minute `rx_stats:` line (DEC-0267) into a dict, or return None."""
+    m = _RX_STATS.search(line)
+    if m is None:
+        return None
+    return {'samples': int(m.group(1)), 'expected': int(m.group(2)),
+            'gap_ms': int(m.group(3)), 'late_ms': int(m.group(4)), 'clip': float(m.group(5))}
+
+
+def silence_label(rx, age_s):
+    """Say what a silence is, from the last rx_stats line and its age in seconds.
+
+    RX is parse_rx_stats's dict, or None when this decoder has printed none. Go prints the
+    line from its own goroutine, so it goes on when the samples stop. Pure function.
+    """
+    if rx is None:
+        return "no rx_stats line from this decoder: stopped, or built without it"
+    if age_s > RX_STATS_MAX_AGE_S:
+        return "last rx_stats line is %d s old: decoder or host stopped" % age_s
+    if rx['late_ms'] >= RX_LATE_MS:
+        return "rx_stats ran %.1f s late: decoder or host was stopped" % (rx['late_ms'] / 1000.0)
+    if rx['samples'] < RX_FULL_SHARE * rx['expected']:
+        return ("%d%% of the samples arrive: dongle or USB"
+                % (100 * rx['samples'] // rx['expected']))
+    return "samples arrive in full: deaf, no station heard"
 
 
 def dedup_key(data):
@@ -1590,12 +1686,12 @@ class ProcManager():
     # reset by ANY parsed line including hop-only packets:
     #   - stall raise fires only on TOTAL child silence -> diagnose mute vs not
     #   - hop packets flowing while nothing decodes never trips it -> drought
+    # The label comes from silence_label() (DEC-0267): output before the silence never
+    # meant RF.
     @staticmethod
-    def stall_diagnosis(raw_lines, hop_pkts):
-        klass = ("child mute -- process/USB class" if raw_lines == 0
-                 else "child emitting -- RF class")
+    def stall_diagnosis(raw_lines, hop_pkts, label):
         return ("STALL DIAGNOSIS: raw_stderr_lines=%d hop_packets=%d since "
-                "last data packet -> %s" % (raw_lines, hop_pkts, klass))
+                "last data packet -> %s" % (raw_lines, hop_pkts, label))
 
     DROUGHT_S = 300
 
@@ -2659,6 +2755,19 @@ class RtldavisDriver(weewx.drivers.AbstractDevice, weewx.engine.StdService):
         self._write_hotswap_ack(settings, "applied", gap)
         return True
 
+    # Go's last rx_stats line and when it was read (DEC-0267); None until this decoder
+    # prints one.
+    _rx_stats = None
+    _rx_stats_at = 0
+
+    def _note_rx_stats(self, _line):
+        _rx = parse_rx_stats(_line)
+        if _rx is not None:
+            self._rx_stats, self._rx_stats_at = _rx, int(time.time())
+
+    def _silence_label(self, now):
+        return silence_label(self._rx_stats, now - self._rx_stats_at)
+
     def _tally_stderr_line(self, _line):
         """Book one raw Go stderr line into this archive period's counters
         and debug sample; summarized by _update_summaries()."""
@@ -2695,6 +2804,12 @@ class RtldavisDriver(weewx.drivers.AbstractDevice, weewx.engine.StdService):
             else:
                 self.stats['burst_' + _burst[0]] += 1
                 loginf("Go burst gate dropped a frame: %s" % _line.strip())
+        self._note_rx_stats(_line)
+        _miss = parse_miss_diag(_line)
+        if _miss is not None:
+            # DEC-0267: one line per missed packet, with Go's numbers so a cause can be
+            # judged again later.
+            loginf("Missed a packet: %s (%s)" % (miss_cause(_miss), _line[_line.index("id="):].strip()))
         if "dongle: " in _line:
             # DEC-0235: which dongle the decoder opened (once per start), a warning
             # when the choice could change, or why it could not open one.
@@ -2748,6 +2863,7 @@ class RtldavisDriver(weewx.drivers.AbstractDevice, weewx.engine.StdService):
             if self._maybe_hotswap():
                 time_last_received = time_last_data = int(time.time())
                 raw_since_data = hop_since_data = 0
+                self._rx_stats = None
                 stall_timeout = HOTSWAP_GRACE_S
                 continue
             # the stalled timeout must be greater than the init period, so it
@@ -2764,22 +2880,24 @@ class RtldavisDriver(weewx.drivers.AbstractDevice, weewx.engine.StdService):
                 dbg_parse(1, "Number of transmitters: %s, store freqError data for transmitter with ID=%s" % (self.tr_count, new_transm_to_store))
             self.transm_to_store = new_transm_to_store
             if _now - time_last_received > stall_timeout:
-                # Classify before raising (S73, ws.5): raw_since_data == 0
-                # means the child went totally mute (process/USB class);
-                # anything else means it was emitting but nothing decoded.
-                logerr(ProcManager.stall_diagnosis(raw_since_data,
-                                                   hop_since_data))
-                for _dw in self._mgr.drain_stderr(10):
+                # Classify before raising (S73, ws.5; the label is DEC-0267's).
+                # The tail is read first: after a pause of the whole host it can
+                # hold the rx_stats line that says so.
+                _tail = self._mgr.drain_stderr(10)
+                for _dw in _tail:
+                    self._note_rx_stats(_dw)
+                logerr(ProcManager.stall_diagnosis(raw_since_data, hop_since_data,
+                                                   self._silence_label(_now)))
+                for _dw in _tail:
                     loginf("STALL DIAGNOSIS stderr tail: %s" % _dw)
                 raise weewx.WeeWxIOError("rtldavis process stalled")
             if ProcManager.drought_due(_now, time_last_data, drought_logged,
                                        ProcManager.DROUGHT_S):
                 drought_logged = _now
                 loginf("DATA DROUGHT: raw_stderr_lines=%d hop_packets=%d "
-                       "since last data packet %ds ago -- receiver alive, "
-                       "nothing decoding (RF-quiet class)"
+                       "since last data packet %ds ago -- decoder alive; %s"
                        % (raw_since_data, hop_since_data,
-                          _now - time_last_data))
+                          _now - time_last_data, self._silence_label(_now)))
             # program main.go writes its data to stderr
             for lines in self._mgr.get_stderr():
                 for _line in lines:

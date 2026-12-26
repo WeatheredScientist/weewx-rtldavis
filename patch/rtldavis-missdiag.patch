@@ -1,0 +1,568 @@
+From: weewx-rtldavis (WeatheredScientist fork)
+Subject: rtldavis: measure why a packet was missed, and close a hole in the time gate
+
+DEC-0267, DEC-0268 and DEC-0269 (S245, S246).  Design: docs/MISS-CAUSE-DESIGN.md.
+
+1. Measurement (DEC-0267, DEC-0269).  The decoder says that a packet was missed,
+   never why.  The new missdiag package takes the power of the filtered samples
+   Demodulate already computes, in steps of 128 samples (0.48 ms), keeps about the
+   last second, and prints:
+
+     miss_diag:   after each `packet missed`: the noise, the noise this channel
+                  usually has, how strong this transmitter usually is on it, the
+                  level in the expected slot, the strongest burst within 20 ms with
+                  its offset and length, and the samples missing by the clock
+     rx_stats:    once a minute: samples read against expected, the longest gap
+                  between two blocks, how late the timer ran, the share of clipped
+                  samples.  From a goroutine of its own, so it keeps printing when
+                  the samples stop and the main loop blocks
+     chan_stats:  once an hour, per transmitter: usual level and noise by channel
+
+   The slot is counted in samples from the last accepted frame.  Nothing here is
+   read by any accept, drop or hop decision.  The driver names the cause.
+
+2. The time gate (DEC-0268).  It measured a frame to the nearest slot of the
+   schedule.  For 100 ms after a real frame that is the slot just used, so a noise
+   frame there passed.  The decoder had hopped already: it booked the noise on the
+   next channel and stayed one hop ahead of the station for 51 misses and a re-init,
+   3 to 4 minutes.  A frame that comes less than half a loop period after the last
+   accepted frame of its transmitter is now dropped, counted and logged like any
+   off-schedule frame.  None of 272,294 accepted frames in ten logged days came that
+   soon.  -tolerance 0 turns this off with the rest of the gate.
+
+tests/test_missdiag_patch.py audits every line this patch adds to or removes from
+main.go, runs the Go tests, and runs the whole program against a stand-in for the
+dongle (tests/go/fakedongle.go), with and without this patch.
+
+Applies AFTER the other six patches (dupgate, crcstats, burstgate, timegate, devsel,
+reanchor), to the rtldavis source bundled in src.tgz.
+
+--- a/missdiag/health.go
++++ b/missdiag/health.go
+@@ -0,0 +1,74 @@
++package missdiag
++
++import (
++	"fmt"
++	"sync"
++	"time"
++)
++
++// Health watches the sample stream. The decoder's main loop stops when the samples do,
++// so its report comes from a goroutine of its own (DEC-0267): a silence in the log then
++// says whether samples kept arriving, stopped, or the whole process was stopped.
++type Health struct {
++	mu      sync.Mutex
++	fs      int64
++	since   int64 // ns, start of this interval
++	samples int64
++	looked  int64 // bytes looked at for clipping
++	clipped int64 // of those, at either end of the 8-bit range
++	last    int64 // ns, last block
++	gap     int64 // ns, longest time between two blocks this interval
++}
++
++func NewHealth(fs int, now int64) *Health {
++	return &Health{fs: int64(fs), since: now, last: now}
++}
++
++// clipStride: every 7th byte is looked at, I and Q in turn. That is 77,000 a second,
++// plenty for a share, at a seventh of the work.
++const clipStride = 7
++
++// Block records one block of raw 8-bit I/Q read at now.
++func (h *Health) Block(raw []byte, now int64) {
++	looked, clipped := int64(0), int64(0)
++	for i := 0; i < len(raw); i += clipStride {
++		looked++
++		if raw[i] == 0 || raw[i] == 255 {
++			clipped++
++		}
++	}
++	h.mu.Lock()
++	h.samples += int64(len(raw) / 2)
++	h.looked += looked
++	h.clipped += clipped
++	h.gap = max(h.gap, now-h.last)
++	h.last = now
++	h.mu.Unlock()
++}
++
++// Report describes the interval that ends now and starts the next one. late is how
++// long after its due time the report runs. A gap still open counts.
++func (h *Health) Report(now, late int64) string {
++	h.mu.Lock()
++	defer h.mu.Unlock()
++	expected := (now - h.since) / 1000 * h.fs / 1000000
++	gap := max(h.gap, now-h.last)
++	clip := 0.0
++	if h.looked > 0 {
++		clip = 100 * float64(h.clipped) / float64(h.looked)
++	}
++	line := fmt.Sprintf("rx_stats: samples=%d expected=%d gap_ms=%d late_ms=%d clip=%.2f%%",
++		h.samples, expected, gap/int64(time.Millisecond), late/int64(time.Millisecond), clip)
++	h.since, h.samples, h.looked, h.clipped, h.gap = now, 0, 0, 0, 0
++	return line
++}
++
++// Run prints a report every `every`, for the life of the program.
++func (h *Health) Run(every time.Duration, clock func() int64, print func(string)) {
++	for {
++		due := clock() + int64(every)
++		time.Sleep(every)
++		now := clock()
++		print(h.Report(now, now-due))
++	}
++}
+--- a/missdiag/missdiag.go
++++ b/missdiag/missdiag.go
+@@ -0,0 +1,281 @@
++package missdiag
++
++// Added by the weewx-rtldavis project (WeatheredScientist): why was a packet missed?
++// DEC-0267 and DEC-0269, docs/MISS-CAUSE-DESIGN.md. MEASUREMENT ONLY.
++//
++// The decoder says that a packet was missed, never why. Tracker keeps the power of
++// the filtered samples, in steps of 128 samples (0.48 ms), for about the last second.
++// When a slot passes with no packet it describes that slot in numbers: the noise,
++// how strong this transmitter usually is on this channel, how strong the slot was,
++// and the strongest burst near it. The driver turns the numbers into a cause, so a
++// rule can change without a new decoder.
++//
++// It is write-only with respect to the receive path, like crcstat: every method
++// returns text for the log or nothing. tests/test_missdiag_patch.py pins that nothing
++// here decides what is accepted, dropped or hopped on.
++//
++// Levels are dB of the mean of |filtered sample|^2; full scale is about 0.
++
++import (
++	"fmt"
++	"math"
++	"sort"
++	"strings"
++)
++
++const (
++	Chunk   = 128 // samples per power step
++	BurstDB = 4.0 // a step this far over the noise belongs to a burst
++
++	slotChunks = 10  // steps wholly inside a packet, from the second one on
++	nearMs     = 20  // how far from the slot a burst is looked for
++	settle     = 20  // steps ignored after a hop: the tuner is still moving
++	minNoise   = 100 // steps needed before a noise figure is given
++	history    = 15  // visits behind a channel's usual level
++	maxID      = 8
++	maxChan    = 64
++)
++
++// recent holds the last few values of one quantity; its median is the "usual" one.
++type recent struct {
++	v [history]float64
++	n int
++}
++
++func (r *recent) add(x float64) {
++	r.v[r.n%history] = x
++	r.n++
++}
++
++func (r *recent) median() (float64, bool) {
++	n := min(r.n, history)
++	if n == 0 {
++		return 0, false
++	}
++	return median(r.v[:n]), true
++}
++
++// anchor is a transmitter's last accepted frame. Slots are counted from it in
++// samples, so no clock decides where a slot is.
++type anchor struct {
++	start   int64 // sample at which the frame's lead-in began
++	time    int64 // ns, the decoder's clock when it was accepted
++	samples int64 // samples read by then
++	ok      bool
++}
++
++type Tracker struct {
++	fs      int64
++	origin  int64     // what to take off a burstgate position to get the lead-in's first sample
++	ring    []float64 // power per step; step k is at k % len(ring)
++	n       int64     // steps so far
++	hop     int64     // first step on the current channel
++	last    [maxID]anchor
++	level   [maxID][maxChan]recent
++	noise   [maxChan]recent
++	every   int64
++	printed int64
++}
++
++// New makes a tracker. bufferLength and leadIn (samples) turn a frame's position, as
++// burstgate counts it, into the sample its transmission began at. extraMs is how much
++// later than usual the decoder gives a slot up (-ex); the ring grows by it. everyNs is
++// the time between two ChanStats reports.
++func New(fs, bufferLength, leadIn, extraMs int, everyNs int64) *Tracker {
++	return &Tracker{
++		fs:     int64(fs),
++		origin: int64(bufferLength + leadIn),
++		ring:   make([]float64, (fs+fs*max(extraMs, 0)/1000)/Chunk),
++		every:  everyNs,
++	}
++}
++
++// Feed takes the filtered samples of one block.
++func (t *Tracker) Feed(filtered []complex128) {
++	for ; len(filtered) >= Chunk; filtered = filtered[Chunk:] {
++		sum := 0.0
++		for _, z := range filtered[:Chunk] {
++			sum += real(z)*real(z) + imag(z)*imag(z)
++		}
++		t.ring[t.n%int64(len(t.ring))] = sum / Chunk
++		t.n++
++	}
++}
++
++// Hopped tells the tracker that the decoder has asked for another channel.
++func (t *Tracker) Hopped() {
++	t.hop = t.n + settle
++}
++
++// steps returns the power of steps from..to-1, or nil if any is not in the ring.
++func (t *Tracker) steps(from, to int64) []float64 {
++	if from < 0 || from < t.n-int64(len(t.ring)) || to > t.n || from >= to {
++		return nil
++	}
++	out := make([]float64, 0, to-from)
++	for k := from; k < to; k++ {
++		out = append(out, t.ring[k%int64(len(t.ring))])
++	}
++	return out
++}
++
++// floor is the noise on the current channel: the median step since the hop, for at
++// most the length of the ring. A packet is 13 steps, so it does not move the median.
++func (t *Tracker) floor() (float64, bool) {
++	from := max(t.hop, t.n-int64(len(t.ring)), 0)
++	s := t.steps(from, t.n)
++	if len(s) < minNoise {
++		return 0, false
++	}
++	return db(median(s)), true
++}
++
++// inside returns the first step that lies wholly inside a frame starting at sample start.
++func inside(start int64) int64 {
++	return (start+Chunk-1)/Chunk + 1
++}
++
++// Accept records an accepted frame: transmitter id, channel, its position as burstgate
++// counts it, and the decoder's clock.
++func (t *Tracker) Accept(id, ch int, pos, now int64) {
++	if id < 0 || id >= maxID || ch < 0 || ch >= maxChan {
++		return
++	}
++	a := anchor{start: pos - t.origin, time: now, samples: t.n * Chunk, ok: true}
++	t.last[id] = a
++	k := inside(a.start)
++	if s := t.steps(k, k+slotChunks); s != nil {
++		t.level[id][ch].add(db(median(s)))
++	}
++	if n, ok := t.floor(); ok {
++		t.noise[ch].add(n)
++	}
++}
++
++// usual is the median level of this transmitter's last packets on this channel, or,
++// on a channel it was never heard on, the median over the channels it was heard on.
++func (t *Tracker) usual(id, ch int) (float64, bool) {
++	if v, ok := t.level[id][ch].median(); ok {
++		return v, true
++	}
++	return across(t.level[id][:])
++}
++
++// usualNoise is the median noise at this channel's last accepted packets, or, on a
++// channel nothing was heard on, the median over the others. Interference that lasts
++// longer than half the ring raises `noise` itself, and only this shows it (DEC-0269).
++func (t *Tracker) usualNoise(ch int) (float64, bool) {
++	if v, ok := t.noise[ch].median(); ok {
++		return v, true
++	}
++	return across(t.noise[:])
++}
++
++func across(r []recent) (float64, bool) {
++	var all []float64
++	for i := range r {
++		if v, ok := r[i].median(); ok {
++			all = append(all, v)
++		}
++	}
++	if len(all) == 0 {
++		return 0, false
++	}
++	return median(all), true
++}
++
++// Miss describes the slot of transmitter id on channel ch that has just been given up.
++// period is its loop period, visit the time the slot was due, now the time, all in ns
++// on the decoder's clock. visit only says how many periods have passed; the slot is
++// then found by counting samples. A field that cannot be measured is "-".
++//
++//	noise  the median level since the hop
++//	floor  the noise this channel usually has
++//	usual  this transmitter's usual level on this channel
++//	slot   the median level inside the expected packet
++//	burst  the strongest step within 20 ms of the slot
++//	at     where that burst starts, ms from the start of the slot
++//	len    how long it stays BurstDB over the noise, ms
++//	short  samples missing since the last accepted frame, by the clock
++func (t *Tracker) Miss(id, ch int, period, visit, now int64) string {
++	if id < 0 || id >= maxID || ch < 0 || ch >= maxChan || !t.last[id].ok || period <= 0 {
++		return fmt.Sprintf("miss_diag: id=%d ch=%d noise=- floor=- usual=- slot=- burst=- at=- len=- short=-", id, ch)
++	}
++	a := t.last[id]
++	short := int64(math.Round(float64(now-a.time)*float64(t.fs)/1e9)) - (t.n*Chunk - a.samples)
++	noise, haveNoise := t.floor()
++	quiet, haveQuiet := t.usualNoise(ch)
++	usual, haveUsual := t.usual(id, ch)
++
++	periods := (visit - a.time + period/2) / period
++	start := a.start + int64(math.Round(float64(periods)*float64(period)*float64(t.fs)/1e9))
++	k := inside(start)
++	near := int64(nearMs) * t.fs / 1000 / Chunk
++	slot, burst, at, length := "-", "-", "-", "-"
++	if in := t.steps(k, k+slotChunks); in != nil {
++		slot = num(db(median(in)), true)
++	}
++	if w := t.steps(k-near, k+slotChunks+near); w != nil && haveNoise {
++		top := 0
++		for i := range w {
++			if w[i] > w[top] {
++				top = i
++			}
++		}
++		lo, hi := top, top // the burst is lo..hi-1
++		for lo > 0 && db(w[lo-1])-noise > BurstDB {
++			lo--
++		}
++		for hi < len(w) && db(w[hi])-noise > BurstDB {
++			hi++
++		}
++		stepMs := 1000 * float64(Chunk) / float64(t.fs)
++		burst = num(db(w[top]), true)
++		at = fmt.Sprintf("%.1f", float64((k-near+int64(lo))*Chunk-start)*1000/float64(t.fs))
++		length = fmt.Sprintf("%.1f", float64(hi-lo)*stepMs)
++	}
++	return fmt.Sprintf("miss_diag: id=%d ch=%d noise=%s floor=%s usual=%s slot=%s burst=%s at=%s len=%s short=%d",
++		id, ch, num(noise, haveNoise), num(quiet, haveQuiet), num(usual, haveUsual), slot, burst, at, length, short)
++}
++
++// ChanStats returns one line per transmitter heard, once per `every`: for each channel
++// it was heard on, its usual level and the noise. The first call starts the clock.
++func (t *Tracker) ChanStats(now int64) (lines []string) {
++	if t.printed == 0 {
++		t.printed = now
++	}
++	if now-t.printed < t.every {
++		return nil
++	}
++	t.printed = now
++	for id := range t.level {
++		var parts []string
++		for ch := range t.level[id] {
++			if v, ok := t.level[id][ch].median(); ok {
++				n, have := t.noise[ch].median()
++				parts = append(parts, fmt.Sprintf("%d:%.1f/%s", ch, v, num(n, have)))
++			}
++		}
++		if len(parts) > 0 {
++			lines = append(lines, fmt.Sprintf("chan_stats: id=%d usual/noise %s", id, strings.Join(parts, ",")))
++		}
++	}
++	return lines
++}
++
++func num(v float64, ok bool) string {
++	if !ok {
++		return "-"
++	}
++	return fmt.Sprintf("%.1f", v)
++}
++
++func db(power float64) float64 {
++	return 10 * math.Log10(math.Max(power, 1e-12))
++}
++
++func median(v []float64) float64 {
++	w := append([]float64{}, v...)
++	sort.Float64s(w)
++	return w[len(w)/2]
++}
+--- a/timegate/timegate.go
++++ b/timegate/timegate.go
+@@ -15,6 +15,9 @@
+ // Modified again 2026-12-25 (DEC-0265, patch/rtldavis-reanchor.patch): the decoder's
+ // clock no longer follows steps of the host's clock, and two off-schedule frames
+ // that agree with each other move the schedule.
++//
++// Modified again 2026-12-25 (DEC-0268, patch/rtldavis-missdiag.patch): main.go asks
++// JudgeSince, which also drops a frame that comes too soon after a real one.
+ 
+ import "time"
+ 
+@@ -107,3 +110,26 @@
+ 	*cand = arrival
+ 	return Drop
+ }
++
++// TooSoon reports whether a frame at arrival comes less than half a loop period after
++// accepted, the arrival of the transmitter's last accepted frame (0 = none yet). A
++// tolerance of 0 or less turns it off with the rest of the gate.
++func TooSoon(arrival, accepted, period, tolerance int64) bool {
++	return tolerance > 0 && accepted != 0 && arrival-accepted < period/2
++}
++
++// JudgeSince is Judge with one rule in front of it (DEC-0268). Offset measures to the
++// nearest slot, and for `tolerance` after a real frame that is the slot just used, so a
++// noise frame there looks on schedule. The decoder has hopped by then: it would book
++// the noise on the next channel and stay a hop ahead of the station until a re-init.
++// No station sends twice within half a period, so such a frame is dropped.
++//
++// It becomes the candidate like any dropped frame, so a schedule that really moved to
++// just after a real frame is still followed from its second frame.
++func JudgeSince(accepted, offset, arrival int64, cand *int64, period, tolerance int64) Verdict {
++	if TooSoon(arrival, accepted, period, tolerance) {
++		*cand = arrival
++		return Drop
++	}
++	return Judge(offset, arrival, cand, period, tolerance)
++}
+--- a/main.go
++++ b/main.go
+@@ -47,6 +47,7 @@
+     "lheijst/rtldavis/burstgate"
+     "lheijst/rtldavis/timegate"
+     "lheijst/rtldavis/devsel"
++    "lheijst/rtldavis/missdiag"
+     "github.com/jpoirier/gortlsdr"
+ )
+ 
+@@ -58,15 +59,23 @@
+ // burst (#459, DEC-0223, patch/rtldavis-burstgate.patch).
+ // Modified again 2026-11-03: an arrival-time gate drops a frame that is off its
+ // transmitter's schedule (#536, DEC-0229, patch/rtldavis-timegate.patch).
++// Modified again 2026-12-25: the decoder measures why a packet was missed and how the
++// sample stream is doing (DEC-0267), and the time gate drops a frame that comes too
++// soon after a real one (DEC-0268, both patch/rtldavis-missdiag.patch).
+ 
+ const maxTr = 8
+ 
++// DEC-0267: how often the rx_stats line and the chan_stats lines are printed.
++const rxStatsEvery = 60 * time.Second
++const chanStatsEvery = 60 * time.Minute
++
+ var (
+     // program settings
+     ex                int            // -ex = extra loopTime in msex
+     dupWindow         int            // -dupwindow = ms below which an identical packet is a same-burst re-decode
+     tolerance         int            // -tolerance = ms a frame may sit off its transmitter's schedule once synced; 0 = off
+     gateCand          [maxTr]int64   // DEC-0265: arrival of the last frame the time gate dropped, per transmitter; 0 = none
++    chAccepted        [maxTr]int64   // DEC-0268: arrival of the last accepted frame, per transmitter; 0 = none. chLastVisits also moves on a miss
+     fc                int            // -fc = frequency correction for all channels
+     ppm               int            // -ppm = frequency correction of rtl dongle in ppm
+     gain              int            // -gain = tuner gain in tenths of a Db
+@@ -126,6 +135,8 @@
+     crcT              = crcstat.New(int64(100 * time.Millisecond), int64(60 * time.Second)) // #458 CRC-failure stats
+     lastRecTime       int64          // curTime of the last ACCEPTED packet (not of a dropped duplicate)
+     burstG            *burstgate.Gate // #459 burst gate (DEC-0223), set in main() from the packet config
++    missT             *missdiag.Tracker // DEC-0267: signal power around a missed slot, set in main(); measurement only
++    rxH               *missdiag.Health  // DEC-0267: health of the sample stream, set in main(); measurement only
+     blockNum          int64          // blocks read so far; with msg.Idx, a frame's position in the sample stream
+ 
+     // test
+@@ -211,6 +222,9 @@
+     // #459 (DEC-0223): one packet's airtime, preamble plus packet, in samples.
+     burstG = burstgate.New(int64(p.Cfg.PreambleLength + p.Cfg.PacketLength))
+     log.Printf("burstWindow=%d samples", burstG.Window())
++    // DEC-0267: a transmission starts 32 symbols (the 0xAA lead-in) before the sync
++    // word a frame's position points at.
++    missT = missdiag.New(p.Cfg.SampleRate, p.Cfg.BufferLength, 32 * p.Cfg.SymbolLength, ex, int64(chanStatsEvery))
+ 
+     fs := p.Cfg.SampleRate
+ 
+@@ -295,6 +309,9 @@
+         out.Write(buf)
+     }, nil, 1, p.Cfg.BlockSize2)
+ 
++    // DEC-0267: in its own goroutine, because the loop below stops when the samples do.
++    rxH = missdiag.NewHealth(fs, timegate.Now())
++    go rxH.Run(rxStatsEvery, timegate.Now, func(line string) { log.Print(line) })
+ 
+     // Handle frequency hops concurrently since the callback will stall if we
+     // stop reading to hop.
+@@ -376,6 +393,8 @@
+                     chAlarmCnts[expectedChanPtr]++
+                     chMissPerFreq[actChan[expectedChanPtr]][p.SeqToHop(nextHopChan)]++
+                     log.Printf("ID:%d packet missed (%d), missed per freq: %d", actChan[expectedChanPtr], chAlarmCnts[expectedChanPtr], chMissPerFreq[actChan[expectedChanPtr]][0:maxFreq])
++                    // DEC-0267: measurement only. Describe the slot just given up.
++                    log.Print(missT.Miss(actChan[expectedChanPtr], p.SeqToHop(nextHopChan), int64(idLoopPeriods[actChan[expectedChanPtr]]), chNextVisits[expectedChanPtr], curTime))
+                     for i := 0; i < maxChan; i++ {
+                         if chAlarmCnts[i] > maxmissed {
+                             chAlarmCnts[i] = 0   // reset current alarm count
+@@ -390,6 +409,7 @@
+                     nextHopTran = actChan[expectedChanPtr]
+                     loopPeriod = time.Duration(chNextVisits[expectedChanPtr] - curTime + int64(62500 * time.Microsecond) + int64((receiveWindow + ex) * 1000000))
+                     loopTimer = time.After(loopPeriod)
++                    missT.Hopped()  // DEC-0267
+                     nextHop <- p.SetHop(nextHopChan, nextHopTran)
+                 } else {
+                     // reset chLastVisits
+@@ -403,6 +423,7 @@
+                     loopPeriod = time.Duration(maxFreq + 2) * idLoopPeriods[actChan[maxChan-1]]
+                     loopTimer = time.After(loopPeriod)
+                     log.Printf("Init channels: wait max %d seconds for a message of each transmitter", loopPeriod/1000000000)
++                    missT.Hopped()  // DEC-0267
+                     nextHop <- p.SetHop(0, 0)
+                 }
+             }
+@@ -412,6 +433,12 @@
+             blockNum++
+             handleNxtPacket = false
+             parsed := p.Parse(p.Demodulate(block))
++            // DEC-0267: measurement only, like the CRC tally below.
++            missT.Feed(p.Demodulator.Filtered[1:])
++            rxH.Block(block, timegate.Now())
++            for _, line := range missT.ChanStats(timegate.Now()) {
++                log.Print(line)
++            }
+             // #458: measurement only. Tally the CRC failures Parse dropped; nothing
+             // below reads the tracker, so what is accepted, dropped or hopped on is
+             // unchanged.
+@@ -500,7 +527,9 @@
+                     // that sits a whole number of periods after it means the schedule
+                     // itself moved, so it is accepted below, which anchors the schedule
+                     // to it. The frame before it stays dropped.
+-                    verdict := timegate.Judge(offset, curTime, &gateCand[ch], int64(idLoopPeriods[actChan[ch]]), int64(tolerance) * int64(time.Millisecond))
++                    // DEC-0268: a frame less than half a period after the last accepted one
++                    // is dropped too, wherever it sits: its nearest slot is the one just used.
++                    verdict := timegate.JudgeSince(chAccepted[ch], offset, curTime, &gateCand[ch], int64(idLoopPeriods[actChan[ch]]), int64(tolerance) * int64(time.Millisecond))
+                     if verdict == timegate.Drop {
+                         crcT.OffSched()
+                         log.Printf("offschedule packet: %02X (%+.1f ms)", msg.Data, float64(offset) / float64(time.Millisecond))
+@@ -527,6 +556,8 @@
+                 } else {
+                     chTotMsgs[msgIdToChan[int(msg.ID)]]++
+                     chAlarmCnts[msgIdToChan[int(msg.ID)]] = 0  // reset current missed count
++                    chAccepted[msgIdToChan[int(msg.ID)]] = curTime  // DEC-0268
++                    missT.Accept(int(msg.ID), actHopChanIdx, burstPos[i], curTime)  // DEC-0267
+                     if initTransmitrs {
+                         if chLastVisits[msgIdToChan[int(msg.ID)]] == 0 {
+                             visitCount +=1
+@@ -564,6 +595,7 @@
+                 nextHopTran = actChan[expectedChanPtr]
+                 loopPeriod = time.Duration(chNextVisits[expectedChanPtr] - curTime + int64(62500 * time.Microsecond) + int64((receiveWindow + ex) * 1000000))
+                 loopTimer = time.After(loopPeriod)
++                missT.Hopped()  // DEC-0267
+                 nextHop <- p.SetHop(nextHopChan, nextHopTran)
+             }
+         }
