@@ -81,7 +81,7 @@ one that does not. Ideas from other projects are measured on our own packets fir
 | 7 | S245 | ✅ Miss-cause diagnostics, designed (DEC-0267, `docs/MISS-CAUSE-DESIGN.md`). Our misses are not weak signal and not our receiver. A hole in the time gate found and reproduced (DEC-0268) | — |
 | 8 | S246 | ✅ Built DEC-0267 and DEC-0268 as a seventh decoder patch and a driver change, for the next release. Two rules added (DEC-0269): long interference is an "overlap", a station near the limit is "weak". Prod still has to show 90% of misses named and under 10% more CPU | — |
 | 9 | S247 | ✅ Our two extensions against a simulated Heltec board (DEC-0270, results in `docs/PI4-TESTBED-DESIGN.md` §11): no record missing or doubled in the database, units right, absent fields absent. Two uploader bugs fixed for its next release (#727, DEC-0271: points were dropped while InfluxDB was down). Not Part A | — |
-| 10 | S248 | Portable checks (#475), designed (DEC-0272, `docs/PORTABLE-QC-DESIGN.md`): a third extension, `readingqc`. The board repeats its last temperature, so our driver's step rule would pass a false one; the new rule does not | yes to the design |
+| 10 | S248 | ✅ Portable checks (#475), designed (DEC-0272, `docs/PORTABLE-QC-DESIGN.md`): a third extension, `readingqc`. The board repeats its last temperature, so our driver's step rule would pass a false one; the new rule does not | — |
 | 11 | S249 | Build them, with the tests in the design's §10 | — |
 | 12 | S250 | MQTT output with Home Assistant discovery: an opt-in extension that reads the loop contract | yes to the design |
 | 13 | S251 | Pi stage 1 readout, phase 6's acceptance test, the arm64 claim; start the port comparison | the Pi 400 set up |

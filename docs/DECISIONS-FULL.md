@@ -15103,7 +15103,7 @@ What the uploader does when InfluxDB does not answer (#727). Three tries and a d
 
 ## DEC-0272 — Bad-reading checks for any driver ship as a third extension, and a station's own records follow the live packets (S248)
 
-**Status:** PROPOSED, waiting for the owner's yes; nothing built · **Date:** 2026-12-25 (S248, Opus 5.6) · **Prompted by:** #475, DEC-0266 item 6 · **Applies:** DEC-0006, DEC-0029, DEC-0054, DEC-0103, DEC-0259 · **Design:** `docs/PORTABLE-QC-DESIGN.md`
+**Status:** Accepted (owner's "Approve" by option menu in chat, 2026-12-25); not built, S249 builds it · **Date:** 2026-12-25 (S248, Opus 5.6) · **Prompted by:** #475, DEC-0266 item 6 · **Applies:** DEC-0006, DEC-0029, DEC-0054, DEC-0103, DEC-0259 · **Design:** `docs/PORTABLE-QC-DESIGN.md`
 
 ### Decision
 

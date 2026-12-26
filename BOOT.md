@@ -24,8 +24,8 @@ S245 and S246, closed: **miss-cause diagnostics** (DEC-0267, DEC-0269, `docs/MIS
 Our misses are 56% on channels 38 and 40, not weak signal, and the V4L missed the same ones.
 S247, closed: **our two extensions pass against a simulated Heltec board** (DEC-0270; not Part A). **Two `influx.py`
 fixes wait for its next release:** an empty point is skipped, and an archive record waits while InfluxDB is down (#727, DEC-0271).
-S248: **the portable checks are designed** (#475, DEC-0272, `docs/PORTABLE-QC-DESIGN.md`), PROPOSED.
-**Next: S249** builds them as the extension `readingqc`, with the tests in the design's §10, only after the owner's yes.
+S248, closed: **the portable checks are designed** (#475, DEC-0272, `docs/PORTABLE-QC-DESIGN.md`), accepted, not built.
+**Next: S249** builds them as the extension `readingqc`, with the tests in the design's §10.
 Packet logs: marvin's `weewx.log.2026-12-23` and `.2026-12-24` (kept to about 01-22; packet logging is off, `ops/packet_logging.sh`).
 
 1. **The owner's Pi 400 setup is the critical path** (30 min, `docs/PI4-TESTBED-DESIGN.md` §9): stage 1 then runs

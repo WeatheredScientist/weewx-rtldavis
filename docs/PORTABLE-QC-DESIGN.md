@@ -1,6 +1,6 @@
 # Design: bad-reading checks for any WeeWX driver
 
-**Status:** PROPOSED (S248, 2026-12-25, Opus 5.6) as DEC-0272. Nothing is built. S249 builds it after the owner's yes.
+**Status:** Accepted (owner, 2026-12-25) as DEC-0272 (S248, Opus 5.6). Not built; S249 builds it.
 **Issue:** #475. **Why now:** DEC-0266, the Heltec board has no wind check that we could find.
 
 **Recommendation:** ship a third extension, `readingqc`, beside `loopjson` and `influx`. It refuses single readings that jump
