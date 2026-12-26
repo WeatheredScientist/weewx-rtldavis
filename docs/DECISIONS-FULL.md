@@ -15133,3 +15133,39 @@ What the uploader does when InfluxDB does not answer (#727). Three tries and a d
 - **`data_services`:** simple to install, but before calibration, unit conversion and `[StdQC]`.
 - **Let WeeWX refill a refused field from the live packets:** dew point is worked out before the refill and would stay empty.
 - **A lower wind limit:** drops real squalls, against DEC-0259's guidance.
+
+## DEC-0273 — `readingqc` 1.0.0 is built as designed, with eight choices the design left open (S249)
+
+**Status:** Accepted (S249, choices inside the scope of DEC-0272); built, not released · **Date:** 2026-12-26 (S249, Fable 5.2) · **Prompted by:** #475, DEC-0272 · **Applies:** DEC-0272 · **Results:** `docs/PORTABLE-QC-DESIGN.md` §13
+
+### Decision
+
+1. **The service is `extensions/readingqc/reading_qc.py`, version 1.0.0,** with an installer that moves it to its place in `process_services`, a build script, an install proof and a workflow. It lives under `extensions/`, not at the repository root: the image's build never sees it.
+2. **Wind chill and apparent temperature go with refused wind.** The design listed them only with temperature and humidity. A station's own wind chill from a false wind would otherwise be published.
+3. **A live value outside `[[Limits]]` counts as false for the record of its period.** The design named only step refusals that proved false. An averaged field of that record is removed; a gust or rain only if the record holds it.
+4. **Only a refused reading above the accepted one is compared with a record's gust.** A false low wind cannot raise a record's highest value, so it does not cost the record its wind.
+5. **Times are compared without their sign.** A clock that steps back more than 300 s starts a field again; a smaller step changes nothing. The rain check allows a backward step no time at all.
+6. **A deleted setting gives its default back; `off` turns it off.** A field the user adds to `[[MaxStep]]` waits 120 s on a repeated number. Only wind is exempt.
+7. **A record is "refilled" when no live packet fell inside its period.** Only such a record gets the "gust far above its mean wind" log line.
+8. **The stand-in board repeats its slow sensors and takes false readings** (`tests/uwn_sim/board.py`): temperature every 10.25 s, humidity, solar and UV every 51.25 s. `Run` and the outage scenario moved to `tests/uwn_sim/run.py`, shared by both test files.
+
+### Evidence
+
+- `tests/test_reading_qc.py`: 84 tests of the rules on the stand-in WeeWX.
+- `tests/test_reading_qc_weewx.py`, real WeeWX 5.0.0 and 5.6.0: a live 116 mph gust, a refilled 298 mph gust, a temperature 12.8 °C high for 30 s and 20 mm of rain in one packet are absent from the loop file, the InfluxDB loop and archive points and the database. Nothing else changed in 363 packets and 24 records. A refilled 116 mph gust is kept and logged, as designed.
+- Six clean hours with a 2 h stop and a 40 min network cut: 74 records, every loop file and every point identical with the service and without. Nothing refused.
+- Install before and after `loopjson`, reinstall over a broken order, uninstall: the order is right each time, and the user's `[StdQC]` line and edited `[ReadingQC]` values survive.
+- The 11 logged days (12-04 to 12-13, 12-23/24) through the real code: no real reading refused. 238,558 wind, 59,520 temperature, 12,194 humidity, 11,907 UV and 59,610 rain readings as sent; none as a board would send them at 10 s or 30 s. The first three counts equal S248's.
+- After refused rain the board's `rainRate` is removed and WeeWX works out its own from the rain that passed: 0.2 in/h where the board said 0.21.
+
+### What it does not cover
+
+- The same limits as DEC-0272: false readings under the step, two different false numbers in a row, the first reading after a start.
+- No board and no station but our Davis has been seen. The CI job that runs real WeeWX fetches the board's driver from a third party, so it is not a required check.
+- `tests/test_simulated_board.py::test_chosen_inputs_never_send_an_empty_point` failed once in about ten runs: the newest loop point was still queued when WeeWX stopped. `Run.stop` now waits for it.
+
+### Alternatives considered
+
+- **Keep the module at the repository root, like `loop_json_writer.py`:** that file is there because the image copies it. This one is not in the image.
+- **Leave wind chill alone, as the design text says:** simpler, and wrong for a station that sends its own.
+- **Deleted setting means off:** a user who trims the section would lose a check without a word.
