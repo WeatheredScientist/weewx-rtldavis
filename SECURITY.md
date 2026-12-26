@@ -46,5 +46,6 @@ commit, regardless of whether that specific value was ever seen before.
   [CONTRIBUTING.md](CONTRIBUTING.md) before committing.
 - Live operational config (`weewx.conf`, `monitor.env`) belongs only on your own host — the repo
   ships **`.example`** templates. Never commit your filled-in copies.
-- The container runs `--privileged` for USB access to the RTL-SDR dongle; run it on a host you
-  trust, and keep credentials in your gitignored local config, not in the image.
+- The documented setup runs the container unprivileged. A Synology NAS may need `--privileged`
+  to open the RTL-SDR dongle (see [docs/DEPLOY.md](docs/DEPLOY.md)). Either way, run it on a host
+  you trust, and keep credentials in your gitignored local config, not in the image.

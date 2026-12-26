@@ -45,6 +45,7 @@ find /opt/weewx-venv -name "*.pyc" -path "*/user/*" -delete
 
 ## Reporting bugs
 
-Open a [GitHub issue](https://github.com/WeatheredScientist/weewx-rtldavis/issues) with your host
-(Linux/NAS/etc.), the image tag, relevant `weewx.log` lines (scrub any credentials first), and
-steps to reproduce.
+Open a [GitHub issue](https://github.com/WeatheredScientist/weewx-rtldavis/issues/new/choose).
+The bug report form asks for your host, the image tag, the output of `doctor`, the relevant
+`weewx.log` lines and the steps to reproduce. Remove passwords, API keys, station IDs and
+coordinates first.

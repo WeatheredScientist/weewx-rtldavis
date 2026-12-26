@@ -296,7 +296,7 @@ def log(msg):
 # The REMEDY_MODE check above runs before log() exists, so its verdict is reported here.
 if REMEDY_MODE != _remedy_mode_env:
     log(f"REMEDY_MODE={_remedy_mode_env!r} is not one of {', '.join(REMEDY_MODES)}; "
-        f"treating it as none: no automatic remedy will run (#404)")
+        f"treating it as none: no automatic remedy will run")
 
 def send_email(subject, body):
     try:
@@ -435,7 +435,7 @@ def send_blind_alert(stale_s, now, recovered=False):
         f"says only that the file this monitor reads has stopped changing.\n\n"
         f"Most likely causes, in the order they have actually happened here:\n"
         f"  - weewx moved host and this monitor still points at the old path\n"
-        f"    (2026-08-29, ops#233: 14 h of false alerts about healthy uploaders)\n"
+        f"    (this once caused 14 h of false alerts about healthy uploaders)\n"
         f"  - the container is down, or stopped writing its log\n"
         f"  - the path is a stale mount, or an export that no longer covers it\n\n"
         f"Check the log path first, not the station.")
@@ -535,24 +535,25 @@ def send_rain_glitch_alert(ts, detail, phantom_in, raw_line, test=False):
     tag = '[TEST] ' if test else ''
     body = (f"{tag}At {ts}, the rtldavis driver rejected an implausible "
             f"rain-counter delta ({detail}).\n\n"
-            f"No rain was recorded for that reading (DEC-0021 filter, cap tightened "
-            f"by DEC-0056).\n\n"
+            f"No rain was recorded for that reading: the driver refuses a "
+            f"rain-counter step it cannot trust.\n\n"
             f"Most likely: an RF-decode glitch, caught working as designed.\n"
             f"But check one thing: if heavy rain was actually falling around this "
             f"time, this could be REAL rain suppressed across a rare long reception "
             f"gap.\n\n"
             f"Before adding any rain by hand, look in weewx.log after this "
             f"rejection for these lines (this email can go out before they are written):\n"
-            f"- 'rain: counter move confirmed' (DEC-0249, driver versions that have "
-            f"it): the driver booked the missing rain. Do not add it again; check "
-            f"that the archive record for that minute has it.\n"
-            f"- 'rain: counter recovered' (DEC-0218): the rejected reading was the "
-            f"glitch and no rain is missing. Add nothing.\n"
-            f"- Neither, once later rain readings have come in: cross-check the "
-            f"WeatherLink console total for this window and reconcile any shortfall "
-            f"per the DEC-0056 playbook (docs/DECISIONS-FULL.md).\n\n"
-            f"A rejection on a genuinely wet day is the agreed trigger to revisit "
-            f"the cap with this event's data.\n")
+            f"- 'rain: counter move confirmed' (driver versions that have "
+            f"it): the driver booked the missing rain. Do not add it again; check that the archive "
+            f"record for that minute has it.\n"
+            f"- 'rain: counter recovered': the rejected reading was the glitch and "
+            f"no rain is missing. Add nothing.\n"
+            f"- Neither, once later rain readings have come in: compare the total "
+            f"on your WeatherLink console or another rain gauge for this window, and "
+            f"add any shortfall to your records.\n\n"
+            f"If this happened on a genuinely wet day, please report it with those "
+            f"log lines (remove passwords, keys and station IDs first):\n"
+            f"https://github.com/WeatheredScientist/weewx-rtldavis/issues\n")
     if phantom_in is not None:
         body += f"\nA naive (pre-fix) decode would have logged +{phantom_in}\" of rain here.\n"
     if test:
@@ -705,10 +706,10 @@ def send_unrecoverable_alert(reason, detail=''):
     body += (f"\nTried: {WD['tries']} USB reset(s), none effective.\n"
              f"Time: {datetime.now()}\n\n")
     if cmd:
-        body += ("The remedy that resolved the 2026-08-02 outage (ERR-0005) was a full\n"
-                 "container recreate -- NOT a restart; a kill+start was tried during that\n"
-                 "incident and did not help. Command below is built from the LIVE container\n"
-                 "config via `docker inspect`. Review it before running.\n"
+        body += ("What resolved an earlier outage like this on the maintainer's station was\n"
+                 "a full container recreate -- NOT a restart; a kill+start was tried during\n"
+                 "that incident and did not help. The command below is built from the LIVE\n"
+                 "container config via `docker inspect`. Review it before running.\n"
                  "Any <REDACTED> env value must be filled in by hand.\n\n"
                  f"{cmd}\n")
     else:
@@ -868,7 +869,7 @@ def watchdog_not_running(wu_bad_windows):
     WD['escalated'] = True
     send_unrecoverable_alert(
         "rtldavis exits immediately on startup (process is not running)",
-        "A USB reset does NOT fix this mode and may have caused it (ERR-0005).\n"
+        "A USB reset does NOT fix this mode and may have caused it.\n"
         f"Consecutive bad reception windows: {wu_bad_windows}")
 
 
@@ -1188,13 +1189,9 @@ def format_reception_summary(summary, label):
                      f"{summary['records']}")
     lines.append("")
     lines.append("Note: received = per-record rxCheckPercent x physical TX rate, each record "
-                 "clamped at 100%. Before #317 (DEC-0137-0139, shipped v2.0.16) the driver "
-                 "floor-divided the archive period by the loop period, so a fully received "
-                 "minute read 101-105% (~103% mean, DEC-0135; #313) and the clamp did real work. "
-                 "#317 denominates by the ISS's own inter-arrival clock instead, so a fully "
-                 "received minute now reads exactly 100% by construction -- the clamp stays as a "
-                 "safety net, not the primary source of accuracy, and 'dropped' remains a lower "
-                 "bound on real loss either way.")
+                 "clamped at 100%, so 'dropped' is a lower bound on real loss. Drivers in images "
+                 "before v2.0.16 could read 101-105% for a fully received minute; newer ones "
+                 "read exactly 100%.")
     return "\n".join(lines)
 
 
@@ -1256,7 +1253,7 @@ def format_battery_line(b):
         line = f"ISS battery: OK -- flag clear in all {b['healthy']} healthy-reception minutes"
     if b['flagged_other']:
         line += (f"; {b['flagged_other']} more flagged minute(s) with collapsed reception "
-                 f"set aside (corrupt-frame class, #394)")
+                 f"set aside (likely corrupt radio frames)")
     return line
 
 
@@ -1277,8 +1274,8 @@ def battery_alert_decision(b, alerted):
 def send_battery_alert(b, label):
     body = (f"The ISS set its battery-low flag in {b['flagged_healthy']} of {b['healthy']} "
             f"minutes with healthy reception, {label}.\n\n"
-            f"A lone flagged minute is usually a corrupt frame at a reception collapse "
-            f"(#394). This many, with reception healthy, is the ISS reporting its own "
+            f"A lone flagged minute is usually a corrupt frame at a reception collapse. "
+            f"This many, with reception healthy, is the ISS reporting its own "
             f"supply: replace the ISS battery (the CR123A lithium cell on the SIM board).\n\n"
             f"Checked every {RF_REPORT_INTERVAL_HOURS} h with the RF reception summary. "
             f"This alert fires once and re-arms after a block with the flag clear.")
@@ -1443,8 +1440,8 @@ def main():
     log("Monitor started")
     log(f"Remedy armed: {remedy_action()}")
     if 'REMEDY_MODE' not in os.environ:
-        log("REMEDY_MODE is not set, so it is none. Before DEC-0217 the default was "
-            "usb_reset; set REMEDY_MODE=usb_reset to keep that behavior")
+        log("REMEDY_MODE is not set, so it is none. Older versions of this monitor "
+            "defaulted to usb_reset; set REMEDY_MODE=usb_reset to keep that behavior")
     send_email(f"{STATION_NAME}: monitor started", f"Started at {datetime.now()}")
 
     last_offset = get_log_size()
@@ -1640,7 +1637,7 @@ def main():
 if __name__ == '__main__':
     if _TEST_ALERT:
         sample = ("2026-07-04 03:03:45 user.rtldavis ERROR rain: rejecting implausible "
-                  "counter delta last=70 new=6 (RF glitch, not rain -- DEC-0021)")
+                  "counter delta last=70 new=6 (RF glitch, not rain)")
         ts, detail, phantom_in = parse_rain_glitch(sample)
         send_rain_glitch_alert(ts, detail, phantom_in, sample, test=True)
         print("test alert sent (check email + weewx_monitor.log)")

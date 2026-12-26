@@ -1,0 +1,20 @@
+name: Question
+description: Ask how something works, or whether your setup is supported.
+labels: ["question"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This issue is public. Remove passwords, API keys, tokens, station IDs, coordinates and
+        other personal details before you post.
+  - type: textarea
+    id: question
+    attributes:
+      label: Your question
+    validations:
+      required: true
+  - type: input
+    id: setup
+    attributes:
+      label: Your setup, if it matters
+      description: Station model, computer, dongle and image tag.
