@@ -121,6 +121,10 @@ refuses single readings that jump too far, from any WeeWX driver. It is new and 
 station and a simulated one. Behind this image's own driver it does nothing, because the driver
 has its own checks.
 
+A fourth sends the live feed to your own MQTT broker, with Home Assistant discovery, from any
+WeeWX driver: [extensions/loopmqtt](extensions/loopmqtt/README.md). It is new and has been tested
+by machine only, not lived with.
+
 They were built for the Eagle Hunt Weather dashboard, and nothing in them is specific to it.
 
 ## Pressure
@@ -148,7 +152,7 @@ Four numbers move independently:
 | Image tag | `v2.9.0` | every release, by the rule below |
 | Driver | `0.20+ws.15` | upstream's 0.20 plus this project's patch level; rises with every driver behavior change. The startup line says which one is running |
 | Data contract | `loop_json_writer/1.2.0` | the shape or meaning of `loop-data.txt` and `current.json` changes (the `writer` key in both files) |
-| Extensions | `loopjson-v1.2.0`, `influx-v0.20+ws.4`, `readingqc-v1.0.0` | each extension releases on its own tag |
+| Extensions | `loopjson-v1.2.0`, `influx-v0.20+ws.4`, `readingqc-v1.0.0`, `loopmqtt-v1.0.0` | each extension releases on its own tag |
 
 **Image tags follow [SemVer](https://semver.org) against what you read from the image**: the loop
 JSON, the InfluxDB schema, the archive's columns and the documented run and mount layout. A major

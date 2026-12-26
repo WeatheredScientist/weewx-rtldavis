@@ -16,13 +16,6 @@ capped for what is.
   can't spam. Only worth doing once we see the real rejection rate.
   **S231 (2026-12-21):** the rate is now visible: in `weewx.log` 11-21 to 12-21 ET, one glitch
   event (2 `wind_speed` lines, 12-20 8:00 PM ET). The monitor matches only the rain line.
-- **`DewpointCacher` × `SensorQC` interaction (S36, undecided).** The cacher carries `outTemp`/
-  `outHumidity`/`radiation`/`UV` forward for up to 300 s, so a value SensorQC *rejects* gets refilled
-  with the last good reading (~40 s old) rather than left null. The bad value never propagates either
-  way — so this did **not** block v2.0.4 — but a rejected reading is currently indistinguishable from an
-  absent one in the data (the rejection is still logged loudly). Decide whether that's right.
-  **S231 (2026-12-21):** still so in code (`CACHED_FIELDS` = outTemp, outHumidity, radiation, UV;
-  wind is not cached). No rejection of those four in the 11-21 to 12-21 logs.
 - **Unported from the dashboard:** its `.claude/agents/` routing definitions (its DEC-0093).
 
 **Resolved, kept as one-liners so nobody re-opens them** (STANDARD rule 1 — the full reasoning is in
@@ -145,27 +138,8 @@ Freeze rate and hours: ROADMAP's P0 freeze row (`ops/freeze_baseline.py`, `ops/s
    (a one-line heartofgold unit edit if the escalation email ever matters), the stale
    `weewx-data/wxcheck.py` on marvin (unused since #570).
   **S231 (2026-12-21):** heartofgold has one worktree, so that prune is done; the pre-commit mypy rev
-  (v1.11.1) still lags CI's 2.3.0; `WEEWX_CONTAINER` is still unset; `weewx-data/wxcheck.py` is still there.
+  matches CI's 2.3.0 since S252; `WEEWX_CONTAINER` is still unset; `weewx-data/wxcheck.py` is still there.
 
-- **⚠️ Off-site backup is a MIRROR, not versioned — now UNBLOCKED, not yet designed (S105).**
-  ops#209 established that the DS918+ runs Cloud Sync rather than Hyper Backup, so deletions and
-  corruption **propagate off-site**. Two irreplaceable artifacts have no versioned copy anywhere:
-  the live station config (only the `.example` template is tracked — deliberately, DEC-0012, since
-  this repo is public) and the archive database (the whole record since 2026-05-01). The eight
-  `.bak-*` archive copies do **not** cover this: they sit in the same directory on the same volume,
-  and they were made to protect against a bad `UPDATE` — which they do — not against volume loss or
-  a propagated delete. Not hypothetical for this repo: four retrospective archive corrections have
-  been run, so writes to that DB are routine. **The migration this was deferred behind happened
-  S105 (DEC-0118)** — weewx now runs on `marvin`, and the design should target that destination
-  host. Note marvin already runs **restic** for its own tenants (`MARVIN-DEC-0020`), and a
-  `weewx-db-dump.service`/`.timer` (SQLite `.backup` API, 03:15 daily) shipped S105 as the
-  incident-driven fix for the *torn-copy* risk in that backup — but that timer's job is
-  consistency, not versioning/off-site-ness, and hasn't been evaluated against this line's actual
-  ask. Worth checking whether marvin's existing restic repo already closes this gap for free (it
-  backs up `/srv`, which now includes weewx's tenant tree) before designing anything new — possibly
-  a one-session close now that the blocker is gone, not a fresh design exercise.
-  **S231 (2026-12-21):** the Cloud Sync and DS918+ wording is NAS-era. The live question is whether
-  marvin's restic keeps versions of the tenant's config and archive (see also ops#482).
 - **Docker Hub README auto-sync:** add repo secrets `DOCKERHUB_USERNAME` + `DOCKERHUB_TOKEN` to
   activate `.github/workflows/dockerhub-description.yml` (green no-op until then). Owner action.
   **S231 (2026-12-21):** still no repo secrets, so the workflow is still a green no-op.
@@ -217,8 +191,9 @@ Freeze rate and hours: ROADMAP's P0 freeze row (`ops/freeze_baseline.py`, `ops/s
     privacy-first question of whether the governance corpus (BOOT/BACKLOG/DECISIONS narrating prod
     topology and known weaknesses) belongs in the private ops repo with pointers here.
   **S231 (2026-12-21):** partly done since (the `or True` assertion, the `Dockerfile` version claim,
-  repo topics). Still there: `/home/pi` and EU defaults in `rtldavis.py`'s docstrings, internal IDs
-  in monitor alert emails, no issue templates.
+  repo topics). **S252 (2026-12-26):** the docstrings, the monitor's text and the issue templates are done. Still
+  there: `/home/pi` and EU in the driver's `default_stanza` (printed by `weectl`, so a code change), and internal
+  IDs in the log lines of the driver, `dewpoint_service.py`, `loop_json_writer.py`, `pressure_service.py` and `seed_config.py`.
 
 - Windows/macOS FHSS investigation (Docker Desktop USB passthrough findings for the README).
 - ESP32 secondary sensor node — lightning (AS3935), pressure (BMP390), air quality (SEN55);

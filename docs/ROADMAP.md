@@ -3,7 +3,7 @@
 **Status:** Direction (what next, in what order). For *why* see DECISIONS.md; for *how* see
 ARCHITECTURE.md; for *what's on the bench right now* see `BOOT.md` (the single source of truth for
 the current session + active thread).
-**Last updated:** 2026-12-25 (S247, row 9, DEC-0270 and DEC-0271; before it S244 — DEC-0266, the Heltec board as a second way in, and the plan reordered; before it S243, row 5, v2.9.0 in prod, S242, row 4, DEC-0265, and the full reconciliation, S241, row 3, DEC-0264, S240, row 2, DEC-0263, and S239, the ten-session plan). Last full reconciliation: S242, on
+**Last updated:** 2026-12-26 (S251, row 13, DEC-0275; before it S247, row 9, DEC-0270 and DEC-0271, S244 — DEC-0266, the Heltec board as a second way in, and the plan reordered; before it S243, row 5, v2.9.0 in prod, S242, row 4, DEC-0265, and the full reconciliation, S241, row 3, DEC-0264, S240, row 2, DEC-0263, and S239, the ten-session plan). Last full reconciliation: S242, on
 time; detail in the guardrail section. Next check: S252.
 Earlier banner entries (S56 to S212, one per targeted or full pass) are in `docs/ROADMAP-ARCHIVE.md`, Blocks 1, 7, 8 and 9; the S231 guardrail entry is Block 10.
 
@@ -65,7 +65,7 @@ coding, and the **No-Rewrite Rule** (DEC-0014).
 
 ---
 
-# NOW — The S239 plan: S239 to S253 (DEC-0262, reordered by DEC-0266)
+# NOW — The S239 plan: S239 to S255 (DEC-0262, reordered by DEC-0266)
 
 Agreed 2026-12-25 as ten sessions; DEC-0266 (S244) added four. The order is the commitment, not the numbers: a session that needs the Pi swaps with
 one that does not. Ideas from other projects are measured on our own packets first, and credited.
@@ -84,9 +84,11 @@ one that does not. Ideas from other projects are measured on our own packets fir
 | 10 | S248 | ✅ Portable checks (#475), designed (DEC-0272, `docs/PORTABLE-QC-DESIGN.md`): a third extension, `readingqc`. The board repeats its last temperature, so our driver's step rule would pass a false one; the new rule does not | — |
 | 11 | S249 | ✅ Built as the extension `readingqc` 1.0.0 (DEC-0273, results in `docs/PORTABLE-QC-DESIGN.md` §13): the design's four false readings no longer reach the loop file, InfluxDB or the database in real WeeWX 5.0.0 and 5.6.0; the 11 logged days lose no real reading. Released 12-26 as `readingqc-v1.0.0` | — |
 | 12 | S250 | ✅ MQTT output with Home Assistant discovery, designed (DEC-0274, `docs/MQTT-OUTPUT-DESIGN.md`): an opt-in fourth extension, `loopmqtt`, that sends the loop file and the day's rain. By their source, the two that exist keep showing a dead sensor's last value, and one stops WeeWX when the broker is down; the build tests that first | — |
-| 13 | S251 | Build `loopmqtt`; `paho-mqtt` in the image's next release | yes to its release |
-| 14 | S252 | Pi stage 1 readout, phase 6's acceptance test, the arm64 claim; start the port comparison | the Pi 400 set up |
-| 15 | S253 | Port comparison and Heltec readout, posted on #514; the answer on co-maintaining | approve the post |
+| 13 | S251 | ✅ Built as the extension `loopmqtt` 1.0.0 (DEC-0275, results in `docs/MQTT-OUTPUT-DESIGN.md` §11): a broker that is down costs WeeWX nothing, and Home Assistant's own code shows a dead sensor as "unknown". `paho-mqtt` is in the image's next release. The other two extensions were not run. Released 12-26 as `loopmqtt-v1.0.0` | — |
+| 14 | S254 | Pi stage 1 readout, phase 6's acceptance test, the arm64 claim; start the port comparison | the Pi 400 set up |
+| 15 | S255 | Port comparison and Heltec readout, posted on #514; the answer on co-maintaining | approve the post |
+
+**S252 and S253 ran beside S251** and are not rows of the plan: the cleanup of what outside users see, and DEC-0264's live check.
 
 **The board's WeeWX run (§11 Part A) has no row of its own:** 72 h plus a 2 h stop, from the day a board is in hand, on
 the Pi or another always-on computer. The owner buys the board.

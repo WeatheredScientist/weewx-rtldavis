@@ -13,6 +13,13 @@ import threading  # noqa: F401  (imported before the clock changes, so its waits
 import queue      # noqa: F401
 import time
 
+try:
+    # The library of the loopmqtt extension, for the same reason: against a clock that jumps, it
+    # would take a broker that answers at once for one that has been silent for minutes.
+    import paho.mqtt.client  # noqa: F401
+except ImportError:
+    pass
+
 with open(sys.argv[1], 'rb') as _f:
     _clock = mmap.mmap(_f.fileno(), 8, access=mmap.ACCESS_READ)
 
