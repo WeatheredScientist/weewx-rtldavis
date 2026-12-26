@@ -25,6 +25,7 @@ under [Pre-S16].
 - For the image's next release: `paho-mqtt` 2.2.0 in `requirements.txt`, checked by the image's smoke test. Nothing in the image uses it.
 - The other two MQTT extensions have not been run through our test, so nothing about them is said in public (DEC-0274).
 - `docs/INTERFACES.md` §1: the same JSON may also arrive by MQTT. The contract stays 1.2.
+- 12-26, after the release: the broker tests now wait for the last message. `dev`'s own run failed once because a test cut the broker off with that message still on its way; the extension was not at fault.
 - Backlog closed by reading: off-site backups keep versions; a value the driver refuses is refilled for at most 300 s, as the contract allows.
 
 ## [S250] — 2026-12-26 — MQTT output for Home Assistant: design (DEC-0274). No code or prod change
