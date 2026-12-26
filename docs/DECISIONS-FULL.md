@@ -15072,3 +15072,31 @@ What the uploader does when InfluxDB does not answer (#727). Three tries and a d
 - **Copy the driver into `tests/`:** works offline, goes stale silently.
 - **A fake driver of ours that emits the board's packets:** would not test the real driver's refill, which is the part no run had shown.
 - **Real time, no moved clock:** a 2 h outage would take 2 h.
+
+## DEC-0271 — The InfluxDB uploader waits for InfluxDB instead of dropping archive records (S247)
+
+**Status:** Accepted (owner's "Fix it here" in chat, 2026-12-25, to the question whether to retry archive records until InfluxDB answers); built S247, for the next `influx.py` release · **Date:** 2026-12-25 (S247, Opus 5.6) · **Answers:** what DEC-0270 left undecided (#727)
+
+### Decision
+
+1. **An archive record that gets no answer is tried again until InfluxDB answers or WeeWX stops.** "No answer" is no connection, a timeout, 502, 503 or 504.
+2. **A point InfluxDB refuses is still dropped after `max_tries`, and so is one answered with 500.** 401, 403, 404 and 429 are unchanged.
+3. **Loop packets keep their three tries.** One queued behind a held record waits with it.
+4. **When WeeWX stops, a held record is let go,** so the thread ends inside the 20 s WeeWX allows.
+5. **One log line when it starts to hold and one when InfluxDB answers.**
+
+### Why
+
+- After an outage WeeWX queues all refilled records at once, and InfluxDB may still be starting. In the simulation 3 of 23 were lost in 32 s, and nothing uploads them later.
+- **500 is not on the list, though #727 said "5xx".** InfluxDB 2's write handler (read in 2.0.9 and 2.7.12) answers 500 for any write error it does not recognize as a partial write, which can be about the point itself. Holding such a point would stop every upload behind it.
+
+### What it does not cover
+
+- Records still queued when WeeWX stops or the computer goes down. They are in SQLite, not in InfluxDB. `ops/backfill_influx.py` can write them. Catching up from SQLite at start would close this; it is larger and needs a token that can read.
+- A user's own low `max_backlog`: WeeWX trims the queue's oldest entries, held or not. Our default is 1,000,000.
+- With `binding = loop`, a long outage queues every packet in memory. That already happened, because three tries take longer than packets do to arrive.
+
+### Alternatives considered
+
+- **Raise the default `max_tries`:** also holds a refused point, and loop packets.
+- **A new option to turn it on:** the old behavior loses data, and nobody would want it.

@@ -6,12 +6,12 @@ under [Pre-S16].
 
 ---
 
-## [S247] — 2026-12-25 — Our two extensions against a simulated Heltec board (DEC-0270). No prod change
+## [S247] — 2026-12-25 — Our two extensions against a simulated Heltec board (DEC-0270, DEC-0271). No prod change
 
 - `tests/test_simulated_board.py` runs stock WeeWX with Universal Weather Node's driver and our loop-JSON and InfluxDB extensions against a stand-in for the board. The driver is fetched at a pinned commit, not copied. It has its own CI job, not required.
 - 74 of 74 records reached the database and InfluxDB once, at their own time, after a 2 h stop and a 40 min network cut. The loop file met the contract, units were right, absent fields stayed absent. Simulated, not Part A: `docs/PI4-TESTBED-DESIGN.md` §11.
 - Fixed in `influx.py`, for its next release: a point with no fields is skipped. InfluxDB refuses it.
-- Filed, not fixed (#727): refilled points are dropped after three tries while InfluxDB does not answer. `max_tries` works around it.
+- Fixed in `influx.py`, for its next release (#727, DEC-0271): an archive record waits while InfluxDB does not answer. It was dropped after three tries, and 3 of 23 refilled points were lost in 32 s. A refused point is still dropped. Points waiting when WeeWX stops are still lost from InfluxDB.
 
 ## [S246] — 2026-12-25 — The log says why a packet was missed (DEC-0267 to DEC-0269). No prod change
 

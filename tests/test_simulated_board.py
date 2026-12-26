@@ -393,31 +393,41 @@ def test_chosen_inputs_never_send_an_empty_point(driver, tmp_path):
         run.close()
 
 
-def _start_before_influxdb(folder, driver_dir, **influx):
-    """A computer that restarts: WeeWX refills an hour while InfluxDB does not answer yet."""
-    run = Run(folder, driver_dir, influx=dict(influx, retry_wait='0'))
+@pytest.mark.parametrize('binding', ['archive', 'loop,archive'])
+def test_refill_reaches_a_late_influxdb(driver, tmp_path, binding):
+    """A computer that restarts: WeeWX refills an hour while InfluxDB does not answer yet (#727)."""
+    run = Run(tmp_path, driver, influx={'binding': binding, 'retry_wait': '0'})
     try:
         run.board.run(START + HOUR)
         run.sink.down = True
         run.start()
-        run.station.wait('first refused write', lambda: run.sink.turned_away >= 3)
+        # Far past the three tries that used to be the end of a record.
+        run.station.wait('many refused writes', lambda: run.sink.turned_away >= 30)
+        assert not run.sink.points
         run.sink.down = False
         run.live(630)
         run.stop()
-        assert [r['dateTime'] for r in run.station.rows()] == [
-            r['dateTime'] for r in run.board.records]
-        return [p.time_ns // NS for p in run.archive_points()], [
-            r['dateTime'] for r in run.board.records]
+        records = [r['dateTime'] for r in run.board.records]
+        assert [r['dateTime'] for r in run.station.rows()] == records
+        assert [p.time_ns // NS for p in run.archive_points()] == records
+        # One line when it starts to hold, one when it ends, however long it takes.
+        log = '\n'.join(run.station.log_lines())
+        assert log.count('InfluxDB does not answer') == 1
+        assert log.count('InfluxDB answers again') == 1
     finally:
         run.close()
 
 
-def test_refill_reaches_a_late_influxdb_with_max_tries_raised(driver, tmp_path):
-    points, records = _start_before_influxdb(tmp_path, driver, max_tries='100000')
-    assert points == records
-
-
-@pytest.mark.xfail(strict=True, reason='three tries, then the point is dropped: #727')
-def test_refill_reaches_a_late_influxdb(driver, tmp_path):
-    points, records = _start_before_influxdb(tmp_path, driver)
-    assert points == records
+def test_weewx_stops_while_a_record_is_held(driver, tmp_path):
+    """Holding must not use up the 20 s WeeWX gives the thread when it stops."""
+    run = Run(tmp_path, driver, influx={'retry_wait': '0'})
+    try:
+        run.board.run(START + 600)
+        run.sink.down = True
+        run.start()
+        run.station.wait('many refused writes', lambda: run.sink.turned_away >= 30)
+        run.station.stop()
+        assert not run.sink.points
+        assert 'Unable to shut down' not in '\n'.join(run.station.log_lines())
+    finally:
+        run.close()
