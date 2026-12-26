@@ -1,13 +1,13 @@
 # Design: MQTT output with Home Assistant discovery
 
-**Status:** Accepted (owner, 2026-12-26) as DEC-0274 (S250, Opus 5.6). Nothing is built.
+**Status:** Accepted (owner, 2026-12-26) as DEC-0274 (S250, Opus 5.6). Built in S251 (DEC-0275): what the tests found is in §11.
 **Plan:** `docs/ROADMAP.md`, the S239 plan, row 12 (DEC-0262).
 
 **Recommendation:** build a small fourth extension, `loopmqtt`. It publishes the loop file to an MQTT broker and tells Home Assistant
 what the values are. It is not installed in our image or in prod. The image gains one library, `paho-mqtt`, so that a user can add it.
 
 **How sure this is:** everything said here about other projects, Home Assistant and WeeWX was read in their source on 2026-12-26. None of it was
-run. §9 runs it before anything ships or is said in public.
+run at the time. §11 says what has been run since. The other two extensions still have not.
 
 ## 1. Two extensions already do this. Why a third?
 
@@ -161,3 +161,28 @@ Without TLS it crosses the network in the clear, and the README says so. The bro
 - **A separate program beside WeeWX:** the safest for WeeWX, but one more thing to install and watch. Reading the file keeps this open.
 - **Let the broker keep the values:** Home Assistant would show an old value as new after a restart.
 - **Put it in our image, switched off:** nobody has asked, and DEC-0272 kept `readingqc` out for the same reason.
+
+## 11. Results (S251, 2026-12-26)
+
+| Test of §9 | Result |
+|---|---|
+| 1. The rules alone | 97 tests pass, each on both `paho-mqtt` interfaces where that matters. 30 deliberate faults put into the code one at a time: all are caught, 5 of them only after the tests were sharpened |
+| 2. Real WeeWX, real Mosquitto 2.0.22 | Passes on WeeWX 5.0.0 with `paho-mqtt` 1.6.1 and on 5.6.0 with 2.2.0. The broker was down at start and then gone for 40 minutes: 74 of 74 records in the database, WeeWX never stopped, messages resumed |
+| 3. Home Assistant's own MQTT code | Passes on 2026.10.4, fed what test 2 recorded: units, types, "unknown", "unavailable" and the return after a restart |
+| 4. The other two extensions | **Not run.** §1 still says only what their source says |
+| 5. The contract | Every loop message passes `contract/check_contract.py` |
+| 6. Install, reinstall, uninstall | Passes on 5.0.0 and 5.6.0, before and after `loopjson`. No password in any log |
+
+The WeeWX versions in between, and `paho-mqtt` 2.0.0, run in CI (`.github/workflows/loopmqtt.yml`).
+
+**Home Assistant 2026.12 was not run:** the library that tests it outside its own repository has no release for it yet. Its MQTT sensor code
+differs from 2026.10's only in which entity categories it accepts.
+
+**What the tests found, all fixed:**
+
+- `paho-mqtt` 1.6 cannot set up TLS itself on a current Python: it asks for a constant that is gone. `loopmqtt` makes the TLS settings and hands them over.
+- Python 3.13 and newer refuse many home-made certificates on a point of form. That one check is off. Who signed the certificate, its
+  host name and its dates are still checked, and a wrong authority or name is refused.
+- A station with an empty database made the day's rain fail at start.
+- Home Assistant hears nothing on a topic until it has set the entity up, so the first day's rain was lost until the next record. It is now
+  repeated with the next two loop messages.

@@ -121,6 +121,10 @@ refuses single readings that jump too far, from any WeeWX driver. It is new and 
 station and a simulated one. Behind this image's own driver it does nothing, because the driver
 has its own checks.
 
+A fourth sends the live feed to your own MQTT broker, with Home Assistant discovery, from any
+WeeWX driver: [extensions/loopmqtt](extensions/loopmqtt/README.md). It is new and has been tested
+by machine only, not lived with.
+
 They were built for the Eagle Hunt Weather dashboard, and nothing in them is specific to it.
 
 ## Pressure

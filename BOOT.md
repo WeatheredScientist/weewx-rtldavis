@@ -11,31 +11,33 @@ not any one consumer. The dashboard is a **separate repo** — no dashboard chan
 
 ---
 
-## ▶ Resume here (S250)
+## ▶ Resume here (S251)
 
 ### ▶▶ FIRST: the plan (DEC-0262, reordered by DEC-0266), `docs/ROADMAP.md` "The S239 plan"
 
 S243, closed: **v2.9.0 is in prod** (12-25, 12:15 PM ET, two records lost) **and published**: `main`, GitHub, Docker Hub,
 `:latest`, and the `influx-v0.20+ws.4` extension. It carries DEC-0259 (bad-wind
 rule), DEC-0264 (`rxCheckPercent` cut at the record's own end) and DEC-0265 (the time gate follows a moved schedule).
-S240's comparison tooling (DEC-0263) has still not met a real port log, board or Pi.
+S240's comparison tooling has still not met a real port log, board or Pi.
 **DEC-0266:** the Heltec board is a second way in, supported once its WeeWX half (§11 Part A) passes on any always-on computer.
-S245 and S246, closed: **miss-cause diagnostics** (DEC-0267, DEC-0269, `docs/MISS-CAUSE-DESIGN.md`) and **the time gate's hole** (DEC-0268), built on `dev`, **not in prod: they need a release.**
+S245 and S246: **miss-cause diagnostics** (`docs/MISS-CAUSE-DESIGN.md`) and **the time gate's hole** (DEC-0268), built on `dev`, **not in prod: they need a release.**
 Our misses are 56% on channels 38 and 40, not weak signal, and the V4L missed the same ones.
-S247, closed: **our two extensions pass against a simulated Heltec board** (DEC-0270; not Part A). **Two `influx.py`
+S247: **our two extensions pass against a simulated Heltec board** (DEC-0270; not Part A). **Two `influx.py`
 fixes wait for its next release:** an empty point is skipped, and an archive record waits while InfluxDB is down (#727, DEC-0271).
 **One `loop_json_writer.py` fix waits too** (PR 731): a stop that arrived during the file write was ignored.
-S248 and S249, closed: **the portable checks are designed and built** as the extension `readingqc` 1.0.0 (#475, DEC-0272, DEC-0273,
-`docs/PORTABLE-QC-DESIGN.md` §13). **Released 12-26** as `readingqc-v1.0.0`. Not in the image or prod.
-S250, closed: **the MQTT output is designed** (DEC-0274, `docs/MQTT-OUTPUT-DESIGN.md`), owner's yes to build.
-**Next: S251** builds the extension `loopmqtt`, §9's tests first (what it says of other projects is read, not run).
+S249: **the portable checks**, released 12-26 as `readingqc-v1.0.0`. Not in the image or prod.
+S250 and S251: **the MQTT output is built** as the extension `loopmqtt` 1.0.0 (DEC-0275, `docs/MQTT-OUTPUT-DESIGN.md` §11).
+**Not released: tag `loopmqtt-v1.0.0` on the owner's yes,** then add it to `README.md`'s Versions table. The other two were
+not run: say nothing about them in public. The next release gains `paho-mqtt`.
+S252 (PR 735) and S253 (job 2) ran beside S251; their changelog lines are in their PRs.
+**Next: S254**, plan row 14. **The roadmap check is due then.**
 Packet logs: marvin's `weewx.log.2026-12-23` and `.2026-12-24` (kept to about 01-22; packet logging is off, `ops/packet_logging.sh`).
 
 1. **The owner's Pi 400 setup is the critical path** (30 min, `docs/PI4-TESTBED-DESIGN.md` §9): stage 1 then runs
    4 days and the comparison 9. The Pi is not built. Stage 2's station is the AcuRite 01528.
    **Two Heltec boards are ordered** (owner, 12-25; V4.3 **R2** and **R8**, 902-928 MHz), not delivered. The R2 comes first, likely as a backup receiver for this
    station; then the R8, compared with it (the firmware refuses the R8 today). Part A waits only for the R2. The dashboard rides it (ops#576): post there when it starts.
-2. **Check DEC-0264 live:** one day of packet logging, then no record may show or hide a miss that is not its own.
+2. **Check DEC-0264 live** (S253's script; needs the owner's yes for the logging): one day of packet logging, then no record may show or hide a miss that is not its own.
    DEC-0265 has no live test: its build guard passed 12-25, and the watch is below.
    **After the release that carries DEC-0267:** one week, 90% of misses named other than "garbled", decoder CPU up under 10% (unproven: about 11% more
    decoding work on the Mac). What channels 38 and 40 mean is fixed in advance (`docs/MISS-CAUSE-DESIGN.md` §6).
@@ -50,7 +52,7 @@ Prod rollback: `:v2.8.0-prod-pre-v2.9.0`, tag it `:marvin-live`, restart.
 
 DEC-0229's time gate runs with DEC-0265's change (`-tolerance 0` in the live `cmd` turns it off). `-maxmissed` stays 51: ten logged days had no run of 2 to 51 misses outside 12-06. On 12-06 marvin's time
 service stepped its clock, very likely on a bad pool server; it has six sources since 12-25 (ops#581). **P0.8 phase 6 is built out** (acceptance test left, job 6). **ROADMAP reconciled S242;
-next check S252.**
+next check due.**
 
 **DEC-0253:** a record or a
 null watch read is not a session (`CLAUDE.md`).
@@ -63,7 +65,7 @@ keep the `Added record 2026-…` stamps, flag steps over 90 s. A past day's log 
 
 **DEC-0234:** `loopjson` 1.2.0 in prod since 2026-11-12 22:42:25 ET (writer sha `8c2365d6…`).
 Rollback: owner-run `git -C /srv/docker/weewx checkout 694938f -- loop_json_writer.py`, restart.
-`influx.py` is `0.20+ws.4` in prod since 12-25 (sha `b6ac104f…`). **Next DEC: DEC-0275. Next ERR: ERR-0016.**
+`influx.py` is `0.20+ws.4` in prod since 12-25 (sha `b6ac104f…`). **Next DEC: DEC-0276. Next ERR: ERR-0016.**
 
 **V4L (S202):** a Blog V4L; only librtlsdr v2.0.3 drives it; ~98% since the antenna was raised (11-26).
 Findings: `docs/RTLSDR-V4-AND-PINNING.md`.
@@ -104,14 +106,14 @@ does not release a commit or merge: the owner answers in that session's own wind
 8. **Sensor box (ops#524 + ops#110): back burner** (owner, 12-13) until a station is in hand and a host has agreed;
    ops#110 stays a Jan to Feb 2027 design round. ops#465 B5 waits on the owner's free time.
 
-## Current state (S250)
+## Current state (S251)
 
 | Thing | State |
 |---|---|
 | Prod | marvin, `v2.9.0` since 2026-12-25 12:15 PM ET, weewx 5.6.0, gain 372, `debug_rtld = 1`. Writer 1.2.0 since 2026-11-12; `influx.py` ws.4 |
 | InfluxDB / monitor | `weewx-influxdb.service`; monitor sha `2f8a1eda…` (S193's message-only edit live at next restart), `REMEDY_MODE=none` |
 | Reception | 99.9% mean at USB `5-1` |
-| `main`/`dev` | `main` = v2.9.0 (`prod-baseline-20261225`, tag `v2.9.0`); `dev` = `main` plus DEC-0266 to DEC-0274 (code: the seventh patch, the driver, `influx.py`, `readingqc`) |
+| `main`/`dev` | `main` = v2.9.0 (`prod-baseline-20261225`, tag `v2.9.0`); `dev` = `main` plus DEC-0266 to DEC-0275 (code: the seventh patch, the driver, `influx.py`, `readingqc`, `loopmqtt`) |
 | Docker Hub | `:latest` = `:v2.9.0` = `16ac3c1e…` (12-25); `-amd64` = prod (`d25a20a2…`) |
 | Trackers | repo: #514, #584, #673 (new user installing) · ops: #576, #524, #470, #465, #110 |
 
@@ -130,4 +132,4 @@ S239: Sonnet for routine work; a design call moves up (the plan's design session
 §1 any tool's zero/green · §2 any PR, merge or handoff write · §3 NAS, marvin or campaign · §4
 judging live, dead or shipped.
 
-_Last updated: 2026-12-26 (S250)._
+_Last updated: 2026-12-26 (S251)._

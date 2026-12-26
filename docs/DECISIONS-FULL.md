@@ -15202,3 +15202,34 @@ What the uploader does when InfluxDB does not answer (#727). Three tries and a d
 - **A tested settings page for MQTTPublish:** no code to maintain. It needs several settings that must all be right, one of which keeps the station from stopping; its Home Assistant part is beta and 2.0 changes its settings.
 - **Drop MQTT:** open to revisit if the build's tests show the other extensions behave better than their source reads.
 - **One topic per value, or a separate program beside WeeWX:** in the design, §10.
+
+## DEC-0275 — `loopmqtt` 1.0.0 is built as designed, with seven choices the design left open (S251)
+
+**Status:** Accepted (S251, choices inside the scope of DEC-0274); built, not released · **Date:** 2026-12-26 (S251, Opus 5.6) · **Prompted by:** DEC-0274, plan row 13 · **Applies:** DEC-0274 · **Results:** `docs/MQTT-OUTPUT-DESIGN.md` §11
+
+### Decision
+
+1. **`loopmqtt` makes its own TLS settings** and gives them to `paho-mqtt`, because version 1.6 cannot make them on a current Python.
+2. **Python's strict check of a certificate's form is off** (`VERIFY_X509_STRICT`, on by default since Python 3.13). It refuses many certificates made at home. The signature, the host name and the dates are always checked, and no setting skips that.
+3. **The day's rain is repeated with the next two loop messages** after each new description. Home Assistant hears nothing on a topic until its entity exists.
+4. **A record older than the day's expiry is not sent.** Records a station refills after an outage would otherwise be shown as today's rain.
+5. **The client's name at the broker is fixed, `loopmqtt-<station_id>`.** Two stations with one id push each other off the broker; the log then says so once and names the setting.
+6. **If `paho-mqtt`'s own thread ends, it is started again** at the next packet and logged once. Stopping WeeWX waits for it at most 5 s.
+7. **`paho-mqtt` is pinned to 2.2.0 in the image,** like WeeWX, and the image's smoke test checks it.
+
+### Evidence
+
+- 97 tests of the rules; 30 deliberate faults, all caught.
+- Real WeeWX 5.0.0 (`paho-mqtt` 1.6.1) and 5.6.0 (2.2.0) with a real Mosquitto: 18 tests each. 74 of 74 records archived with the broker down at start and gone for 40 minutes. A frozen network delays a stop by less than 10 s. A wrong password, an unknown authority and a wrong host name each cost one log line.
+- Home Assistant 2026.10.4's MQTT code: 5 tests, on what both WeeWX versions sent.
+
+### What it does not cover
+
+- **The design's test 4, running the other two extensions, was not done.** DEC-0274 item 8 stands: nothing about them in public.
+- Home Assistant 2026.12 (`docs/MQTT-OUTPUT-DESIGN.md` §11), and any real broker or Home Assistant that somebody lives with.
+
+### Alternatives considered
+
+- **Ask for `paho-mqtt` 2 only:** simpler, but shuts out systems whose package is 1.6.
+- **Keep Python's strict check:** the user would see a refusal for a certificate every other program in the house accepts, and might turn TLS off.
+- **Retain the day's rain at the broker:** it would reach Home Assistant at once, and so would yesterday's.

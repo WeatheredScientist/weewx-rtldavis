@@ -18,12 +18,13 @@ NS = 1000000000
 class Run:
     """A board, a database server and a WeeWX station, and the loop files seen on the way."""
 
-    def __init__(self, folder, driver_dir, cycle_s=10, reading_qc=None, **config):
+    def __init__(self, folder, driver_dir, cycle_s=10, reading_qc=None,
+                 loop_mqtt=None, **config):
         self.board = SimulatedBoard(START, cycle_s=cycle_s)
         self.sink = InfluxSink()
         self.station = station.Station(
             os.environ['WEEWX_TEST_PYTHON'], str(folder), driver_dir, self.board, self.sink,
-            reading_qc=reading_qc)
+            reading_qc=reading_qc, loop_mqtt=loop_mqtt)
         self.station.configure(**config)
         self.stretches = []      # one list of (time, raw file, board packet) per connection
 

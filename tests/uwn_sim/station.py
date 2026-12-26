@@ -88,11 +88,18 @@ def stage_reading_qc(dest):
                                                            'reading_qc.py'))
 
 
-class Station:
-    """One WeeWX folder, its config and, while it runs, its weewxd. `reading_qc` adds the
-    third extension of ours: 'first' installs it before the loop writer, 'last' after it."""
+def stage_loop_mqtt(dest):
+    return stage_extension(dest, 'loopmqtt', os.path.join('extensions', 'loopmqtt',
+                                                          'loop_mqtt.py'))
 
-    def __init__(self, python, folder, driver_dir, board, sink, reading_qc=None):
+
+class Station:
+    """One WeeWX folder, its config and, while it runs, its weewxd. `reading_qc` and
+    `loop_mqtt` add the other extensions of ours: 'first' installs one before the loop writer,
+    'last' after it."""
+
+    def __init__(self, python, folder, driver_dir, board, sink, reading_qc=None,
+                 loop_mqtt=None):
         self.python, self.board, self.sink = python, board, sink
         self.bin = os.path.dirname(python)
         self.root = os.path.join(folder, 'weewx-uwn')
@@ -117,6 +124,9 @@ class Station:
         if reading_qc:
             extensions.insert(1 if reading_qc == 'first' else 3,
                               stage_reading_qc(os.path.join(folder, 'readingqc')))
+        if loop_mqtt:
+            extensions.insert(1 if loop_mqtt == 'first' else len(extensions),
+                              stage_loop_mqtt(os.path.join(folder, 'loopmqtt')))
         for extension in extensions:
             self.weectl('extension', 'install', extension, '--config', self.conf, '--yes')
         # not an extension: a user has no such thing, and the tests of installing see none
@@ -125,7 +135,7 @@ class Station:
     def weectl(self, *args):
         return weectl(self.python, *args)
 
-    def configure(self, influx=None, target_unit=None, rain_rate=None):
+    def configure(self, influx=None, target_unit=None, rain_rate=None, mqtt=None):
         import configobj    # here, so the rest of the file loads in a bare venv
         conf = configobj.ConfigObj(self.conf, file_error=True)
         conf['Station']['station_type'] = 'UWN'
@@ -140,6 +150,8 @@ class Station:
         conf['StdRESTful']['Influx'].update(
             {'server_url': self.sink.url, 'org': 'test', 'bucket': 'weewx', 'token': 'test'})
         conf['StdRESTful']['Influx'].update(influx or {})
+        if mqtt:
+            conf['LoopMQTT'].update(mqtt)
         # The two stock services left out print and make web pages; neither reads or feeds ours.
         # In their place, last of all, the tests' own mark that a packet is finished.
         conf['Engine']['Services']['report_services'] = ['user.packet_done.PacketDone']
