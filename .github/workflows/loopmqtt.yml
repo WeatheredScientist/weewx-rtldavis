@@ -42,9 +42,13 @@ jobs:
         with:
           python-version: "3.14"
 
-      # The package starts a broker of its own; the tests start theirs on other ports.
+      # The package starts a broker of its own; the tests start theirs on other ports. Ubuntu 26.04
+      # confines /usr/sbin/mosquitto (AppArmor), which then cannot read the tests' files in /tmp.
+      # So they run a copy.
       - name: Install Mosquitto
-        run: sudo apt-get update -q && sudo apt-get install -yq mosquitto
+        run: |
+          sudo apt-get update -q && sudo apt-get install -yq mosquitto
+          cp /usr/sbin/mosquitto /tmp/mosquitto
 
       # WeeWX gets its own venv: the suite's conftest installs a fake one in its own process.
       - name: Install pytest, and WeeWX ${{ matrix.weewx }} beside it
@@ -56,6 +60,7 @@ jobs:
       - name: Real WeeWX ${{ matrix.weewx }} with a broker that comes and goes
         env:
           WEEWX_TEST_PYTHON: /tmp/wx/bin/python
+          MOSQUITTO: /tmp/mosquitto
           REQUIRE_SIMULATED_BOARD: "1"
           LOOPMQTT_RECORD: /tmp/record.json
         run: python -m pytest -q tests/test_loop_mqtt_weewx.py

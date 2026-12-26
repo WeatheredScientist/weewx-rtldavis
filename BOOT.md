@@ -27,7 +27,7 @@ fixes wait for its next release:** an empty point is skipped, and an archive rec
 **One `loop_json_writer.py` fix waits too** (PR 731): a stop that arrived during the file write was ignored.
 S249: **the portable checks**, released 12-26 as `readingqc-v1.0.0`. Not in the image or prod.
 S250 and S251: **the MQTT output is built** as the extension `loopmqtt` 1.0.0 (DEC-0275, `docs/MQTT-OUTPUT-DESIGN.md` §11).
-**Not released: tag `loopmqtt-v1.0.0` on the owner's yes,** then add it to `README.md`'s Versions table. The other two were
+**Released 12-26** as `loopmqtt-v1.0.0`. Not in the image or prod. The other two MQTT extensions were
 not run: say nothing about them in public. The next release gains `paho-mqtt`.
 S252 (PR 735, merged) and S253 (job 2; its changelog line is in its PR) ran beside S251.
 **Next: S254**, plan row 14. **The roadmap check is due then.**

@@ -14,7 +14,7 @@ under [Pre-S16].
 
 ## [S251] — 2026-12-26 — MQTT output for Home Assistant: built as `loopmqtt` 1.0.0 (DEC-0275). No prod change
 
-- `extensions/loopmqtt/`: the service, an installer, a build script, an install proof and a workflow. Not in the image, not released yet.
+- `extensions/loopmqtt/`: the service, an installer, a build script, an install proof and a workflow. Released 12-26 as `loopmqtt-v1.0.0`, on the owner's yes. Not in the image.
 - With real WeeWX 5.0.0 and 5.6.0 and a real Mosquitto broker that was down at the start and gone for 40 minutes, all 74 records were archived and WeeWX never stopped.
 - Home Assistant 2026.10.4's own MQTT code, fed what that WeeWX sent, shows a dead sensor as "unknown" and a stopped station as "unavailable". Home Assistant 2026.12 could not be tested yet.
 - For the image's next release: `paho-mqtt` 2.2.0 in `requirements.txt`, checked by the image's smoke test. Nothing in the image uses it.

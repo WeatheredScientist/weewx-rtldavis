@@ -25,6 +25,12 @@ def find_mosquitto():
                           if os.path.exists(p)), None)
 
 
+def find_passwd():
+    """Its password program: beside it, or on PATH (Debian has them in two folders)."""
+    beside = find_mosquitto() + '_passwd'
+    return beside if os.path.exists(beside) else shutil.which('mosquitto_passwd') or beside
+
+
 def free_port():
     with socket.socket() as s:
         s.bind(('127.0.0.1', 0))
@@ -60,7 +66,7 @@ class Broker:
                  'listener %d 127.0.0.1' % self.spy_port, 'allow_anonymous true']
         guard = ['allow_anonymous true']
         if user:
-            made = subprocess.run([find_mosquitto() + '_passwd', '-b', '-c',
+            made = subprocess.run([find_passwd(), '-b', '-c',
                                    self._path('users'), user[0], user[1]], capture_output=True)
             assert made.returncode == 0, made.stderr
             guard = ['allow_anonymous false', 'password_file %s' % self._path('users')]
@@ -76,8 +82,10 @@ class Broker:
         return os.path.join(self.folder, name)
 
     def start(self):
-        self.process = subprocess.Popen([find_mosquitto(), '-c', self._path('mosquitto.conf')],
-                                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        with open(self._path('mosquitto.out'), 'w') as out:
+            self.process = subprocess.Popen(
+                [find_mosquitto(), '-c', self._path('mosquitto.conf')],
+                stdout=out, stderr=subprocess.STDOUT)
         deadline = time.monotonic() + 10
         while True:
             try:
@@ -85,7 +93,10 @@ class Broker:
                 return
             except OSError:
                 if time.monotonic() > deadline or self.process.poll() is not None:
-                    raise RuntimeError('mosquitto did not start\n' + self.log()) from None
+                    with open(self._path('mosquitto.out')) as f:
+                        said = f.read()
+                    raise RuntimeError('mosquitto did not start (exit code %s)\n%s' % (
+                        self.process.poll(), said)) from None
                 time.sleep(0.02)
 
     def freeze(self):
