@@ -112,7 +112,7 @@ does not release a commit or merge: the owner answers in that session's own wind
 | Reception | 99.9% mean at USB `5-1` |
 | `main`/`dev` | `main` = v2.9.0 (`prod-baseline-20261225`, tag `v2.9.0`); `dev` = `main` plus DEC-0266 to DEC-0273 (code: the seventh patch, the driver, `influx.py`, `readingqc`) |
 | Docker Hub | `:latest` = `:v2.9.0` = `16ac3c1e…` (12-25); `-amd64` = prod (`d25a20a2…`) |
-| Trackers | repo: #475 (released, still open), #514, #584, #673 (new user installing) · ops: #576, #524, #470, #465, #110 |
+| Trackers | repo: #514, #584, #673 (new user installing) · ops: #576, #524, #470, #465, #110 |
 
 ## Blockers
 
