@@ -7,6 +7,14 @@ Nothing here is rewritten — text moves, history stays greppable.
 
 ---
 
+## [S242] — 2026-12-25 — The time gate follows a schedule that moved (DEC-0265). No prod change
+
+- Read 31 days of the time gate's drops. 13 were lone noise frames, correctly dropped. One episode was not: on 2026-12-06, 6:11 to 6:28 AM ET, the prod host's clock moved by up to 0.9 s, the gate dropped 51 real frames in a row, the decoder re-synced twice and dropped 27 more. Prod accepted 212 of 427 frames in those 20 minutes; the V4L on the NAS decoded 414.
+- A sixth decoder patch, `patch/rtldavis-reanchor.patch`: the schedule is kept on a monotonic clock, and a second off-schedule frame 1 to 3 whole periods after the first is accepted and re-anchors the schedule. The two-frame rule is jbonzey's, from the Python port (weewx-packages#21). Replayed on the 12-06 time stamps: 1 and 2 frames lost, not 51 and 27. A lone noise frame is still dropped.
+- The driver logs `Go time gate moved the schedule:` for Go's new `reanchor packet:` line. `-maxmissed` and `-tolerance` are unchanged.
+- The roadmap's full check, due this session, is done: two lines moved (`docs/ROADMAP.md`). Next check S252.
+- 9 tests in `tests/test_reanchor_patch.py`, 11 Go tests, 1 driver test. In prod with the next release.
+
 ## [S241] — 2026-12-25 — Reception is counted in the record it belongs to (DEC-0264). No prod change
 
 - Measured two reports from the Python port's users on our own packet log of 12-23/24 (27,724 frames, 19 missed slots). weewx-packages#23 applies: the driver read its counters at the archive event, about 16 s after the record's end, so 4 of 1,298 records showed a miss they did not have and 4 hid one. The totals were right.

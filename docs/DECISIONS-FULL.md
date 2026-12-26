@@ -14958,3 +14958,55 @@ A false gust is therefore more likely to reach the archive through the board: it
 - If the WeeWX half runs on a different computer from stage 1, their setup times are reported but not compared.
 - The project now depends for one path on firmware and a driver it does not control. A result holds for the versions tested, and the README names them.
 - **Needs the owner:** buying the board, and installing it. Its flashing, Wi-Fi and admin password steps are unchanged (`docs/PI4-TESTBED-DESIGN.md` §9).
+
+## DEC-0267 — The decoder measures why a packet was missed; the driver names the cause (S245)
+
+**Status:** Accepted (owner's "Approve and push" in chat, 2026-12-25); not built · **Date:** 2026-12-25 (S245, Opus 5.6) · **Idea from:** jbonzey's [weewx-rxprobe](https://github.com/jbonzey/weewx-rxprobe) · **Corrects:** DEC-0081 (what a 150 s stall means), DEC-0237 (the 10-22 outage) · **Plan:** DEC-0262, rows 7 and 8 · **Design:** `docs/MISS-CAUSE-DESIGN.md`
+
+### Decision
+
+1. **A seventh decoder patch, measurement only.** It takes the power of the filtered samples in steps of 0.48 ms and prints three lines: one per missed packet, one a minute on the health of the sample stream, one an hour with each channel's signal and noise. Nothing it computes affects what is accepted, dropped or hopped on.
+2. **The driver names the cause** of each miss: nothing heard, weak, overlap, garbled, another device only, or samples lost. It logs one INFO line per miss.
+3. **The minute line comes from its own goroutine,** so it keeps printing when the samples stop. It tells a deaf receiver from a dead dongle and from a stopped host.
+4. **The driver stops labeling every stall with output `RF class`.**
+5. **No data contract changes:** loop JSON, InfluxDB and the archive stay as they are.
+
+### What was measured
+
+- **Our misses are not weak signal.** 124 misses in 241,935 hops over nine logged days; 70 are on channels 38 and 40 (921.49 and 922.49 MHz), 1 on channel 39 between them. Every channel sits near 18 to 19 dB; decoding starts to fail near 3 dB.
+- **They are not our receiver.** The V4L, on another computer, missed 92 of prod's 105 at the same moment, against about 9 by chance, and 63 of 63 on those two channels.
+- **A deaf receiver cannot cause a 150 s stall** for transmitter IDs 1 to 5 on the US band: it prints a hop every 149.07 s. Of the seven stall lines kept from August to October, five show the samples or the host stopping, and two cannot be told.
+- **The 10-22 outage was marvin being down.** ERR-0011 said so; `BOOT.md`, the ROADMAP and DEC-0237 called it RF.
+- **The prototype separates the causes** on synthetic frames, for about 6% more decoding work.
+
+### Consequences and risks
+
+- It will not raise our reception, which loses 0.05%. It answers a new user's first question, and it explains the next long silence.
+- Under a strong burst it cannot tell whether our packet was also sent.
+- The thresholds come from synthetic signals and will move once real misses are seen. The decoder prints numbers, so they can move without a new patch.
+- One more patch to carry against upstream.
+- What channels 38 and 40 will mean is fixed in the design before the build (§6). Neither answer changes prod.
+
+### Rejected
+
+rxprobe itself (it needs the Python port's receiver), the driver alone (it never sees a missed packet), saving raw samples by default (about 0.5 MB a miss), and building nothing. Reasons in the design, §7.
+
+## DEC-0268 — The time gate drops a frame that comes too soon after a real one (S245)
+
+**Status:** Accepted (owner's "Approve and push" in chat, 2026-12-25); not built · **Date:** 2026-12-25 (S245, Opus 5.6) · **Changes:** DEC-0229 (the time gate) · **Design:** `docs/MISS-CAUSE-DESIGN.md` §5
+
+### Decision
+
+Once synced, the decoder drops a frame that arrives less than half a loop period after the last accepted frame of the same transmitter. It counts and logs it like any off-schedule frame. `-tolerance 0` turns this off with the rest of the gate.
+
+### Why
+
+- The gate measures to the nearest slot. For 100 ms after a real frame, that is the slot just used, so a noise frame passes. The decoder has already hopped, books it on the next channel, and stays one hop ahead of the station for 51 misses and a re-sync: 3 to 4 minutes.
+- Reproduced on the real decoder with a stand-in dongle: a noise frame 60 ms after a real one costs a re-sync; 60 ms before costs nothing; with the fix, the first case costs nothing.
+- Prod shows it on 12-14, 1:58:39 PM ET (3 records). The 11-20 gap has the same shape, but its log does not prove the timing.
+- No real frame is at risk: none of 272,294 accepted frames in ten logged days came that soon.
+
+### Alternatives considered
+
+- **A tighter tolerance** (DEC-0229's open idea): shrinks the hole and does not close it.
+- **Leave it:** about 3 records every month or two. The fix is a few lines and ships with DEC-0267's patch.
