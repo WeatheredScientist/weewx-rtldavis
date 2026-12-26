@@ -15045,3 +15045,30 @@ Both numbers are starting values in the driver. Changing them needs no new decod
 
 - **Build DEC-0267's table as written:** both cases get a wrong or empty name, and the first misleads.
 - **Measure the noise over a longer time:** a longer interferer would still raise it, and the decoder would keep more samples.
+
+## DEC-0270 — The simulated Heltec board: a pinned driver fetched by the test, in a CI job that is not required (S247)
+
+**Status:** Accepted (S247, choices inside the scope of DEC-0266) · **Date:** 2026-12-25 (S247, Opus 5.6) · **Applies:** DEC-0266 (link the firmware, do not bundle it) · **Results:** `docs/PI4-TESTBED-DESIGN.md` §11
+
+### Decision
+
+1. **The driver is fetched when the test runs,** from UWN's repository at one commit, and each file is checked against a SHA-256 written in the test. No copy is kept here. A new version is a deliberate edit: read it, then change the commit and the checksums.
+2. **The WeeWX half runs in its own workflow, `simulated-board.yml`, which is not a required check.** In the main `tests` job it is skipped, because there `WEEWX_TEST_PYTHON` is not set. In its own job a skip is a failure (`REQUIRE_SIMULATED_BOARD=1`).
+3. **WeeWX is not modified.** A small launcher replaces the clock with one the test moves, so six hours take seconds.
+4. **`influx.py` skips a point with no fields** and does not send it.
+
+### Why
+
+- The driver's license (MIT) would allow a copy, but a copy goes stale and reads as ours to maintain.
+- A required check that needs another project's repository would block our merges when that repository is down or moved.
+- InfluxDB refuses a point with no fields, and WeeWX tried each one three times.
+
+### Not decided
+
+What the uploader does when InfluxDB does not answer (#727). Three tries and a drop is WeeWX's own default, and changing it for archive records changes how every user's uploader behaves. The test holds the wanted behavior as an expected failure.
+
+### Alternatives considered
+
+- **Copy the driver into `tests/`:** works offline, goes stale silently.
+- **A fake driver of ours that emits the board's packets:** would not test the real driver's refill, which is the part no run had shown.
+- **Real time, no moved clock:** a 2 h outage would take 2 h.

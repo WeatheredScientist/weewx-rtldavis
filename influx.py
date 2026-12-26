@@ -38,6 +38,9 @@
 #               with the packet that cleared it, DEC-0259) each get their own
 #               nanosecond, so the later one no longer overwrites the earlier one's
 #               fields. Archive records are untouched. (ws.3 -> ws.4)
+#   2026-12-25  a packet or record with none of the chosen values is skipped. It was sent as
+#               a point without fields, which InfluxDB refuses (400), and each one held the
+#               queue through three tries (no version bump until released).
 #
 #   Full narrative and upstreaming status: CHANGES-FROM-UPSTREAM.md.
 #
@@ -616,6 +619,8 @@ class InfluxThread(weewx.restx.RESTThread):
                     data.append('%s=%s' % (name, s))
             except (TypeError, ValueError):
                 pass
+        if not data:
+            raise weewx.restx.AbortedPost("it has no value to upload")
         if self.line_format == 'multi-line':
             str_data = '\n'.join(data)
         else:
