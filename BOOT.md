@@ -29,7 +29,7 @@ S249: **the portable checks**, released 12-26 as `readingqc-v1.0.0`. Not in the 
 S250 and S251: **the MQTT output is built** as the extension `loopmqtt` 1.0.0 (DEC-0275, `docs/MQTT-OUTPUT-DESIGN.md` §11).
 **Not released: tag `loopmqtt-v1.0.0` on the owner's yes,** then add it to `README.md`'s Versions table. The other two were
 not run: say nothing about them in public. The next release gains `paho-mqtt`.
-S252 (PR 735) and S253 (job 2) ran beside S251; their changelog lines are in their PRs.
+S252 (PR 735, merged) and S253 (job 2; its changelog line is in its PR) ran beside S251.
 **Next: S254**, plan row 14. **The roadmap check is due then.**
 Packet logs: marvin's `weewx.log.2026-12-23` and `.2026-12-24` (kept to about 01-22; packet logging is off, `ops/packet_logging.sh`).
 

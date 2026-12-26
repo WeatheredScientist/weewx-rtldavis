@@ -138,7 +138,7 @@ Freeze rate and hours: ROADMAP's P0 freeze row (`ops/freeze_baseline.py`, `ops/s
    (a one-line heartofgold unit edit if the escalation email ever matters), the stale
    `weewx-data/wxcheck.py` on marvin (unused since #570).
   **S231 (2026-12-21):** heartofgold has one worktree, so that prune is done; the pre-commit mypy rev
-  (v1.11.1) still lags CI's 2.3.0; `WEEWX_CONTAINER` is still unset; `weewx-data/wxcheck.py` is still there.
+  matches CI's 2.3.0 since S252; `WEEWX_CONTAINER` is still unset; `weewx-data/wxcheck.py` is still there.
 
 - **Docker Hub README auto-sync:** add repo secrets `DOCKERHUB_USERNAME` + `DOCKERHUB_TOKEN` to
   activate `.github/workflows/dockerhub-description.yml` (green no-op until then). Owner action.
@@ -191,8 +191,9 @@ Freeze rate and hours: ROADMAP's P0 freeze row (`ops/freeze_baseline.py`, `ops/s
     privacy-first question of whether the governance corpus (BOOT/BACKLOG/DECISIONS narrating prod
     topology and known weaknesses) belongs in the private ops repo with pointers here.
   **S231 (2026-12-21):** partly done since (the `or True` assertion, the `Dockerfile` version claim,
-  repo topics). Still there: `/home/pi` and EU defaults in `rtldavis.py`'s docstrings, internal IDs
-  in monitor alert emails, no issue templates.
+  repo topics). **S252 (2026-12-26):** the docstrings, the monitor's text and the issue templates are done. Still
+  there: `/home/pi` and EU in the driver's `default_stanza` (printed by `weectl`, so a code change), and internal
+  IDs in the log lines of the driver, `dewpoint_service.py`, `loop_json_writer.py`, `pressure_service.py` and `seed_config.py`.
 
 - Windows/macOS FHSS investigation (Docker Desktop USB passthrough findings for the README).
 - ESP32 secondary sensor node — lightning (AS3935), pressure (BMP390), air quality (SEN55);
