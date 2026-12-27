@@ -1,6 +1,6 @@
 // Package rtlsdr here is a stand-in for the gortlsdr wrapper: no radio, no cgo.
 //
-// tests/test_missdiag_patch.py copies this file over the vendored wrapper, so the whole
+// tests/test_missdiag_patch.py and tests/test_resume_patch.py copy this file over the vendored wrapper, so the whole
 // decoder runs in CI: its hop timer, its schedule, its log. It sends one station (id 4,
 // EU pattern) in real time. A packet is heard only while the decoder is tuned to the
 // channel the packet is on, as on the air. Environment:
@@ -9,6 +9,12 @@
 //	FAKE_NOISE_AT   number of a packet that gets a CRC-valid noise frame near it
 //	FAKE_NOISE_MS   when that noise starts, ms after the packet starts (may be negative)
 //	FAKE_DIE_S      seconds after which no more samples arrive
+//	FAKE_FIRST_MS   when the station sends its first packet, ms after the start
+//	FAKE_FIRST_POS  place in the hop pattern of that packet, 0 to 4
+//	FAKE_EPOCH_MS   if set, FAKE_FIRST_MS counts from this Unix time instead, so that the
+//	                station goes on by itself between two runs
+//	FAKE_ID2        id of a second station (none if not set), with FAKE_FIRST_MS2 and
+//	                FAKE_FIRST_POS2
 package rtlsdr
 
 import (
@@ -45,8 +51,25 @@ func (d *Context) SetCenterFreq(f int) error {
 const (
 	rate   = 268800
 	symbol = 14
-	period = 756000 // 2.8125 s, transmitter id 4
 )
+
+// station sends packet n (from 1) at sample first + (n-1) * period.
+type station struct {
+	id, pos       byte
+	first, period int64
+}
+
+func (t station) start(n int64) int64 { return t.first + (n-1)*t.period }
+
+func newStation(id int, suffix string) station {
+	t := station{id: byte(id), period: int64(688800 + 16800*id)} // 2.5625 s, 62.5 ms more per id
+	t.first = int64(setting("FAKE_FIRST_MS"+suffix, float64(t.period)*500/rate) * rate / 1000)
+	if epoch := setting("FAKE_EPOCH_MS", 0); epoch > 0 {
+		t.first += int64((epoch - float64(time.Now().UnixMicro())/1000) * rate / 1000)
+	}
+	t.pos = byte(setting("FAKE_FIRST_POS"+suffix, 0))
+	return t
+}
 
 // The EU channels in the order the station visits them.
 var visits = [5]int64{868077250, 868317250, 868557250, 868197250, 868437250}
@@ -104,10 +127,13 @@ func (d *Context) ReadAsync(f func([]byte), _ *UserCtx, _, bufLen int) error {
 	noiseAt := int64(setting("FAKE_NOISE_AT", 0))
 	noiseMs := setting("FAKE_NOISE_MS", 0)
 	die := setting("FAKE_DIE_S", math.Inf(1))
-	start := func(n int64) int64 { return (n-1)*period + period/2 }
+	stations := []station{newStation(4, "")}
+	if id2 := setting("FAKE_ID2", -1); id2 >= 0 {
+		stations = append(stations, newStation(int(id2), "2"))
+	}
 	noise := int64(-1)
 	if noiseAt > 0 {
-		noise = start(noiseAt) + int64(noiseMs*rate/1000)
+		noise = stations[0].start(noiseAt) + int64(noiseMs*rate/1000)
 	}
 
 	rng := rand.New(rand.NewSource(1))
@@ -121,10 +147,14 @@ func (d *Context) ReadAsync(f func([]byte), _ *UserCtx, _, bufLen int) error {
 		}
 		buf := make([]byte, bufLen)
 		for i := 0; i < bufLen; i += 2 {
-			if n := s/period + 1; s == start(n) && n != skip {
-				off := atomic.LoadInt64(&d.freq) - visits[(n-1)%5]
-				if off > -20000 && off < 20000 {
-					sending, since = frame([]byte{0x54, byte(n), 0x40, 0xE1, 0x03, 0x00}), s
+			for _, t := range stations {
+				if s < t.first || (s-t.first)%t.period != 0 {
+					continue
+				}
+				n := (s-t.first)/t.period + 1
+				off := atomic.LoadInt64(&d.freq) - visits[(int64(t.pos)+n-1)%5]
+				if n != skip && off > -20000 && off < 20000 {
+					sending, since = frame([]byte{0x50 | t.id, byte(n), 0x40, 0xE1, 0x03, 0x00}), s
 				}
 			}
 			if s == noise {

@@ -7,6 +7,12 @@ Nothing here is rewritten — text moves, history stays greppable.
 
 ---
 
+## [S252] — 2026-12-26 — What outside users of the repo see, cleaned up (#735). No behavior or prod change
+
+- The driver's example config in `rtldavis.py` matches `weewx.conf.example`.
+- The monitor's emails and log lines carry no internal IDs, and a test keeps it so. The monitor on marvin picks up the new text at its next restart.
+- Issue templates added. `SECURITY.md` no longer says the documented setup runs `--privileged`. The pre-commit mypy is 2.3.0, as in CI.
+
 ## [S251] — 2026-12-26 — MQTT output for Home Assistant: built as `loopmqtt` 1.0.0 (DEC-0275). No prod change
 
 - `extensions/loopmqtt/`: the service, an installer, a build script, an install proof and a workflow. Released 12-26 as `loopmqtt-v1.0.0`, on the owner's yes. Not in the image.

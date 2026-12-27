@@ -15236,7 +15236,7 @@ What the uploader does when InfluxDB does not answer (#727). Three tries and a d
 
 ## DEC-0276 — After a restart the decoder resumes the hop schedule, the driver replays the frames WeeWX had not archived, and the container obeys a stop (S254)
 
-**Status:** Accepted (owner's yes, 2026-12-27); not built · **Date:** 2026-12-26 (S254, Opus 5.6) · **Prompted by:** DEC-0262 ("first after this plan"), moved ahead of the Pi rows · **Applies:** DEC-0229, DEC-0249, DEC-0265 · **Leaves alone:** DEC-0008 · **Design:** `docs/RESTART-REFILL-DESIGN.md`
+**Status:** Accepted (owner's yes, 2026-12-27); built in S255, with the changes in DEC-0277 · **Date:** 2026-12-26 (S254, Opus 5.6) · **Prompted by:** DEC-0262 ("first after this plan"), moved ahead of the Pi rows · **Applies:** DEC-0229, DEC-0249, DEC-0265 · **Leaves alone:** DEC-0008 · **Design:** `docs/RESTART-REFILL-DESIGN.md`
 
 ### Decision
 
@@ -15262,3 +15262,37 @@ What the uploader does when InfluxDB does not answer (#727). Three tries and a d
 ### Alternatives considered
 
 - **Resume only; the decoder in its own container; refill from a cloud service; write the unfinished minute at the stop; do nothing:** in the design, §8.
+
+## DEC-0277 — DEC-0276 is built, and during a replay the driver closes each archive record itself (S255)
+
+**Status:** Accepted (S255, inside the scope of DEC-0276); built, not released · **Date:** 2026-12-27 (S255, Opus 5.6) · **Prompted by:** DEC-0276, plan row 15 · **Amends:** DEC-0276 · **Results:** `docs/RESTART-REFILL-DESIGN.md` §9
+
+### Decision
+
+1. **During a replay the driver ends WeeWX's packet loop (`BreakLoop`) as soon as a packet of the next record is in.** The design left the filing to WeeWX, which works in 5.6.0. WeeWX 5.0.0 holds two records open and loses the older one when a third begins.
+2. **A packet leaves the driver's queue before it is handed over.** WeeWX drops the driver's generator at the end of a record; a packet still in it, after a late wind reading, used to be lost.
+3. **`rxCheckPercent` is absent from replayed records** and from the one that holds the first live frame. The design named only the first record after a start.
+4. **The file holds 10 to 20 minutes,** trimmed by rename once in ten minutes.
+5. **The decoder gives up per transmitter,** after eight missed slots of that one.
+6. **A reading held by the bad-wind rule (DEC-0259) when the driver was stopped goes out with the last frame's time** if the gap is over two minutes, so it stays in its own minute.
+7. **An error in the replay costs one log line,** and the start goes on as before.
+8. **The driver loads on WeeWX 5.0.0 again:** it has not since DEC-0232, because 5.0.0 keeps its schemas outside the `weewx` package.
+9. **`tini` runs with `-s`,** so that it does not complain when Docker's own init runs in front of it.
+
+### Evidence
+
+- 479 cuts of 8 logged days, gaps of 3 s to 58 min: every record at a cut and the rain total match a driver that was never stopped.
+- Real WeeWX 5.0.0 and 5.6.0: 18 kills in 51 minutes, twelve in the first 15 s of a minute. No record missing or doubled, and the loop file passes the contract checker. With `frame_log` off, the same kill loses a record.
+- The whole decoder on a fake dongle, 16 runs: resume after 3 s to 1 h, two transmitters, stale and wrong hints.
+- One fault was found by the logged days: a start right on the minute lost a record on WeeWX 5.0.0. Fixed, with a test.
+
+### What it does not cover
+
+- **Nothing ran on the real stick.** The first packet within 10 s, the timing across a real restart and a stop with a real decoder are for prod (DEC-0276's three restarts).
+- The stop test runs in CI only (`scripts/stop_image.sh`).
+- Replayed packets have no `freqError` and no barometer. With `no_catchup = True` nothing is replayed.
+
+### Alternatives considered
+
+- **Leave WeeWX 5.0.0 as it is:** the image has 5.6.0, but the driver is also installed without the image, and the same rule costs 5.6.0 nothing.
+- **Hand WeeWX finished records from `genStartupRecords`:** the driver would have to repeat WeeWX's own averaging and unit handling.

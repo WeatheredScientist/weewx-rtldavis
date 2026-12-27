@@ -56,6 +56,10 @@ class AbstractConfEditor:
     pass
 
 
+class BreakLoop(Exception):
+    pass
+
+
 class StdService:
     def __init__(self, *a, **k):
         pass
@@ -84,7 +88,7 @@ def _install_weewx_superset():
         WeeWxIOError=WeeWxIOError, UnsupportedFeature=UnsupportedFeature)
     weewx.drivers = _module("weewx.drivers", AbstractDevice=AbstractDevice,
                             AbstractConfEditor=AbstractConfEditor)
-    weewx.engine = _module("weewx.engine", StdService=StdService)
+    weewx.engine = _module("weewx.engine", StdService=StdService, BreakLoop=BreakLoop)
     # rtldavis registers its group_frequency unit by writing into these at import.
     weewx.units = _module("weewx.units", **{n: {} for n in (
         "obs_group_dict", "USUnits", "MetricUnits", "MetricWXUnits",
@@ -104,7 +108,9 @@ def _install_weewx_superset():
         FtoC=lambda f: (f - 32.0) * 5.0 / 9.0)
     weeutil = _module("weeutil", package=True)
     weeutil.weeutil = _module(
-        "weeutil.weeutil", tobool=lambda v: str(v).lower() in ("1", "true", "yes", "on"))
+        "weeutil.weeutil", tobool=lambda v: str(v).lower() in ("1", "true", "yes", "on"),
+        # as WeeWX has it, for intervals that divide an hour
+        startOfInterval=lambda ts, interval: int((ts - 1) // interval * interval))
     weeutil.logger = _module("weeutil.logger")
 
 
@@ -156,8 +162,10 @@ def _reset_decoder_exit_count():
     next one, and the third such test in a run would raise RtldavisDecoderFatal instead."""
     import rtldavis
     rtldavis._decoder_exits = 0
+    rtldavis._last_frames.clear()       # the same, for the next decoder's hop schedule (DEC-0276)
     yield
     rtldavis._decoder_exits = 0
+    rtldavis._last_frames.clear()
 
 
 @pytest.fixture(autouse=True)

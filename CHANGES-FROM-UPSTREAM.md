@@ -137,6 +137,8 @@ contribution (see [Upstreaming](#upstreaming) below).
 | 35 | **`rxCheckPercent` is cut at the record's own end** — `_asof()` | 2026-12-25 | Refines 4 and the slot count of #317. WeeWX raises the archive event about 15 s after the record it closes, and the counters were read at that event, so a slot missed in those seconds was booked one record early: one record showed a miss it did not have and the next hid one (4 and 4 in 1,298 records here; reported for the Python port as weewx-packages#23). Each packet's arrival time is now kept until a record books it, and the count is cut at the record's `dateTime`. Totals were always right and are unchanged; a minute with no packet still writes no value (DEC-0264). |
 | 36 | **Go's `reanchor packet:` line is logged** | 2026-12-25 | Driver side of the sixth decoder patch below (DEC-0265). When the time gate moves the schedule to two off-schedule frames that agree, the driver logs `Go time gate moved the schedule:` with the frame's bytes and offset. Log only; no counter. |
 | 37 | **Each missed packet gets a cause, and a silence gets a reason** — `miss_cause()`, `silence_label()` | 2026-12-25 | Driver side of the seventh decoder patch below (DEC-0267, DEC-0269). One INFO line a miss, `Missed a packet: <cause>`: nothing heard, weak, overlap, garbled, another device only, samples lost or not measured. `STALL DIAGNOSIS` and `DATA DROUGHT` now say whether samples kept arriving, were short, or the process was stopped; a stall used to be called "RF class" whenever the decoder had printed anything. Log only: no change to what is accepted or published. |
+| 38 | **A restart loses as little as possible** — `FrameLog`, `resume_hint()`, `genStartupRecords()` | 2026-12-27 | DEC-0276, DEC-0277. A restart lost WeeWX's unfinished minute, up to 2.5 minutes of waiting for the station's channel, and any rain in between. The driver now keeps the last ten minutes of raw frames in a file (`frame_log`, on by default). At a start it puts them through its checks at their own times, sends WeeWX the ones it had not archived, and counts rain from the last reading if that is under an hour old. It also tells the decoder where the station is in its hop sequence (`RTLDAVIS_RESUME`, the eighth decoder patch below; a stock decoder ignores it). Not released yet. |
+| 39 | **The driver loads on WeeWX 5.0.0 again** | 2026-12-27 | WeeWX 5.0.0 has its `schemas` package at the top level, not under `weewx`, so the import that came with the `windGust10` archive column (DEC-0232) failed there. |
 
 ### Why these filters exist: the corruption mechanism
 
@@ -269,7 +271,15 @@ measures why a packet was missed, and the time gate loses a hole.** Two parts:
   there passed and cost 3 to 4 minutes. `timegate.JudgeSince` drops a frame that comes less than half a
   loop period after the last accepted one. `-tolerance 0` turns it off with the rest of the gate.
 
-Applied last. The gate part has nothing to offer upstream; the measurement could be offered (owner's go).
+The gate part has nothing to offer upstream; the measurement could be offered (owner's go).
+
+**An eighth patch, `patch/rtldavis-resume.patch` (DEC-0276, 2026-12-27): a new decoder starts on the
+schedule the last one was on.** Upstream's decoder parks on one channel until every transmitter has
+come round to it, up to 153 s in the US. A transmitter's last frame gives its channel for hours, so
+with `RTLDAVIS_RESUME=<id>:<channel>:<age in ms>` in the environment the decoder skips the wait.
+Every active transmitter needs a frame under an hour old. The first frame may be 350 ms off schedule,
+and after eight missed slots in a row the decoder parks as before. Applied last. Could be offered
+upstream (owner's go).
 
 ## `influx.py`
 

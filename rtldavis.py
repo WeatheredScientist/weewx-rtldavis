@@ -177,6 +177,11 @@
 #               drought from Go's `rx_stats:` line. The ws.5 labels were wrong: a decoder
 #               that prints and then goes silent has lost its samples or was stopped; a
 #               deaf one prints a hop every 149 s (transmitter IDs 1 to 5, US).
+#   2026-12-27  DEC-0276 (no version bump until the next release): the last ten minutes of raw
+#               frames are kept in a file (frame_log). After a restart the checks and the rain
+#               counter start from them, the frames WeeWX had not archived are sent again with
+#               their own times, and the decoder is told where the station is in its hop
+#               sequence (RTLDAVIS_RESUME) instead of waiting for it.
 #
 #   Full narrative, rationale and upstreaming status: CHANGES-FROM-UPSTREAM.md.
 #   Some of these fixes are offered upstream; this fork ships them in the meantime.
@@ -247,6 +252,11 @@ channel keys.
     #     ex   = 0..1000    extra loopTime in ms
     # hotswap_control_file = /path/to/rtldavis-hotswap.conf
 
+    # The last ten minutes of raw frames, kept so that a restart loses as little as
+    # possible. The default is rtldavis-frames.log in the archive directory (about
+    # 30 KB). Leave the value empty to switch it off.
+    # frame_log = archive/rtldavis-frames.log
+
     # The driver to use:
     driver = user.rtldavis
 
@@ -256,6 +266,7 @@ from __future__ import with_statement
 
 from collections import deque
 from subprocess import check_output
+import contextlib
 import signal
 import os
 import re
@@ -274,24 +285,34 @@ except ImportError:
 import weewx.drivers
 import weewx.engine
 import weewx.units
-import weewx.schemas.wview_extended
+try:
+    from weewx.schemas import wview_extended
+except ImportError:
+    from schemas import wview_extended      # WeeWX 5.0.0
 from weewx.crc16 import crc16
 from weewx.units import obs_group_dict
-from weeutil.weeutil import tobool
+from weeutil.weeutil import startOfInterval, tobool
 
 # Use new-style weewx logging
 import weeutil.logger
 import logging
 log = logging.getLogger(__name__)
 
+# True while frames from before a restart go through the checks again (DEC-0276): what the
+# checks have to say about them was logged when they were heard.
+_quiet = False
+
 def logdbg(msg):
-    log.debug(msg)
+    if not _quiet:
+        log.debug(msg)
 
 def loginf(msg):
-    log.info(msg)
+    if not _quiet:
+        log.info(msg)
 
 def logerr(msg):
-    log.error(msg)
+    if not _quiet:
+        log.error(msg)
 
 DRIVER_NAME = 'Rtldavis'
 # Fork of Luc Heijst's rtldavis v0.20. The '+ws.N' suffix is a PEP 440 local
@@ -314,8 +335,8 @@ weewx.units.obs_group_dict['windGust10'] = 'group_speed'
 # the column with `weectl database add-column windGust10`, which adds the same column and
 # daily summary.
 schema = {
-    'table': weewx.schemas.wview_extended.table + [('windGust10', 'REAL')],
-    'day_summaries': weewx.schemas.wview_extended.day_summaries + [('windGust10', 'scalar')],
+    'table': wview_extended.table + [('windGust10', 'REAL')],
+    'day_summaries': wview_extended.day_summaries + [('windGust10', 'scalar')],
 }
 weewx.units.USUnits['group_frequency'] = 'hertz'
 weewx.units.MetricUnits['group_frequency'] = 'hertz'
@@ -1011,6 +1032,147 @@ class SensorQC(object):
         return value, None
 
 
+# --- What a restart loses (DEC-0276; design: docs/RESTART-REFILL-DESIGN.md) ---
+FRAME_LOG_NAME = 'rtldavis-frames.log'
+FRAME_LOG_KEEP_S = 600      # what a trim keeps; the file is trimmed this often
+RESUME_MAX_AGE_S = 3600     # older frames give no hop schedule and no rain baseline
+SAME_BOOT_S = 5             # see frame_age
+
+# transmitter ID (0 to 7) -> (time, monotonic time, channel) of its last frame. Module-level
+# like _decoder_exits: weewxd builds a fresh driver when it retries after a stall.
+_last_frames: dict = {}
+
+
+class FrameClock(object):
+    """The one clock of the frame checks: the time of the frame in hand, or now."""
+
+    def __init__(self):
+        self._at = None
+
+    def time(self):
+        return time.time() if self._at is None else self._at[0]
+
+    def monotonic(self):
+        return time.monotonic() if self._at is None else self._at[1]
+
+    @contextlib.contextmanager
+    def at(self, wall, mono):
+        self._at = (wall, mono)
+        try:
+            yield
+        finally:
+            self._at = None
+
+
+def frame_age(frame_wall, frame_mono, wall, mono):
+    """Seconds since a frame. The monotonic clock is right when the host's clock was set in
+    between, but it starts again at a boot. Then the two ages differ by at least the uptime
+    at which the frame was heard, and the host's clock is all there is."""
+    by_wall, by_mono = wall - frame_wall, mono - frame_mono
+    return by_mono if abs(by_wall - by_mono) < SAME_BOOT_S else by_wall
+
+
+def resume_hint(frames, active, wall, mono):
+    """RTLDAVIS_RESUME for a new decoder, "id:channel:age_ms,...", or None unless every active
+    transmitter has a frame of known channel less than an hour old."""
+    parts = []
+    for tr_id in active:
+        frame_wall, frame_mono, channel = frames.get(tr_id, (0, 0, None))
+        age = frame_age(frame_wall, frame_mono, wall, mono)
+        if channel is None or not 0 <= age < RESUME_MAX_AGE_S:
+            return None
+        parts.append('%d:%d:%d' % (tr_id, channel, age * 1000))
+    return ','.join(parts) or None
+
+
+def frame_log_path(stn_dict, config_dict):
+    """Where the frame log goes, or None for none. `frame_log` may be empty (off) or a path,
+    taken from WEEWX_ROOT when it is relative."""
+    root = config_dict.get('WEEWX_ROOT')
+    name = stn_dict.get('frame_log')
+    if name is not None:
+        name = str(name).strip()
+        return os.path.join(root or '', os.path.expanduser(name)) if name else None
+    if not root:
+        return None
+    try:
+        archive = config_dict['DatabaseTypes']['SQLite']['SQLITE_ROOT']
+    except KeyError:
+        archive = 'archive'
+    return os.path.join(root, archive, FRAME_LOG_NAME)
+
+
+class FrameLog(object):
+    """The last ten to twenty minutes of raw frames, one line each: time, time since boot,
+    channel ("-" if not known) and the eight bytes. Written at every frame, because a killed
+    process gets no chance to. The first error is logged and ends it."""
+
+    LINE = re.compile(r'(\d+\.\d{3}) (\d+\.\d{3}) (\d+|-) ([0-9A-F]{16})')
+
+    def __init__(self, path):
+        self.path = path
+        self._file = None
+        self._trimmed = None        # monotonic time of the last trim
+        self._recent = []           # (time, line) of what the file holds
+        self.frames = []            # what the last run left: (time, monotonic, channel, bytes)
+        try:
+            os.makedirs(os.path.dirname(path) or '.', exist_ok=True)
+            if os.path.exists(path):
+                with open(path, errors='replace') as f:
+                    self._read(f.read())
+            self._rewrite()         # without the torn line a kill may have left
+        except OSError as e:
+            self._fail(e)
+
+    def _read(self, text):
+        for line in text.split('\n')[:-1]:     # a last line with no newline is torn
+            m = self.LINE.fullmatch(line)
+            if m:
+                self._recent.append((float(m.group(1)), line + '\n'))
+                self.frames.append((float(m.group(1)), float(m.group(2)),
+                                    None if m.group(3) == '-' else int(m.group(3)),
+                                    bytes.fromhex(m.group(4))))
+
+    def _fail(self, e):
+        logerr("frame_log: cannot write %s (%s); the next restart will lose the minutes "
+               "around it" % (self.path, e))
+        self.close()
+        self.path = None
+
+    def _rewrite(self):
+        self.close()
+        tmp = self.path + '.tmp'
+        with open(tmp, 'w') as f:
+            f.writelines(line for _, line in self._recent)
+        os.replace(tmp, self.path)
+        self._file = open(self.path, 'a')
+
+    def append(self, wall, mono, channel, payload):
+        if self._file is None:
+            return
+        line = '%.3f %.3f %s %s\n' % (wall, mono, '-' if channel is None else channel, payload)
+        self._recent.append((wall, line))
+        try:
+            self._file.write(line)
+            self._file.flush()
+            if self._trimmed is None:
+                self._trimmed = mono        # the frames of the last run stay for one period
+            elif mono - self._trimmed >= FRAME_LOG_KEEP_S:
+                self._trimmed = mono
+                self._recent = [e for e in self._recent if abs(wall - e[0]) <= FRAME_LOG_KEEP_S]
+                self._rewrite()
+        except OSError as e:
+            self._fail(e)
+
+    def close(self):
+        if self._file is not None:
+            try:
+                self._file.close()
+            except OSError:
+                pass
+            self._file = None
+
+
 def log_qc_reject(key, value, reason):
     """The one reject line both QC passes write (weewx_monitor and the
     owner's greps read it, so its text is fixed)."""
@@ -1539,6 +1701,8 @@ def apply_device(cmd, device):
 
 class ProcManager():
 
+    resume_hint = None      # called at every start for RTLDAVIS_RESUME (DEC-0276)
+
     def __init__(self):
         self._cmd = None
         self._process = None
@@ -1581,6 +1745,12 @@ class ProcManager():
             env['PATH'] = path + ':' + env['PATH']
         if ld_library_path:
             env['LD_LIBRARY_PATH'] = ld_library_path
+        # Asked last: the hint holds the age of a frame (DEC-0276).
+        env.pop('RTLDAVIS_RESUME', None)
+        hint = self.resume_hint() if self.resume_hint else None
+        if hint:
+            env['RTLDAVIS_RESUME'] = hint
+            loginf("the decoder can go on from the last frames (RTLDAVIS_RESUME=%s)" % hint)
         try:
             self._process = subprocess.Popen(shlex.split(cmd),
                                              env=env,
@@ -1754,6 +1924,7 @@ class DATAPacket(Packet):
     # never had this restriction, so decoding was never actually at risk;
     # only dispatch was gated on it.
     IDENTIFIER = re.compile(r"^\d\d:\d\d:\d\d.[\d]{6} [0-9A-F]{16}")
+    PAYLOAD = re.compile(r"^\d\d:\d\d:\d\d.[\d]{6} ([0-9A-F]{16}) \d")
     PATTERN = re.compile(r'([0-9A-F]{2})([0-9A-F]{2})([0-9A-F]{2})([0-9A-F]{2})([0-9A-F]{2})([0-9A-F]{2})([0-9A-F]{2})([0-9A-F]{2}) ([\d]+) ([\d]+) ([\d]+) ([\d]+)')
 
     @staticmethod
@@ -1956,6 +2127,11 @@ class RtldavisConfigurationEditor(weewx.drivers.AbstractConfEditor):
     #     gain = 0..496     tuner gain in tenths of a dB (0 = auto)
     #     ex   = 0..1000    extra loopTime in ms
     # hotswap_control_file = /path/to/rtldavis-hotswap.conf
+
+    # The last ten minutes of raw frames, kept so that a restart loses as little as
+    # possible. The default is rtldavis-frames.log in the archive directory (about
+    # 30 KB). Leave the value empty to switch it off.
+    # frame_log = archive/rtldavis-frames.log
 
     # The driver to use:
     driver = user.rtldavis
@@ -2161,7 +2337,20 @@ class RtldavisDriver(weewx.drivers.AbstractDevice, weewx.engine.StdService):
             if settings:
                 self.cmd = apply_hotswap_settings(self.cmd, settings)
                 loginf('hotswap applied at init: %s' % settings)
+        # DEC-0276: what the last run heard. WeeWX says later which of it is archived
+        # (genStartupRecords); the decoder needs the last frame of each transmitter now.
+        self._clock = FrameClock()
+        self._archive_interval = int(config_dict.get('StdArchive', {}).get('archive_interval', 300))
+        frame_log = frame_log_path(stn_dict, config_dict)
+        loginf('frame_log %s' % (frame_log or 'off'))
+        if frame_log:
+            self._frame_log = FrameLog(frame_log)
+            self._old_frames = self._frame_log.frames
+            for wall, mono, channel, payload in self._old_frames:
+                if self._frame_is_ours(payload):
+                    _last_frames[payload[0] & 0x7] = (wall, mono, channel)
         self._mgr = ProcManager()
+        self._mgr.resume_hint = self._resume_hint
         self._mgr.startup(self.cmd, self.path, self.ld_library_path)
 
         # bind to new archive record events so that we can update the rf
@@ -2205,7 +2394,7 @@ class RtldavisDriver(weewx.drivers.AbstractDevice, weewx.engine.StdService):
         in `data` at the source, so every consumer (including the pre-QC
         loop-JSON feed) sees an honest null instead of a corrupt reading.
         Returns True when the whole frame was co-rejected (DEC-0054)."""
-        qc, now = self._sensor_qc, time.time()
+        qc, now = self._sensor_qc, self._clock.time()
         # Frame-level co-rejection pre-pass (DEC-0054): a bounds failure is
         # positive proof the frame is corrupt, and every weather field rides
         # the same 8-byte frame -- so null them all and move no baselines. A
@@ -2232,8 +2421,8 @@ class RtldavisDriver(weewx.drivers.AbstractDevice, weewx.engine.StdService):
                    "fields: %s (DEC-0054)" %
                    (' + '.join(proofs), ', '.join(sorted(nulled))))
             if 'wind_speed' in data:
-                qc.gust_support.note(None, time.monotonic())   # received, not accepted
-                qc.wind_hold.heard(time.monotonic())
+                qc.gust_support.note(None, self._clock.monotonic())   # received, not accepted
+                qc.wind_hold.heard(self._clock.monotonic())
             return True
         # Every value is in bounds, so only the delta test is left to run.
         for key in qc.limits:
@@ -2248,7 +2437,7 @@ class RtldavisDriver(weewx.drivers.AbstractDevice, weewx.engine.StdService):
                     data['wind_dir'] = None
         # Message 9's gust against the wind received so far, this frame's included
         # (DEC-0245). Not proof against the frame: only the gust goes.
-        mono = time.monotonic()
+        mono = self._clock.monotonic()
         if 'wind_speed' in data:
             self._hold_wind(data, mono)
         if data.get('wind_gust_10') is not None:
@@ -2308,7 +2497,7 @@ class RtldavisDriver(weewx.drivers.AbstractDevice, weewx.engine.StdService):
         late, self._late_wind = self._late_wind, ()
         for e in late:
             packet = {k: e[v] for k, v in self.sensor_map.items() if v in WIND_KEYS}
-            packet['dateTime'] = int(time.time() + 0.5)
+            packet['dateTime'] = int(self._clock.time() + 0.5)
             packet['usUnits'] = weewx.METRICWX
             yield packet
 
@@ -2335,7 +2524,7 @@ class RtldavisDriver(weewx.drivers.AbstractDevice, weewx.engine.StdService):
                 prev = self.last_rain_count
                 anchor = self.last_accepted_rain_count
                 tips, recovered = rain_tips_with_anchor(anchor, prev, data['rain_count'])
-                mono = time.monotonic()
+                mono = self._clock.monotonic()
                 if (tips is not None and not recovered
                         and anchor is not None and anchor != prev):
                     # prev was rejected and this reading continues from it (DEC-0249)
@@ -2365,7 +2554,7 @@ class RtldavisDriver(weewx.drivers.AbstractDevice, weewx.engine.StdService):
                 if DEBUG_RAIN:
                     logdbg("rain=%s tips=%s last=%s new=%s" %
                            (packet.get('rain'), tips, prev, data['rain_count']))
-        packet['dateTime'] = int(time.time() + 0.5)
+        packet['dateTime'] = int(self._clock.time() + 0.5)
         packet['usUnits'] = weewx.METRICWX
         return packet
 
@@ -2460,7 +2649,7 @@ class RtldavisDriver(weewx.drivers.AbstractDevice, weewx.engine.StdService):
         # The ISS clock is exact (S115), so recording the arrival wall-clock
         # time here is what lets _update_summaries count slots instead of
         # dividing by a jittery, floor-biased wall-clock period.
-        now = time.time()
+        now = self._clock.time()
         for i in range(0, 4):
             if new_cnt[i] != self.stats['curr_cnt'][i]:
                 if self.stats['prev_pkt_ts'][i] == 0.0:
@@ -2646,6 +2835,12 @@ class RtldavisDriver(weewx.drivers.AbstractDevice, weewx.engine.StdService):
 
     def new_archive_record(self, event):
         logdbg("new_archive_record")
+        if self._live_from is not None:
+            # DEC-0276: a record made of frames from before a restart says nothing about
+            # reception. Nor does the one that holds the first live frame, as before.
+            self.stats['last_ts'] = 0
+            if event.record['dateTime'] + 0.5 > self._live_from:
+                self._live_from = None
         # calculations per archive period
         self._update_summaries(event.record.get('dateTime'))  # calculate summaries
         # Store the summaries in the database
@@ -2675,6 +2870,8 @@ class RtldavisDriver(weewx.drivers.AbstractDevice, weewx.engine.StdService):
 
     def closePort(self):
         self._mgr.shutdown()
+        if self._frame_log:
+            self._frame_log.close()
 
     @property
     def hardware_name(self):
@@ -2751,6 +2948,7 @@ class RtldavisDriver(weewx.drivers.AbstractDevice, weewx.engine.StdService):
             self._write_hotswap_ack(settings, "no-op")
             return False
         prev_cmd = self.cmd
+        self._hop_channel = None
         loginf("HOTSWAP %s -- respawning child" % settings)
         started = time.time()
         self._mgr.shutdown()
@@ -2841,6 +3039,10 @@ class RtldavisDriver(weewx.drivers.AbstractDevice, weewx.engine.StdService):
             # #536 (DEC-0229): rare, under one a day, so each is logged with its
             # bytes and offset. The count comes from the crc_stats line above.
             loginf("Go time gate dropped a frame: %s" % _line.strip())
+        if "resume: " in _line:
+            # DEC-0276: whether the decoder went on from the last run's frames, and how far
+            # off the first one was.
+            loginf("Go %s" % _line.strip())
         if "reanchor packet:" in _line:
             # DEC-0265: the gate saw two off-schedule frames one or more whole
             # periods apart and moved the schedule to them. Rare, and each one
@@ -2856,7 +3058,138 @@ class RtldavisDriver(weewx.drivers.AbstractDevice, weewx.engine.StdService):
             # measurement; genLoopPackets suppresses the packet itself.
             self.stats['repeat_count'] += 1
 
+    # ── What a restart loses (DEC-0276) ──────────────────────────────────────
+    _clock = FrameClock()
+    _archive_interval = 300
+    _frame_log = None
+    _old_frames = ()            # the last run's frames, until genStartupRecords takes them
+    _hop_channel = None         # the channel the decoder listens on
+    _outbox = ()                # packets for WeeWX: (packet, whether it is live)
+    _replay_record = None       # start of the record of the last replayed packet; 0 = none
+                                # sent yet, None = no replay
+    _live_from = None           # after a replay: time of the first live frame (inf = none yet)
+
+    def _active_ids(self):
+        return [i for i in self.stats['activeTrIds'] if i != 9]
+
+    def _resume_hint(self):
+        return resume_hint(_last_frames, self._active_ids(), time.time(), time.monotonic())
+
+    def _frame_is_ours(self, payload):
+        """Whether the eight bytes are a sound frame of an active transmitter."""
+        try:
+            PacketFactory._check_crc([chr(b) for b in payload])
+        except ValueError:
+            return False
+        return payload[0] & 0x7 in self._active_ids()
+
+    def _keep_frame(self, payload, wall, mono):
+        """Remember a live frame for the next decoder and the next run. PAYLOAD is hex."""
+        _last_frames[int(payload[1], 16) & 0x7] = (wall, mono, self._hop_channel)
+        if self._frame_log:
+            self._frame_log.append(wall, mono, self._hop_channel, payload)
+        if self._live_from == float('inf'):
+            self._live_from = wall
+
+    def genStartupRecords(self, since_ts):
+        """WeeWX asks at its start for the records after SINCE_TS, the last one it has. A Davis
+        transmitter keeps none, so there are none to give. But this is where the driver learns
+        which of the last run's frames were archived, and it sends the others as loop packets."""
+        try:
+            self._replay(since_ts or 0)
+        except Exception as e:
+            if type(e).__name__ == 'Terminate':     # weewxd's stop signal
+                raise
+            # The frames stay in the file, so an error here would come back at every start.
+            logerr("replay: failed (%r); starting without the last run's frames" % e)
+            self._outbox, self._replay_record, self._live_from = (), None, None
+            self._forget_rain()
+        return iter(())
+
+    def _forget_rain(self):
+        self.last_rain_count = self.last_accepted_rain_count = None
+        self.last_rain_time = self.last_accepted_rain_time = None
+
+    def _replay(self, since_ts):
+        """Take the last run's frames through the checks, each at its own time, so that rain, wind
+        and gust go on where they were. What belongs after SINCE_TS goes to the outbox."""
+        global _quiet
+        old, self._old_frames = self._old_frames, ()
+        wall, mono = time.time(), time.monotonic()
+        frames = []
+        for f_wall, f_mono, _channel, payload in old:
+            age = frame_age(f_wall, f_mono, wall, mono)
+            # a time still to come means the host's clock was wrong then or is wrong now
+            if age >= 0 and f_wall < wall + 1 and self._frame_is_ours(payload):
+                frames.append((f_wall, mono - age, payload))
+        if not frames:
+            return
+        packets = []
+        _quiet = True
+        try:
+            for f_wall, f_mono, payload in frames:
+                with self._clock.at(f_wall, f_mono):
+                    packets += self._frame_to_packets(self.parse_raw(self, bytearray(payload)))
+            last_wall, last_mono, _payload = frames[-1]
+            if mono - last_mono > WIND_HOLD_S and self._sensor_qc_enabled:
+                # Nobody will confirm a reading held at the end (DEC-0259). It belongs to the
+                # minute it was heard in, not to the one after the gap.
+                self._late_wind = self._sensor_qc.wind_hold.expired(float('inf'))
+                with self._clock.at(last_wall, last_mono):
+                    packets += self._late_wind_packets()
+        finally:
+            _quiet = False
+        if mono - last_mono > RESUME_MAX_AGE_S:
+            self._forget_rain()
+        packets = [p for p in packets if p['dateTime'] > since_ts]
+        loginf("replay: %d frames of the last run, the newest %.0f s old; %d packets were not "
+               "archived and are sent again" % (len(frames), mono - last_mono, len(packets)))
+        if packets:
+            self._outbox = tuple((p, False) for p in packets)
+            self._replay_record, self._live_from = 0, float('inf')
+
+    def _frame_to_packets(self, data):
+        """The loop packets of one decoded frame, read at self._clock's time: none when it
+        repeats the last reading."""
+        # DEC-0135 (S116): the ISS re-sends unchanged data, and a repeat carries no
+        # information: forwarding it would add ~37% loop packets, InfluxDB points and
+        # loop-JSON writes for nothing. dedup_key leaves out Go's message counters,
+        # which advance on every packet and made this comparison always true.
+        # _update_stats has consumed them already, so the metric is not touched.
+        pkt_key = dedup_key(data)
+        if pkt_key == self._last_pkt:
+            # Its wind still counts as received (DEC-0245).
+            if 'wind_speed' in data and self._sensor_qc_enabled:
+                self._sensor_qc.gust_support.note_repeat(self._clock.monotonic())
+                self._sensor_qc.wind_hold.heard(self._clock.monotonic())
+            dbg_parse(3, "ignoring repeat packet %s" % pkt_key)
+            return []
+        self._last_pkt = pkt_key
+        packet = self._data_to_packet(data)
+        return [*self._late_wind_packets(), packet]
+
+    def _send(self):
+        """Yield the outbox. Each packet leaves it first: WeeWX drops this generator at the end
+        of a record, whatever is left, and asks for a new one.
+
+        WeeWX 5.0 holds two records open and loses the older one when a third begins, so
+        during a replay every record is closed as soon as a packet of the next one is in,
+        up to the record that is not over yet. BreakLoop is how WeeWX's own services do that."""
+        while self._outbox:
+            (packet, live), self._outbox = self._outbox[0], self._outbox[1:]
+            ended = False
+            if self._replay_record is not None:
+                record = startOfInterval(packet['dateTime'], self._archive_interval)
+                ended = self._replay_record not in (0, record)
+                over = record + self._archive_interval <= time.time()
+                self._replay_record = record if over or not live else None
+            dbg_parse(3, "pkt= %s" % packet)
+            yield packet
+            if ended:
+                raise weewx.engine.BreakLoop()
+
     def genLoopPackets(self):
+        yield from self._send()     # a replay, or what the last record's end left over
         # Self-classification state (S73, ws.5): raw stderr lines and hop-only
         # packets seen since the last real DATA packet, plus drought pacing.
         time_last_received = time_last_data = int(time.time())
@@ -2918,9 +3251,16 @@ class RtldavisDriver(weewx.drivers.AbstractDevice, weewx.engine.StdService):
                           _now - time_last_data, self._silence_label(_now)))
             # program main.go writes its data to stderr
             for lines in self._mgr.get_stderr():
+                payload = None
                 for _line in lines:
                     raw_since_data += 1
                     self._tally_stderr_line(_line)
+                    _hop = CHANNELPacket.PATTERNv12.search(_line)
+                    if _hop:
+                        self._hop_channel = int(_hop.group(1))
+                    _frame = DATAPacket.PAYLOAD.search(_line)
+                    if _frame:
+                        payload = _frame.group(1)
                 for data in PacketFactory.create(self, lines):
                     if data:
                         time_last_received = int(time.time())
@@ -2928,14 +3268,7 @@ class RtldavisDriver(weewx.drivers.AbstractDevice, weewx.engine.StdService):
                         # The child is alive and emitting -- any post-swap
                         # grace has served its purpose (S103, DEC-0117).
                         stall_timeout = STALL_TIMEOUT_S
-                        if 'curr_cnt0' in data:
-                            # A real DATA packet -- reset the classification
-                            # counters (S73, ws.5).
-                            time_last_data = time_last_received
-                            raw_since_data = hop_since_data = 0
-                            self._update_stats(data['curr_cnt0'], data['curr_cnt1'], data['curr_cnt2'], data['curr_cnt3'])
-                            self._merge_pending_freq_fields(data)
-                        else:
+                        if 'curr_cnt0' not in data:
                             hop_since_data += 1
                             # DEC-0024 Layer B (S43): a channel-hop packet --
                             # dateTime + usUnits, and freqError{n} when this
@@ -2946,43 +3279,22 @@ class RtldavisDriver(weewx.drivers.AbstractDevice, weewx.engine.StdService):
                             # packet instead of yielding a standalone one.
                             self._cache_pending_freq_fields(data)
                             continue
-                        # DEC-0135 (S116): this guard was written to drop a
-                        # repeated reading and has never once fired, because
-                        # `data` carries curr_cnt0..3 -- Go's cumulative message
-                        # counters, which advance on EVERY accepted packet and so
-                        # made the dict comparison unconditionally true. It went
-                        # unnoticed because the Go binary was dropping repeats
-                        # itself (and mis-booking each as a miss); now that it
-                        # forwards them, this is the layer that decides.
-                        #
-                        # _update_stats() above has already consumed the counters,
-                        # and rxCheckPercent is computed from them there -- so
-                        # excluding them here fixes the comparison without
-                        # touching the metric. What is left is the sensor
-                        # reading, which is what "the same packet" means.
-                        #
-                        # Suppressing is deliberate: the transmitter re-sends
-                        # BYTE-IDENTICAL data, so a repeat carries no information,
-                        # and forwarding it would add ~37% loop packets, InfluxDB
-                        # points and loop-JSON writes for nothing.
-                        pkt_key = dedup_key(data)
-                        if pkt_key != self._last_pkt:
-                            self._last_pkt = pkt_key
-                            packet = self._data_to_packet(data)
-                            for late in self._late_wind_packets():
-                                yield late
-                            if packet is not None:
-                                dbg_parse(3, "pkt= %s" % packet)
-                                yield packet
-                        else:
-                            # A repeat of the previous reading (same dedup_key):
-                            # drop it. Reachable since DEC-0135 made the guard
-                            # above able to be false. Its wind still counts
-                            # as received (DEC-0245).
-                            if 'wind_speed' in data and self._sensor_qc_enabled:
-                                self._sensor_qc.gust_support.note_repeat(time.monotonic())
-                                self._sensor_qc.wind_hold.heard(time.monotonic())
-                            dbg_parse(3, "ignoring repeat packet %s" % pkt_key)
+                        # A real DATA packet -- reset the classification
+                        # counters (S73, ws.5).
+                        time_last_data = time_last_received
+                        raw_since_data = hop_since_data = 0
+                        # One time for the file, the checks and the packet (DEC-0276):
+                        # a replay must put the frame in the same record. So it is
+                        # rounded as the file holds it.
+                        wall, mono = round(time.time(), 3), time.monotonic()
+                        if payload:
+                            self._keep_frame(payload, wall, mono)
+                        with self._clock.at(wall, mono):
+                            self._update_stats(data['curr_cnt0'], data['curr_cnt1'], data['curr_cnt2'], data['curr_cnt3'])
+                            self._merge_pending_freq_fields(data)
+                            packets = self._frame_to_packets(data)
+                        self._outbox = (*self._outbox, *((p, True) for p in packets))
+                        yield from self._send()
                     elif lines:
                         # NOTE (S24 L6): effectively unreachable -- PacketFactory
                         # .create() drains `lines` to empty before this loop ends,

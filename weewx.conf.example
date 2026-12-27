@@ -137,6 +137,10 @@ version = 5.5.2
     # to the control file's path plus a '.ack' suffix.
     #hotswap_control_file = /path/to/rtldavis-control
     #hotswap_ack_file = /path/to/rtldavis-control.ack
+    # The last ten minutes of raw frames, kept so that a restart loses as little as possible.
+    # The default is rtldavis-frames.log in the archive directory (about 30 KB). Leave the
+    # value empty to switch it off.
+    #frame_log = archive/rtldavis-frames.log
     # Prepend to PATH / set LD_LIBRARY_PATH for the rtldavis child process (default: neither).
     #path = /usr/local/bin
     #ld_library_path = /usr/local/lib

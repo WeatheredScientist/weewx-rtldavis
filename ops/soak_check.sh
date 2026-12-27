@@ -156,8 +156,8 @@ stdout_logerr=$(printf '%s\n' "$so" | grep -c -- '--- Logging error ---' || true
 banner=$(printf '%s\n' "$win" | grep -c 'weewxd .*Initializing weewxd version' || true)
 
 # --- restart-loop detector (S95, #245) ---
-# Deliberately NOT windowed to container start: entrypoint.sh execs weewxd, so
-# weewxd IS pid 1 and its death takes the container with it — every container
+# Deliberately NOT windowed to container start: weewxd is pid 1, or tini's only
+# child (DEC-0276), and its death takes the container with it — every container
 # lifetime holds exactly ONE startup banner. A restart loop is therefore
 # structurally invisible inside the default window; it only shows ACROSS
 # container lifetimes. Reads $both (yesterday + today): a 6h window run just
