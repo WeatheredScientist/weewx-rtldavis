@@ -83,7 +83,7 @@ one that does not. Ideas from other projects are measured on our own packets fir
 | 13 | S251 | ✅ Built as the extension `loopmqtt` 1.0.0 (DEC-0275, results in `docs/MQTT-OUTPUT-DESIGN.md` §11): a broker that is down costs WeeWX nothing, and Home Assistant's own code shows a dead sensor as "unknown". `paho-mqtt` is in the image's next release. The other two extensions were not run. Released 12-26 as `loopmqtt-v1.0.0` | — |
 | 14 | S254 | ✅ Records a restart loses, designed (DEC-0276, `docs/RESTART-REFILL-DESIGN.md`): 18 restarts in 31 days lost 75 records, and rain in the gap is never counted. Resume the hop schedule, replay the last frames, obey a stop. The roadmap check, done | — |
 | 15 | S255 | ✅ Built DEC-0276 for the next release (DEC-0277, results in `docs/RESTART-REFILL-DESIGN.md` §9): real WeeWX killed 18 times in 51 minutes lost no record, and 479 cuts of logged days kept every record and the rain total. Prod still has to show it over three ordinary restarts, and the real stick has not been tried | — |
-| — | S256 | ✅ v2.10.0 in prod 12-27: rows 8, 13 and 15, the two `influx.py` fixes and the loop writer's (DEC-0278). The first of three judged restarts passed; publishing is the owner's go | each step of publishing |
+| — | S256 | ✅ v2.10.0 in prod 12-27: rows 8, 13 and 15, the two `influx.py` fixes and the loop writer's (DEC-0278). The first of three judged restarts passed. Published 12-27; `:latest` moves after a clean night | go for `:latest` |
 | 16 | after the Pi | Pi stage 1 readout, phase 6's acceptance test, the arm64 claim; start the port comparison | the Pi 400 set up |
 | 17 | the one after | Port comparison and Heltec readout, posted on #514; the answer on co-maintaining | approve the post |
 

@@ -19,7 +19,8 @@ not any one consumer. The dashboard is a **separate repo** — no dashboard chan
 causes and the time gate's hole (DEC-0267 to DEC-0269), `influx.py` ws.5, the loop writer 1.2.1, `paho-mqtt`.
 **The first of three judged restarts PASSED** (12-27 2:50 PM, packet logging off): first packet 1.8 s after the decoder's start, no record missing, 19 packets
 replayed. It was dry, so the rain mark is hardly tested. **Two ordinary restarts are left:** judge each by `docs/RESTART-REFILL-DESIGN.md` §10.
-**Publishing v2.10.0** (`main`, tags, GitHub release, Docker Hub, `influx` and `loopjson` tags, `:latest` last) goes step by step on the owner's yes.
+**Published 12-27:** `main`, the GitHub release, Docker Hub `:v2.10.0`, `influx-v0.20+ws.5`, `loopjson-v1.2.1`. **Left: `:latest`** (still v2.9.0). On 12-28 check prod's
+overnight records, then ask the owner once more (their choice, 12-27): `scripts/move_latest.sh v2.10.0`, then `--apply`.
 **DEC-0266:** the Heltec board is a second way in, supported once its WeeWX half (§11 Part A) passes on any always-on computer.
 Our misses are 56% on channels 38 and 40, not weak signal; the V4L missed the same. Our two extensions pass against a simulated Heltec board (DEC-0270; not Part A).
 **Released 12-26, not in the image or prod:** `readingqc-v1.0.0` (S249) and `loopmqtt-v1.0.0` (S251, DEC-0275). The other two MQTT
@@ -105,8 +106,8 @@ does not release a commit or merge: the owner answers in that session's own wind
 | Prod | marvin, `v2.10.0` since 2026-12-27 2:27 PM ET, weewx 5.6.0, gain 372, `debug_rtld = 1`. Writer 1.2.1, `influx.py` ws.5 |
 | InfluxDB / monitor | `weewx-influxdb.service`; monitor sha `78341c1b…`, restarted 12-27, `REMEDY_MODE=none` |
 | Reception | 99.9% mean at USB `5-1` |
-| `main`/`dev` | `main` = v2.9.0 (`prod-baseline-20261225`, tag `v2.9.0`); `dev` = `main` plus DEC-0266 to DEC-0278 (v2.10.0, in prod) |
-| Docker Hub | `:latest` = `:v2.9.0` = `16ac3c1e…` (12-25); `-amd64` = v2.9.0 (`d25a20a2…`), not prod |
+| `main`/`dev` | `main` = v2.10.0 (`prod-baseline-20261227`, tag `v2.10.0`); `dev` = `main` plus the closeout docs |
+| Docker Hub | `:latest` = `:v2.9.0` = `16ac3c1e…` (12-25); `:v2.10.0` = `276cb350…` (12-27), its `-amd64` = prod (`c93379e3…`) |
 | Trackers | repo: #514, #584, #673 (new user installing) · ops: #576, #524, #470, #465, #110 |
 
 ## Blockers
