@@ -1,0 +1,224 @@
+From: weewx-rtldavis (WeatheredScientist fork)
+Subject: rtldavis: start on the hop schedule the last decoder was on
+
+DEC-0276 (S254, S255).  Design: docs/RESTART-REFILL-DESIGN.md.
+
+A new decoder parked on one channel until every transmitter had come round to it, up to
+153 s in the US.  A transmitter visits its channels in a fixed order, one every loop
+period, so its last frame gives every later slot: on eight logged days the channel was
+never wrong after an hour of silence, and the timing was off by 218 ms at most.
+
+The driver puts the last frame of each transmitter in the environment:
+
+  RTLDAVIS_RESUME=<id>:<channel>:<age in ms>[,...]     ids count from 0, as in the log
+
+The decoder sets its last visits and last channels from that and skips the init.
+HandleNextHopChannel then steps the schedule forward, as it does after a miss.
+
+  - Every active transmitter needs a frame less than an hour old.  Otherwise, and with no
+    RTLDAVIS_RESUME, nothing changes.
+  - Until a transmitter's first frame the time gate allows it 350 ms instead of 100.  A
+    gate turned off stays off.
+  - A transmitter that misses 8 slots before its first frame sends the decoder back to the
+    init: 23 s lost, then as before.
+
+It logs one `resume:` line at the start, one when each transmitter is heard, and one if it
+goes back to the init.
+
+tests/test_resume_patch.py audits every line this patch adds to or removes from main.go,
+runs the Go tests, and runs the whole program against a stand-in for the dongle.
+
+Applies AFTER the other seven patches (dupgate, crcstats, burstgate, timegate, devsel,
+reanchor, missdiag), to the rtldavis source bundled in src.tgz.
+
+--- a/main.go
++++ b/main.go
+@@ -48,6 +48,7 @@ import (
+     "lheijst/rtldavis/timegate"
+     "lheijst/rtldavis/devsel"
+     "lheijst/rtldavis/missdiag"
++    "lheijst/rtldavis/resume"
+     "github.com/jpoirier/gortlsdr"
+ )
+ 
+@@ -62,6 +63,8 @@ import (
+ // Modified again 2026-12-25: the decoder measures why a packet was missed and how the
+ // sample stream is doing (DEC-0267), and the time gate drops a frame that comes too
+ // soon after a real one (DEC-0268, both patch/rtldavis-missdiag.patch).
++// Modified again 2026-12-27: a new decoder starts on the hop schedule the driver hands it
++// in RTLDAVIS_RESUME (DEC-0276, patch/rtldavis-resume.patch).
+ 
+ const maxTr = 8
+ 
+@@ -76,6 +79,8 @@ var (
+     tolerance         int            // -tolerance = ms a frame may sit off its transmitter's schedule once synced; 0 = off
+     gateCand          [maxTr]int64   // DEC-0265: arrival of the last frame the time gate dropped, per transmitter; 0 = none
+     chAccepted        [maxTr]int64   // DEC-0268: arrival of the last accepted frame, per transmitter; 0 = none. chLastVisits also moves on a miss
++    chResumed         [maxTr]bool    // DEC-0276: on the schedule the driver handed over, first frame not heard yet
++    startTime         = timegate.Now() // DEC-0276: the ages in RTLDAVIS_RESUME count back from the start of the process
+     fc                int            // -fc = frequency correction for all channels
+     ppm               int            // -ppm = frequency correction of rtl dongle in ppm
+     gain              int            // -gain = tuner gain in tenths of a Db
+@@ -364,6 +369,31 @@ func main() {
+     loopTimer := time.After(loopPeriod)  // loopTimer of highest transmitter
+     log.Printf("Init channels: wait max %d seconds for a message of each transmitter", loopPeriod/1000000000)
+ 
++    // DEC-0276: the driver knows where each transmitter was. HandleNextHopChannel steps the
++    // schedule forward from there, as it does after a miss, and the init is skipped.
++    if hint := os.Getenv("RTLDAVIS_RESUME"); hint != "" && !testFreq {
++        frames, err := resume.Parse(hint, actChan[0:maxChan], maxFreq)
++        if err != nil {
++            log.Printf("resume: not used: %s", err)
++        } else {
++            for i, f := range frames {
++                chLastVisits[i] = startTime - f.Age
++                chLastHops[i] = p.HopToSeq(f.Channel)
++                chResumed[i] = true
++            }
++            initTransmitrs = false
++            curTime = timegate.Now()
++            HandleNextHopChannel()
++            nextHopChan = chNextHops[expectedChanPtr]
++            nextHopTran = actChan[expectedChanPtr]
++            loopPeriod = time.Duration(chNextVisits[expectedChanPtr] - curTime + int64(62500 * time.Microsecond) + int64((receiveWindow + ex) * 1000000))
++            loopTimer = time.After(loopPeriod)
++            log.Printf("resume: init skipped, on the schedule of %s", hint)
++            missT.Hopped()  // DEC-0267
++            nextHop <- p.SetHop(nextHopChan, nextHopTran)
++        }
++    }
++
+     for {
+         select {
+         case <-sig:
+@@ -396,7 +426,7 @@ func main() {
+                     // DEC-0267: measurement only. Describe the slot just given up.
+                     log.Print(missT.Miss(actChan[expectedChanPtr], p.SeqToHop(nextHopChan), int64(idLoopPeriods[actChan[expectedChanPtr]]), chNextVisits[expectedChanPtr], curTime))
+                     for i := 0; i < maxChan; i++ {
+-                        if chAlarmCnts[i] > maxmissed {
++                        if chAlarmCnts[i] > maxmissed || resume.GiveUp(chResumed[i], chAlarmCnts[i]) {
+                             chAlarmCnts[i] = 0   // reset current alarm count
+                             initTransmitrs = true
+                         }
+@@ -414,6 +444,10 @@ func main() {
+                 } else {
+                     // reset chLastVisits
+                     for i := 0; i < maxChan; i++ {
++                        if chResumed[i] {
++                            log.Printf("resume: ID:%d not heard, back to the init", actChan[i])
++                            chResumed[i] = false
++                        }
+                         chLastVisits[i] = 0
+                         gateCand[i] = 0
+                     }
+@@ -529,7 +563,7 @@ func main() {
+                     // to it. The frame before it stays dropped.
+                     // DEC-0268: a frame less than half a period after the last accepted one
+                     // is dropped too, wherever it sits: its nearest slot is the one just used.
+-                    verdict := timegate.JudgeSince(chAccepted[ch], offset, curTime, &gateCand[ch], int64(idLoopPeriods[actChan[ch]]), int64(tolerance) * int64(time.Millisecond))
++                    verdict := timegate.JudgeSince(chAccepted[ch], offset, curTime, &gateCand[ch], int64(idLoopPeriods[actChan[ch]]), resume.Tolerance(chResumed[ch], int64(tolerance) * int64(time.Millisecond)))
+                     if verdict == timegate.Drop {
+                         crcT.OffSched()
+                         log.Printf("offschedule packet: %02X (%+.1f ms)", msg.Data, float64(offset) / float64(time.Millisecond))
+@@ -538,6 +572,10 @@ func main() {
+                     if verdict == timegate.Reanchor {
+                         log.Printf("reanchor packet: %02X (%+.1f ms)", msg.Data, float64(offset) / float64(time.Millisecond))
+                     }
++                    if chResumed[ch] {
++                        log.Printf("resume: ID:%d heard %+.1f ms off after %d missed", msg.ID, float64(offset) / float64(time.Millisecond), chAlarmCnts[ch])
++                        chResumed[ch] = false
++                    }
+                 }
+                 if seen == lastRecMsg {
+                     log.Printf("repeat packet: %02X (%.3f s)", msg.Data, float64(curTime - lastRecTime) / float64(time.Second))
+--- /dev/null
++++ b/resume/resume.go
+@@ -0,0 +1,88 @@
++// Package resume lets a new decoder go on where the last one stopped (DEC-0276).
++//
++// Part of the weewx-rtldavis project (WeatheredScientist), patch/rtldavis-resume.patch.
++//
++// A transmitter visits its channels in a fixed order, one every loop period, so its last
++// frame gives every later slot. The driver sees every frame. When it starts a decoder it
++// puts the last frame of each transmitter in RTLDAVIS_RESUME, and main.go starts on the
++// schedule instead of waiting up to 153 s for the station to come round.
++package resume
++
++import (
++	"fmt"
++	"strconv"
++	"strings"
++	"time"
++)
++
++const (
++	// MaxAge is the oldest frame a schedule is taken from. On ten logged days an hour of
++	// silence moved the station by 218 ms at most; a slot is listened to for 362 ms.
++	MaxAge = time.Hour
++	// FirstTolerance is how far off the schedule the first frame may be. After it the
++	// time gate has a fresh anchor and its own tolerance.
++	FirstTolerance = 350 * time.Millisecond
++	// MaxMissed is how many slots in a row a transmitter may miss before its first frame.
++	// Then the schedule is taken for wrong and the decoder waits as if there were none.
++	MaxMissed = 8
++)
++
++// Frame is the last frame heard of one transmitter.
++type Frame struct {
++	ID      int   // 0 to 7, as in the log
++	Channel int   // the ChannelIdx it was heard on
++	Age     int64 // ns before this process started
++}
++
++// Parse reads "id:channel:age_ms,..." and returns one frame for each active transmitter,
++// in the order of active. Any doubt is an error, and the caller waits as before.
++func Parse(s string, active []int, channels int) ([]Frame, error) {
++	byID := map[int]Frame{}
++	for _, part := range strings.Split(s, ",") {
++		fields := strings.Split(part, ":")
++		if len(fields) != 3 {
++			return nil, fmt.Errorf("cannot read %q", part)
++		}
++		var v [3]int
++		for i, f := range fields {
++			n, err := strconv.Atoi(f)
++			if err != nil {
++				return nil, fmt.Errorf("cannot read %q", part)
++			}
++			v[i] = n
++		}
++		if _, ok := byID[v[0]]; ok {
++			return nil, fmt.Errorf("transmitter %d is given twice", v[0])
++		}
++		if v[1] < 0 || v[1] >= channels {
++			return nil, fmt.Errorf("transmitter %d: no channel %d", v[0], v[1])
++		}
++		if v[2] < 0 || int64(v[2]) >= int64(MaxAge/time.Millisecond) {
++			return nil, fmt.Errorf("transmitter %d: last frame %d s ago", v[0], v[2]/1000)
++		}
++		byID[v[0]] = Frame{ID: v[0], Channel: v[1], Age: int64(v[2]) * int64(time.Millisecond)}
++	}
++	frames := make([]Frame, len(active))
++	for i, id := range active {
++		f, ok := byID[id]
++		if !ok {
++			return nil, fmt.Errorf("no frame of transmitter %d", id)
++		}
++		frames[i] = f
++	}
++	return frames, nil
++}
++
++// Tolerance is the time gate's tolerance in ns: wider until a resumed transmitter's first
++// frame. A gate that is off (0 or less) stays off.
++func Tolerance(waiting bool, tolerance int64) int64 {
++	if waiting && tolerance > 0 && tolerance < int64(FirstTolerance) {
++		return int64(FirstTolerance)
++	}
++	return tolerance
++}
++
++// GiveUp reports whether a resumed transmitter has missed too many slots before its first frame.
++func GiveUp(waiting bool, missed int) bool {
++	return waiting && missed >= MaxMissed
++}

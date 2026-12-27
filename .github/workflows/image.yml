@@ -56,3 +56,7 @@ jobs:
       # DEC-0237: a decoder that keeps exiting makes the container exit (about 6 minutes).
       - name: Decoder-exit test
         run: scripts/exit_after_image.sh weewx-rtldavis:ci
+
+      # DEC-0276: a stop signal ends the container within 5 s.
+      - name: Stop test
+        run: scripts/stop_image.sh weewx-rtldavis:ci

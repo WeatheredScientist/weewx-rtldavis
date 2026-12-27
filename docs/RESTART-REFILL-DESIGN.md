@@ -1,6 +1,6 @@
 # Design: keep the records a restart loses
 
-**Status:** Accepted as DEC-0276 (S254, owner's yes, 2026-12-27). Nothing is built.
+**Status:** Accepted as DEC-0276 (S254, owner's yes, 2026-12-27). Built in S255, not released; what the build changed and what was tested is in §9 (DEC-0277).
 **Plan:** `docs/ROADMAP.md`, the S239 plan ("first after this plan", DEC-0262), moved ahead of the rows that wait for the Pi.
 
 **Recommendation:** three small changes, in one session, for the next release.
@@ -120,3 +120,33 @@ Docker's documented default a user's `docker compose stop` waits 10 s and then k
 - **Refill from WeatherLink or Weather Underground,** as done by hand for ERR-0008. It needs an account, depends on a cloud service, and that refill came back as 15-minute records.
 - **Write the unfinished minute at the stop.** Prod's stop gives no warning, and neither does a crash.
 - **Do nothing.** About 15 records a month from ordinary restarts is 0.03% of the month. The rain error and the ignored stop are the better reasons to build this.
+
+## 9. As built (S255, DEC-0277)
+
+**Added to the design:**
+- **During a replay the driver closes each record itself** (`BreakLoop`, WeeWX's own way to end the packet loop). WeeWX 5.0.0 holds only two records open and
+  loses the older one when a third begins, so §4's "WeeWX does the rest" was true for 5.6.0 only.
+- **The driver did not load on WeeWX 5.0.0** since the archive schema of DEC-0232, because 5.0.0 keeps its schemas elsewhere. Fixed, since test 3 needs it.
+
+**Different from the design:**
+- `rxCheckPercent` is absent from every replayed record, not only the first one after a start.
+- The file holds 10 to 20 minutes, up to 30 KB: it is trimmed once in ten minutes.
+- The decoder gives up per transmitter, so one that is silent does not send the others back to the park.
+
+**Limits the build showed:**
+- Replayed packets have no radio frequency errors (`freqError`; they come from lines the file does not keep) and no barometer (the pressure service fetches it after the start).
+- With `[StdArchive] no_catchup = True` WeeWX does not ask for old records, and the driver replays nothing.
+- WeeWX's own rain rate, where it computes one, can be a tip or two off for 15 minutes after any restart. It rebuilds its list from the archive, by the minute.
+- A station half a slot late against the hint is never heard, and the decoder parks after 23 s, as designed.
+
+**Tests of §6:**
+
+| Test | Result |
+|---|---|
+| 1. Fake dongle | Passed: 16 whole-decoder runs, 3 s to 1 h, two transmitters, stale and wrong hints |
+| 2. Logged days | Passed: 479 cuts in 8 days, gaps of 3 s to 58 min. Every record at a cut and the rain total match a driver that was never stopped. In 5 cuts the comparison lost the very first record of its two-hour window, before any restart: WeeWX 5.0.0's rule again |
+| 3. Real WeeWX | Passed on 5.0.0 and 5.6.0: 18 kills in 51 minutes, twelve of them in the first 15 s of a minute. No record missing or doubled |
+| 4. Loop file | Passed: ends on the newest packet, and the contract checker accepts it |
+| 5. Stop signal | `scripts/stop_image.sh`, in CI only: no container was run on the workstation |
+
+**Not tested, because it needs the real stick:** the first packet within 10 s of the decoder's start, the timing error over a real restart, and a stop with a real decoder.

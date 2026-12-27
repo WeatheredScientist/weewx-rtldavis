@@ -37,7 +37,7 @@ DEC-0222's SemVer tags mark when a change shipped.
 
 | Rule | Statement |
 |---|---|
-| Time | `dateTime` is whole seconds of Unix epoch, UTC, non-decreasing, on a clock within about 1 s of the consumer's |
+| Time | `dateTime` is whole seconds of Unix epoch, UTC, non-decreasing, on a clock within about 1 s of the consumer's. One exception: right after a restart the packets that were not archived yet are sent again with their own times, so `loop-data.txt` steps back for a fraction of a second (DEC-0276) |
 | Absence | A value that is not known is omitted (InfluxDB: no field; SQLite: NULL), never written as 0 or as a placeholder. A missing value means "no current value," never "unchanged" |
 | Finite numbers | Every numeric value is finite. NaN and infinity are not values; a producer omits them (see §1, strict JSON) |
 | Unknown names | Unknown keys, fields and columns are ignored. A consumer reads what it knows; that is what lets a minor version add one without a consumer change |

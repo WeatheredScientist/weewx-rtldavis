@@ -77,6 +77,16 @@ jobs:
           WEEWX_TEST_PYTHON=/tmp/wx/bin/python REQUIRE_REAL_WEEWX=1 \
             python -m pytest -q tests/test_windgust10_archive.py
 
+      # DEC-0276: weewxd killed at 18 points of 51 minutes loses no record. In the oldest WeeWX 5,
+      # which holds two records open at most, and in the one the image ships.
+      - name: Restarts against real WeeWX
+        run: |
+          for weewx in weewx==5.0.0 "$(grep '^weewx==' requirements.txt)"; do
+            python -m venv "/tmp/$weewx" && "/tmp/$weewx/bin/pip" install -q "$weewx"
+            WEEWX_TEST_PYTHON="/tmp/$weewx/bin/python" REQUIRE_REAL_WEEWX=1 \
+              python -m pytest -q tests/test_restart_refill_weewx.py
+          done
+
   lint:
     runs-on: ubuntu-latest
     steps:
