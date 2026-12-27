@@ -9,7 +9,7 @@
 #   GPLv3 section 5(a) modification notice. THIS IS A MODIFIED VERSION of the
 #   weewx-influx uploader. Chain: matthewwall/weewx-influx -> david-lutz/
 #   weewx-influx2 (InfluxDB 2.x port; the base we install) -> patched here.
-#   It reports VERSION '0.20+ws.4' so the difference is visible in the logs.
+#   It reports VERSION '0.20+ws.5' so the difference is visible in the logs.
 #
 #   2026-10-29  SPDX tag changed from GPL-3.0-or-later to GPL-3.0-only: upstream's
 #               header says GPLv3 and its license file is the plain GPLv3 text, with no
@@ -40,10 +40,10 @@
 #               fields. Archive records are untouched. (ws.3 -> ws.4)
 #   2026-12-25  a packet or record with none of the chosen values is skipped. It was sent as
 #               a point without fields, which InfluxDB refuses (400), and each one held the
-#               queue through three tries (no version bump until released).
+#               queue through three tries. (ws.4 -> ws.5, with the next item)
 #   2026-12-25  an archive record waits while InfluxDB does not answer (no connection, or 502,
 #               503 or 504) and is no longer dropped after max_tries. What was queued behind
-#               it waits too (#727, DEC-0271; no version bump until released).
+#               it waits too (#727, DEC-0271).
 #
 #   Full narrative and upstreaming status: CHANGES-FROM-UPSTREAM.md.
 #
@@ -208,7 +208,7 @@ from weeutil.weeutil import to_bool, accumulateLeaves
 
 # '+ws.N' = PEP 440 local version: upstream base 0.20, WeatheredScientist patch N.
 # Not stock upstream -- see the modification notice at the top of this file.
-VERSION = "0.20+ws.4"
+VERSION = "0.20+ws.5"
 
 REQUIRED_WEEWX = "3.5.0"
 if _ver_tuple(weewx.__version__) < _ver_tuple(REQUIRED_WEEWX):

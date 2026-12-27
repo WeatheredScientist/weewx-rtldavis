@@ -7,7 +7,7 @@ WeeWX driver. It does not need the rtldavis driver or this repository's Docker i
 ## Install
 
 ```
-weectl extension install https://github.com/WeatheredScientist/weewx-rtldavis/releases/download/loopjson-v1.2.0/weewx-loopjson-1.2.0.zip
+weectl extension install https://github.com/WeatheredScientist/weewx-rtldavis/releases/download/loopjson-v1.2.1/weewx-loopjson-1.2.1.zip
 ```
 
 Then restart WeeWX. The URL names a version on purpose; bump it when a new release comes out.
@@ -93,12 +93,12 @@ one. Every write also carries `"contract": "1.2"`, the version of the field cont
 The release carries a checker: one Python file, standard library only, Python 3.8 or later.
 
 ```
-curl -LO https://github.com/WeatheredScientist/weewx-rtldavis/releases/download/loopjson-v1.2.0/check_contract.py
+curl -LO https://github.com/WeatheredScientist/weewx-rtldavis/releases/download/loopjson-v1.2.1/check_contract.py
 python3 check_contract.py loop --max-age 30 /path/to/feed/loop-data.txt
 ```
 
 Exit 0 means the file meets the contract. See
-[contract/README.md](https://github.com/WeatheredScientist/weewx-rtldavis/blob/loopjson-v1.2.0/contract/README.md)
+[contract/README.md](https://github.com/WeatheredScientist/weewx-rtldavis/blob/loopjson-v1.2.1/contract/README.md)
 for the schema, the example files and checking your own reader.
 
 ## Cadence and files
@@ -114,14 +114,17 @@ for the schema, the example files and checking your own reader.
 ## Fields
 
 The field table, units and caching rules are in
-[INTERFACES.md section 1](https://github.com/WeatheredScientist/weewx-rtldavis/blob/loopjson-v1.2.0/docs/INTERFACES.md#1-loop-json--real-time-surface),
+[INTERFACES.md section 1](https://github.com/WeatheredScientist/weewx-rtldavis/blob/loopjson-v1.2.1/docs/INTERFACES.md#1-loop-json--real-time-surface),
 pinned to the release tag so it matches this version. Every write carries
-`"writer": "loop_json_writer/1.2.0"` and `"contract": "1.2"`.
+`"writer": "loop_json_writer/1.2.1"` and `"contract": "1.2"`.
 
 The writer's version follows the contract's: major when the contract's major changes (a key
 renamed, removed or given new units); minor for a contract minor (a new optional key) or a new
 setting; patch for a fix. `contract` is the field contract's own version, which a later writer
 release may keep.
+
+`1.2.1` fixes one fault: a stop signal that arrived while the file was being written was ignored,
+and WeeWX ran on.
 
 ## Not the same as weewx-loopdata
 

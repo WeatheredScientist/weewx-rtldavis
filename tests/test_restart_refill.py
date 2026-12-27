@@ -241,6 +241,28 @@ def test_after_more_than_an_hour_the_rain_baseline_is_new(clock, tmp_path):
         assert rain_of(archive) == counted, gap
 
 
+@pytest.mark.parametrize('away', [90, 600, 3000])
+def test_rain_another_driver_recorded_is_not_counted_again(clock, tmp_path, away):
+    """A rollback to an image without the frame log, and back within the hour: the file is older
+    than the database (S256)."""
+    frames = weather(1500 + away + 600, seed=11, rain=0.008, wrong=0)
+    back = T0 + 1507 + away
+    archive, path = {}, tmp_path / 'f'
+    clock.wall = frames[0][0]
+    Weewx(archive).run(driver(clock, [f for f in frames if f[0] < T0 + 1500], path), clock.wall)
+    clock.wall = T0 + 1503
+    Weewx(archive).run(driver(clock, [f for f in frames if T0 + 1503 <= f[0] < back]), clock.wall)
+    counted = rain_of(archive)
+    clock.wall = back
+    d = driver(clock, [f for f in frames if f[0] >= back], path)
+    d.genStartupRecords(max(archive))
+    assert d._outbox == ()
+    Weewx(archive).run(d, back)
+    live = [int(f[2][6:8], 16) for f in frames
+            if f[2][0] == 'E' and f[0] >= back and int(f[0] + 0.5) <= max(archive)]
+    assert rain_of(archive) - counted == (live[-1] - live[0]) % 128
+
+
 def test_a_reading_held_at_the_end_stays_in_its_own_minute(clock, tmp_path):
     """DEC-0259 holds a sharp rise until the station confirms it. Nobody does after a long gap."""
     gust = "90%02X40%02X00%02X0000"

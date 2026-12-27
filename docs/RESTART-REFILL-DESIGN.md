@@ -1,6 +1,6 @@
 # Design: keep the records a restart loses
 
-**Status:** Accepted as DEC-0276 (S254, owner's yes, 2026-12-27). Built in S255, not released; what the build changed and what was tested is in §9 (DEC-0277).
+**Status:** Accepted as DEC-0276 (S254, owner's yes, 2026-12-27). Built in S255, for v2.10.0; what the build changed and what was tested is in §9 (DEC-0277).
 **Plan:** `docs/ROADMAP.md`, the S239 plan ("first after this plan", DEC-0262), moved ahead of the rows that wait for the Pi.
 
 **Recommendation:** three small changes, in one session, for the next release.
@@ -105,6 +105,8 @@ Docker's documented default a user's `docker compose stop` waits 10 s and then k
 5. The container exits within 5 s of a stop signal.
 
 **In prod, over the first three ordinary restarts:** first packet within 10 s of the decoder's start, no record missing, no rain booked that the counter did not show.
+The restart that installs v2.10.0 does not count: v2.9.0 left no frame file, so it loses what restarts lose today. The first packet's delay is the time from the
+driver's `RTLDAVIS_RESUME=` line to `Go … resume: ID:… heard`.
 
 ## 7. What it does not fix
 
@@ -138,6 +140,9 @@ Docker's documented default a user's `docker compose stop` waits 10 s and then k
 - With `[StdArchive] no_catchup = True` WeeWX does not ask for old records, and the driver replays nothing.
 - WeeWX's own rain rate, where it computes one, can be a tip or two off for 15 minutes after any restart. It rebuilds its list from the archive, by the minute.
 - A station half a slot late against the hint is never heard, and the decoder parks after 23 s, as designed.
+
+**Found while preparing the release (S256, DEC-0278), and fixed:** going back to an image without the frame file for a while, and forward again within the hour, counted the rain
+of the time between twice. In a test, 11 tips were booked where 1 was new. Now the driver takes no rain baseline from the file when the database has records newer than the file's last frame.
 
 **Tests of §6:**
 

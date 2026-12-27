@@ -15296,3 +15296,33 @@ What the uploader does when InfluxDB does not answer (#727). Three tries and a d
 
 - **Leave WeeWX 5.0.0 as it is:** the image has 5.6.0, but the driver is also installed without the image, and the same rule costs 5.6.0 nothing.
 - **Hand WeeWX finished records from `genStartupRecords`:** the driver would have to repeat WeeWX's own averaging and unit handling.
+
+## DEC-0278 — The next release is v2.10.0, packet logging stays on through its deploy, and rain another driver recorded is not counted again (S256)
+
+**Status:** The fix is accepted (S256, inside the scope of DEC-0276); each release step waits for the owner's yes · **Date:** 2026-12-27 (S256, Opus 5.6) · **Prompted by:** plan row 16 waits for the Pi, so the release came first · **Amends:** DEC-0276 · **Applies:** DEC-0222, DEC-0246, DEC-0031
+
+### Decision
+
+1. **The number is v2.10.0.** Minor under DEC-0222: a consumer gains minutes and rain that a restart used to lose, and there is a new option, `frame_log`. Not a major: no key, unit, field, column or mount changes, and the contract stays 1.2. `loop-data.txt` can step back for a fraction of a second after a restart, which `docs/INTERFACES.md` §0 states; a reader that polls the file sees nothing wrong.
+2. **`influx.py` becomes `0.20+ws.5` and `loop_json_writer.py` 1.2.1** in the same PR, because prod mounts both from the tenant checkout: the release's `marvinctl pull` puts them live at the same restart.
+3. **The driver takes no rain baseline from the frame file when the database has records newer than the file's last frame.** Then another driver, or this one without its file, was running since and has counted the rain.
+4. **Packet logging stays on until the release is in, and is turned off after it.** That restart is needed anyway. After the deploy it is the first ordinary restart on the new version, so it costs no record if DEC-0276 holds, and it judges DEC-0276. Turned off before the deploy it would cost one more lossy restart.
+5. **`ops/restart_release.sh` accepts packet logging in the state it finds it,** reads enough of the log for it, and checks both mounted files' start lines.
+
+### Evidence
+
+- Reproduced in `tests/test_restart_refill.py`: a driver with the file, one without it for 10 minutes, then one with it again booked 11 tips where 1 was new. With the fix, right at 90 s, 10 and 50 minutes.
+- Read on marvin (2026-12-27): `influx.py` and `loop_json_writer.py` are single-file mounts from the tenant root, still the v2.9.0 versions. The archive directory is mounted read-write and owned by the container's user, so `frame_log` needs no config edit.
+- With packet logging on, 800 log lines are about four minutes; the release script waits up to four and looked for the start banner in the last 800.
+- Decoder CPU on v2.9.0: 1,184 s in 72,550 s, 1.63% of one core. Without this number DEC-0267's 10% mark could not have been judged after the deploy.
+
+### What it does not cover
+
+- Rain that the other driver recorded inside the same minute as the file's last frame can still be counted twice: at most one minute's rain.
+- Nothing of DEC-0267, DEC-0268, DEC-0276 or DEC-0277 has run on the real stick.
+
+### Alternatives considered
+
+- **Logging off first, then the deploy:** simpler to think about, one more restart that loses one to three records, and no test in return.
+- **Logging on for all three judged restarts:** the archive, the frame file and the driver's `replay:` and `resume:` lines are enough to judge them, and logging writes 29 MB a day.
+- **Only a warning in the rollback steps:** users change image tags too, and would not read ours.

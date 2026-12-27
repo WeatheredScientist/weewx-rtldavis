@@ -172,16 +172,18 @@
 #   2026-12-25  DEC-0265: logs Go's `reanchor packet:` line, written when the time gate
 #               moves the schedule to two off-schedule frames that agree. Log only.
 #   2026-12-25  ws.14 -> ws.15 for the v2.9.0 release.
-#   2026-12-25  DEC-0267/0269 (no version bump until the next release): names the cause of
+#   2026-12-25  DEC-0267/0269: names the cause of
 #               each missed packet from Go's `miss_diag:` line, and labels a stall or
 #               drought from Go's `rx_stats:` line. The ws.5 labels were wrong: a decoder
 #               that prints and then goes silent has lost its samples or was stopped; a
 #               deaf one prints a hop every 149 s (transmitter IDs 1 to 5, US).
-#   2026-12-27  DEC-0276 (no version bump until the next release): the last ten minutes of raw
+#   2026-12-27  DEC-0276: the last ten minutes of raw
 #               frames are kept in a file (frame_log). After a restart the checks and the rain
 #               counter start from them, the frames WeeWX had not archived are sent again with
 #               their own times, and the decoder is told where the station is in its hop
 #               sequence (RTLDAVIS_RESUME) instead of waiting for it.
+#   2026-12-27  ws.15 -> ws.16 for the v2.10.0 release. DEC-0278: rain that another driver
+#               recorded after the file's last frame is not counted a second time.
 #
 #   Full narrative, rationale and upstreaming status: CHANGES-FROM-UPSTREAM.md.
 #   Some of these fixes are offered upstream; this fork ships them in the meantime.
@@ -320,7 +322,7 @@ DRIVER_NAME = 'Rtldavis'
 # up with every behavior change to this file (README rule 1, #406). Never
 # report a bare '0.20' from this file -- it is not stock upstream and must not
 # claim to be (see the modification notice above and CHANGES-FROM-UPSTREAM.md).
-DRIVER_VERSION = '0.20+ws.15'
+DRIVER_VERSION = '0.20+ws.16'
 DRIVER_UPSTREAM = 'lheijst 0.20'
 
 weewx.units.obs_group_dict['frequency'] = 'group_frequency'
@@ -3139,7 +3141,10 @@ class RtldavisDriver(weewx.drivers.AbstractDevice, weewx.engine.StdService):
                     packets += self._late_wind_packets()
         finally:
             _quiet = False
-        if mono - last_mono > RESUME_MAX_AGE_S:
+        last_record = startOfInterval(int(last_wall + 0.5), self._archive_interval) + self._archive_interval
+        if mono - last_mono > RESUME_MAX_AGE_S or since_ts > last_record:
+            # Too old, or the database goes on after the last frame: another driver, or this one
+            # without its file, was here since and has counted the rain (DEC-0278).
             self._forget_rain()
         packets = [p for p in packets if p['dateTime'] > since_ts]
         loginf("replay: %d frames of the last run, the newest %.0f s old; %d packets were not "

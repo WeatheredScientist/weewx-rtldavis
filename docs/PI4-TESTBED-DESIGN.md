@@ -344,11 +344,11 @@ database in US units. The stand-in is written from UWN's documents and source; t
 
 **Found, ours:**
 
-- **Fixed, not released:** `influx.py` could send a point with no fields, which InfluxDB refuses. It needs unusual
+- **Fixed in `0.20+ws.5`:** `influx.py` could send a point with no fields, which InfluxDB refuses. It needs unusual
   settings: loop packets uploaded, and only chosen fields. Such a point is now skipped.
-- **Fixed, not released (#727, DEC-0271):** if InfluxDB did not answer while records were being refilled, each point was
+- **Fixed in `0.20+ws.5` (#727, DEC-0271):** if InfluxDB did not answer while records were being refilled, each point was
   dropped after three tries. 3 of 23 were lost in a 32 s failure; the database still had them. The uploader now waits
-  for InfluxDB, and all arrive. Released versions need `max_tries = 100000` under `[[Influx]]`. Stopping WeeWX while
+  for InfluxDB, and all arrive. Older versions need `max_tries = 100000` under `[[Influx]]`. Stopping WeeWX while
   points are still waiting loses them from InfluxDB in either version.
 
 **For Part A and the README:**

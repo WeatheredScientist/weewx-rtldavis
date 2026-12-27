@@ -39,7 +39,7 @@ Davis 6263 VP2+ ISS  ──915 MHz FHSS──▶  RTL-SDR Blog v3 (bias-tee-capa
 hold the USB dongle — this is why there is no trivial "dev" receiver (PRINCIPLES §5) and why we use
 `docker kill` for a clean device handoff (DEC-0008).
 
-**What a restart keeps (DEC-0276, DEC-0277; after v2.9.0).** The driver appends each raw frame to `rtldavis-frames.log` in the
+**What a restart keeps (DEC-0276, DEC-0277; from v2.10.0).** The driver appends each raw frame to `rtldavis-frames.log` in the
 archive directory (10 to 20 minutes, `[Rtldavis] frame_log`). A new driver puts those frames through its checks at
 their own times and sends WeeWX the ones it had not archived, before the first live packet. The new decoder gets the last
 frame's channel and age (`RTLDAVIS_RESUME`) and starts on the station's schedule. `resume:` and `replay:` lines in the log
@@ -108,7 +108,7 @@ find /opt/weewx-venv -name "*.pyc" -path "*/user/*" -delete
 
 `Docker → tini → entrypoint.sh (baked; changes need rebuild) → weewxd /data/weewx.conf`
 
-`tini` is process 1 (DEC-0276; images after v2.9.0). At a stop signal `weewxd` shuts down and then sends itself the
+`tini` is process 1 (DEC-0276; images from v2.10.0). At a stop signal `weewxd` shuts down and then sends itself the
 same signal, which Linux does not deliver to process 1, so without `tini` it started again.
 
 `entrypoint.sh` reads `BIAS_TEE` (default `0` since v2.2.0, DEC-0227) and drives the RTL-SDR's bias-tee accordingly
