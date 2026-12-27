@@ -1,6 +1,6 @@
 # Design: why was a packet missed?
 
-**Status:** Accepted (owner, 2026-12-25) as DEC-0267 and DEC-0268 (S245, Opus 5.6). Built S246, for v2.10.0, with two
+**Status:** Accepted (owner, 2026-12-25) as DEC-0267 and DEC-0268 (S245, Opus 5.6). Built S246, in prod with v2.10.0 since 2026-12-27, with two
 rules added on the way (DEC-0269). §3 and §4 show what was built.
 **Idea from:** jbonzey's [weewx-rxprobe](https://github.com/jbonzey/weewx-rxprobe), a GPLv3 add-on for the Python port.
 

@@ -6,6 +6,12 @@ under [Pre-S16].
 
 ---
 
+## [S256] — 2026-12-27 — v2.10.0 in prod
+
+- `ops/restart_release.sh v2.10.0 --go` at 2:27 PM ET, GREEN on its first run: image `c93379e3…`, driver `0.20+ws.16` (sha `d213380d…`), `influx.py` `0.20+ws.5`, `loop_json_writer.py` 1.2.1, monitor restarted. One archive record missed (2:27 PM), as expected: v2.9.0 left no frame file. Rollback `:v2.9.0-prod-pre-v2.10.0`.
+- **The first of three judged restarts passed** (2:50 PM ET, packet logging turned off; DEC-0276, `docs/RESTART-REFILL-DESIGN.md` §10): first packet 1.8 s after the decoder's start (mark 10 s) and 1.8 ms off the resumed schedule, no record missing or doubled, 19 packets replayed. No rain fell, so the rain mark is hardly tested.
+- DEC-0264's live check on v2.9.0 passed: 1,445 records in 24 hours, none showed or hid a miss that was not its own.
+
 ## [S256] — 2026-12-27 — v2.10.0 prepared (DEC-0278). No prod change
 
 - Bump to v2.10.0, driver `0.20+ws.16`, `influx.py` `0.20+ws.5`, `loop_json_writer.py` 1.2.1. *Why 2.10.0:* a minor release; a restart keeps minutes and rain it used to lose, and there is one new setting, `frame_log`. No edit needed for an existing config. `docs/RELEASE-NOTES-NEXT.md` is the draft, with the release-day order, the prod bars and the rollback.

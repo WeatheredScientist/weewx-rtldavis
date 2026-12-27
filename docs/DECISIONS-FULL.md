@@ -15299,7 +15299,7 @@ What the uploader does when InfluxDB does not answer (#727). Three tries and a d
 
 ## DEC-0278 — The next release is v2.10.0, packet logging stays on through its deploy, and rain another driver recorded is not counted again (S256)
 
-**Status:** The fix is accepted (S256, inside the scope of DEC-0276); each release step waits for the owner's yes · **Date:** 2026-12-27 (S256, Opus 5.6) · **Prompted by:** plan row 16 waits for the Pi, so the release came first · **Amends:** DEC-0276 · **Applies:** DEC-0222, DEC-0246, DEC-0031
+**Status:** Accepted (S256; the deploy on the owner's yes in chat). In prod since 2026-12-27 2:27 PM ET; the first judged restart passed at 2:50 PM · **Date:** 2026-12-27 (S256, Opus 5.6) · **Prompted by:** plan row 16 waits for the Pi, so the release came first · **Amends:** DEC-0276 · **Applies:** DEC-0222, DEC-0246, DEC-0031
 
 ### Decision
 
@@ -15319,7 +15319,7 @@ What the uploader does when InfluxDB does not answer (#727). Three tries and a d
 ### What it does not cover
 
 - Rain that the other driver recorded inside the same minute as the file's last frame can still be counted twice: at most one minute's rain.
-- Nothing of DEC-0267, DEC-0268, DEC-0276 or DEC-0277 has run on the real stick.
+- When this was written, nothing of DEC-0267, DEC-0268, DEC-0276 or DEC-0277 had run on the real stick. Since then: `docs/RESTART-REFILL-DESIGN.md` §10.
 
 ### Alternatives considered
 
