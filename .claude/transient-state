@@ -5,4 +5,3 @@
 # SessionStart flags anything past its epoch as OVERDUE. Deleting the line is the whole
 # close mechanism — no separate "mark done" step.
 # A line that doesn't parse (non-integer epoch, missing ref) is silently skipped, not guessed.
-1798412454 DEC-0264 weewx prod packet logging is ON since 12-26 1:58 PM ET for the live check: after 12-27 2:00 PM ET read it out with ops/rxcheck_check.py, then owner runs: bash ops/packet_logging.sh off

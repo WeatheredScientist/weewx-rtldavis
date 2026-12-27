@@ -1,6 +1,6 @@
 # Design: keep the records a restart loses
 
-**Status:** Accepted as DEC-0276 (S254, owner's yes, 2026-12-27). Built in S255, for v2.10.0; what the build changed and what was tested is in §9 (DEC-0277).
+**Status:** Accepted as DEC-0276 (S254, owner's yes, 2026-12-27). Built in S255, in prod with v2.10.0 since 2026-12-27; what the build changed and what was tested is in §9 (DEC-0277).
 **Plan:** `docs/ROADMAP.md`, the S239 plan ("first after this plan", DEC-0262), moved ahead of the rows that wait for the Pi.
 
 **Recommendation:** three small changes, in one session, for the next release.
@@ -173,6 +173,13 @@ carry station IDs.
 | No false rain | rain in those records against the rain counter in the frame file (message type E, last value before the stop and first after) | the rain is not the counter's step times 0.01 in |
 
 Also note, without a mark: the `ms off` in the `resume:` line (§2 expects a few ms after a minute) and the counts in the `replay:` line.
+
+**Results**
+
+| Restart | First packet | Records | Rain |
+|---|---|---|---|
+| The deploy, 12-27 2:27 PM ET (does not count) | no hint, as expected | 2:27 PM missing | dry |
+| 1: packet logging off, 12-27 2:50 PM ET | **pass**, 1.8 s; -1.8 ms off, 0 missed | **pass**, 2:44 to 2:56 PM each there once; 271 frames read, 19 packets replayed | **pass**, but dry: the counter stood at 52 before and after |
 
 **If one fails:** an empty `frame_log` in `[Rtldavis]` and a restart turn off the replay, the rain baseline and the hint. If records are still wrong after that, go back to the
 rollback tag. A slow first packet alone is only the old behavior and can wait for a session.

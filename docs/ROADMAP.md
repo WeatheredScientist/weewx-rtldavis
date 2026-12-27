@@ -3,7 +3,7 @@
 **Status:** Direction (what next, in what order). For *why* see DECISIONS.md; for *how* see
 ARCHITECTURE.md; for *what's on the bench right now* see `BOOT.md` (the single source of truth for
 the current session + active thread).
-**Last updated:** 2026-12-27 (S256, v2.10.0 prepared, DEC-0278; before it S255, row 15, DEC-0277; before it S251, row 13, DEC-0275, S247, row 9, DEC-0270 and DEC-0271, S244 — DEC-0266, the Heltec board as a second way in, and the plan reordered; before it S243, row 5, v2.9.0 in prod, S242, row 4, DEC-0265, and the full reconciliation, S241, row 3, DEC-0264, S240, row 2, DEC-0263, and S239, the ten-session plan). Last full reconciliation: S242, on
+**Last updated:** 2026-12-27 (S256, v2.10.0 in prod, DEC-0278; before it S255, row 15, DEC-0277; before it S251, row 13, DEC-0275, S247, row 9, DEC-0270 and DEC-0271, S244 — DEC-0266, the Heltec board as a second way in, and the plan reordered; before it S243, row 5, v2.9.0 in prod, S242, row 4, DEC-0265, and the full reconciliation, S241, row 3, DEC-0264, S240, row 2, DEC-0263, and S239, the ten-session plan). Last full reconciliation: S242, on
 time; detail in the guardrail section. Next check: S252.
 Earlier banner entries (S56 to S212, one per targeted or full pass) are in `docs/ROADMAP-ARCHIVE.md`, Blocks 1, 7, 8 and 9; the S231 guardrail entry is Block 10.
 
@@ -83,7 +83,7 @@ one that does not. Ideas from other projects are measured on our own packets fir
 | 13 | S251 | ✅ Built as the extension `loopmqtt` 1.0.0 (DEC-0275, results in `docs/MQTT-OUTPUT-DESIGN.md` §11): a broker that is down costs WeeWX nothing, and Home Assistant's own code shows a dead sensor as "unknown". `paho-mqtt` is in the image's next release. The other two extensions were not run. Released 12-26 as `loopmqtt-v1.0.0` | — |
 | 14 | S254 | ✅ Records a restart loses, designed (DEC-0276, `docs/RESTART-REFILL-DESIGN.md`): 18 restarts in 31 days lost 75 records, and rain in the gap is never counted. Resume the hop schedule, replay the last frames, obey a stop. The roadmap check, done | — |
 | 15 | S255 | ✅ Built DEC-0276 for the next release (DEC-0277, results in `docs/RESTART-REFILL-DESIGN.md` §9): real WeeWX killed 18 times in 51 minutes lost no record, and 479 cuts of logged days kept every record and the rain total. Prod still has to show it over three ordinary restarts, and the real stick has not been tried | — |
-| — | S256 | v2.10.0 prepared, because the Pi is not built: rows 8, 13 and 15, the two `influx.py` fixes and the loop writer's (DEC-0278). Its release is the owner's go | each step of the release |
+| — | S256 | ✅ v2.10.0 in prod 12-27: rows 8, 13 and 15, the two `influx.py` fixes and the loop writer's (DEC-0278). The first of three judged restarts passed; publishing is the owner's go | each step of publishing |
 | 16 | after the Pi | Pi stage 1 readout, phase 6's acceptance test, the arm64 claim; start the port comparison | the Pi 400 set up |
 | 17 | the one after | Port comparison and Heltec readout, posted on #514; the answer on co-maintaining | approve the post |
 
@@ -156,7 +156,7 @@ S210c; their full text, with every PR and issue number, is `docs/ROADMAP-ARCHIVE
 - [x] **Phase 1 — what a new user copies** (#451 to #455, S158/S159). Quickstart proven on a fresh Linux
       host: container half S162 (arm64), host steps 10-23 in marvin's disposable guest (ops#427), the
       three systemd-unit checks S187 (2026-11-02, ops#439, `marvin-vm --usb-host`).
-- [~] **Phase 2 — the image, one release at a time.** v2.0.21 (S169) through v2.9.0; **v2.9.0 is in
+- [~] **Phase 2 — the image, one release at a time.** v2.0.21 (S169) through v2.10.0; **v2.10.0 is in
       prod since 2026-12-25 12:15 PM ET** (S243: DEC-0259, DEC-0264, DEC-0265).
       Before it: v2.8.0 (12-21, S232: DEC-0257, DEC-0258, the arm64 librtlsdr fix #686), v2.7.0 (12-21, S230: DEC-0254, DEC-0255), v2.6.0 (12-13,
       DEC-0249 and weewx 5.6.0) and v2.5.0 (12-02, DEC-0235, DEC-0237, DEC-0238's librtlsdr v2.0.3,
@@ -407,7 +407,7 @@ every figure and S-number, is `docs/ROADMAP-ARCHIVE.md` Block 5 (verbatim).
       the writer by tests; release `loopjson-v1.2.0`, in prod since 2026-11-12 22:42 ET.
       **S208 (DEC-0243):** the extension states its floor, WeeWX 5.0 or later; CI's `weewx-range` job
       proves every 5.x minor. **S209 (DEC-0244):** the image's starter conf runs the writer (since v2.5.0).
-      **1.2.1, with v2.10.0:** a stop that arrives during the file write is no longer ignored (PR 731).
+      **1.2.1, in prod with v2.10.0 (12-27):** a stop that arrives during the file write is no longer ignored (PR 731).
 - [x] One ops issue for the cross-repo drift `docs/INTERFACES-AUDIT-S197.md` lists — **filed as
       ops#488 (2026-11-26), closed 2026-11-30.** CumulusMX stays out until someone wants it.
 - [x] Ship `loop_json_writer.py` as an installable WeeWX extension (`weewx#440`, the dashboard's
@@ -420,7 +420,7 @@ every figure and S-number, is `docs/ROADMAP-ARCHIVE.md` Block 5 (verbatim).
       2021 (`distutils`, TLS verification off). **S207d (DEC-0242, #558):** `0.20+ws.3` drops the dead
       NAS-LEASE yield; `lease_dir` stays accepted and ignored with one INFO line. In prod since
       2026-12-02 (S215, with v2.5.0's restart); released as `influx-v0.20+ws.4` on 2026-12-25 (S243), `ws.3` never tagged. **S209
-      (DEC-0244):** the extension's installer idles `[[Influx]]` on `replace_me`. **`0.20+ws.5`, with v2.10.0:** an
+      (DEC-0244):** the extension's installer idles `[[Influx]]` on `replace_me`. **`0.20+ws.5`, in prod with v2.10.0 (12-27):** an
       empty point is skipped, and an archive record waits while InfluxDB is down (#727, DEC-0271).
 - [x] Opt-in extra fields and `loop_interval_s` in the loop-JSON feed (#473) — **designed S166/S168
       (DEC-0220, DEC-0221), built S170, shipped S171**: release `loopjson-v1.1.0`, in prod since
