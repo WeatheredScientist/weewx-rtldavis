@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Troubleshooting
+    url: https://github.com/WeatheredScientist/weewx-rtldavis/blob/main/docs/QUICKSTART.md#something-wrong
+    about: Common problems and their fixes.
+  - name: Report a security problem privately
+    url: https://github.com/WeatheredScientist/weewx-rtldavis/security/advisories/new
+    about: Please do not open a public issue for a security problem.

@@ -11,34 +11,42 @@ not any one consumer. The dashboard is a **separate repo** — no dashboard chan
 
 ---
 
-## ▶ Resume here (S243)
+## ▶ Resume here (S256)
 
-### ▶▶ FIRST: the ten-session plan (DEC-0262), `docs/ROADMAP.md` "The S239 plan"
+### ▶▶ FIRST: the plan (DEC-0262, reordered by DEC-0266), `docs/ROADMAP.md` "The S239 plan"
 
-S243: **v2.9.0 is in prod** since 2026-12-25 12:15 PM ET, two records lost (12:16, 12:17). It carries DEC-0259 (bad-wind
-rule), DEC-0264 (`rxCheckPercent` cut at the record's own end) and DEC-0265 (the time gate follows a moved schedule).
-S240's comparison tooling (DEC-0263) has still not met a real port log, board or Pi.
-**Next: S244,** miss-cause diagnostics in the Go decoder: design and DEC, the owner's yes to the design. Packet logs: marvin's
-`weewx.log.2026-12-23` and `.2026-12-24` (kept to about 01-22; packet logging is off, `ops/packet_logging.sh`).
+**v2.10.0 is in prod since 12-27 2:27 PM ET** (S256, DEC-0278; one record lost, 2:27 PM). It carries: a restart keeps its records (DEC-0276/0277), miss
+causes and the time gate's hole (DEC-0267 to DEC-0269), `influx.py` ws.5, the loop writer 1.2.1, `paho-mqtt`.
+**The first of three judged restarts PASSED** (12-27 2:50 PM, packet logging off): first packet 1.8 s after the decoder's start, no record missing, 19 packets
+replayed. It was dry, so the rain mark is hardly tested. **Two ordinary restarts are left:** judge each by `docs/RESTART-REFILL-DESIGN.md` §10.
+**Publishing v2.10.0** (`main`, tags, GitHub release, Docker Hub, `influx` and `loopjson` tags, `:latest` last) goes step by step on the owner's yes.
+**DEC-0266:** the Heltec board is a second way in, supported once its WeeWX half (§11 Part A) passes on any always-on computer.
+Our misses are 56% on channels 38 and 40, not weak signal; the V4L missed the same. Our two extensions pass against a simulated Heltec board (DEC-0270; not Part A).
+**Released 12-26, not in the image or prod:** `readingqc-v1.0.0` (S249) and `loopmqtt-v1.0.0` (S251, DEC-0275). The other two MQTT
+extensions were not run: say nothing about them in public.
+Plan row 16 waits for the Pi.
+Packet logs: marvin's `weewx.log.2026-12-23` and `.2026-12-24` (kept to about 01-22), and 12-26 1:58 PM to 12-27 2:50 PM ET. Packet logging is off.
 
 1. **The owner's Pi 400 setup is the critical path** (30 min, `docs/PI4-TESTBED-DESIGN.md` §9): stage 1 then runs
-   4 days and the comparison 9. The Pi is not built. Stage 2's station is the AcuRite 01528; the Heltec board is not bought.
-   The dashboard rides the board's Part A (§11, ops#576): post there when Part A starts.
-2. **Check DEC-0264 live:** one day of packet logging, then no record may show or hide a miss that is not its own.
-   DEC-0265 has no live test: its build guard passed 12-25, and the watch is below.
-3. **After the next release:** check that the stray Docker Hub repo `weewx-rtldavisatest` is still gone (the owner deleted
-   it 12-23, for the second time). `:latest` moves only by `scripts/move_latest.sh`.
+   4 days and the comparison 9. The Pi is not built. Stage 2's station is the AcuRite 01528.
+   **Two Heltec boards are ordered** (owner, 12-25; V4.3 **R2** and **R8**, 902-928 MHz), not delivered. The R2 comes first, likely as a backup receiver for this
+   station; then the R8, compared with it (the firmware refuses the R8 today). Part A waits only for the R2. The dashboard rides it (ops#576): post there when it starts.
+2. DEC-0264's live check on v2.9.0 passed 12-27: 1,445 records, none showed or hid a miss that was not its own. DEC-0265 has no live test; the watch is below.
+   **From 01-03, DEC-0267's week on v2.10.0:** 90% of misses named other than "garbled", decoder CPU under 1.80% of a core (v2.9.0: 1.63%; about 11% more
+   decoding work on the Mac). What channels 38 and 40 mean is fixed in advance (`docs/MISS-CAUSE-DESIGN.md` §6).
+3. `:latest` moves only by `scripts/move_latest.sh`; the stray `weewx-rtldavisatest` repo is still gone (12-25).
 4. The Foundation cleanup waits for the owner's go (ops#482).
 
 **Lifeboat (DEC-0256) is standby:** the V4L `rehearse` ran live 12-20, and the kit was remade 12-23 for v2.8.0; `leave`, `return` and the merge
 hop have never run live. Any real use takes a fresh kit. `docs/LIFEBOAT-RUNBOOK.md` is the order.
-Prod rollback: `:v2.8.0-prod-pre-v2.9.0`, tag it `:marvin-live`, restart.
+Prod rollback: `:v2.9.0-prod-pre-v2.10.0`, tag it `:marvin-live`, restart. The mounted files: owner-run `git -C /srv/docker/weewx checkout 72425a4 -- influx.py
+loop_json_writer.py`, restart. Only the restart refill: an empty `frame_log =` in the live `[Rtldavis]`, restart.
 
 ### What's settled (do not re-derive)
 
 DEC-0229's time gate runs with DEC-0265's change (`-tolerance 0` in the live `cmd` turns it off). `-maxmissed` stays 51: ten logged days had no run of 2 to 51 misses outside 12-06. On 12-06 marvin's time
-service stepped its clock, very likely on a bad pool server; it has six sources since 12-25 (ops#581). **P0.8 phase 6 is built out** (acceptance test left, job 6). **ROADMAP reconciled S242;
-next check S252.**
+service stepped its clock, very likely on a bad pool server; it has six sources since 12-25 (ops#581). **P0.8 phase 6 is built out** (acceptance test left, job 6). **ROADMAP reconciled S254,
+next by S264.**
 
 **DEC-0253:** a record or a
 null watch read is not a session (`CLAUDE.md`).
@@ -49,9 +57,7 @@ The crcstats line is lowercase, so `grep CRC` is a false zero. Gap check: `grep 
 keep the `Added record 2026-…` stamps, flag steps over 90 s. A past day's log is
 `<tenant root>/logs/weewx.log.YYYY-MM-DD`; `marvinctl grep` takes one token and an absolute path.
 
-**DEC-0234:** `loopjson` 1.2.0 in prod since 2026-11-12 22:42:25 ET (writer sha `8c2365d6…`).
-Rollback: owner-run `git -C /srv/docker/weewx checkout 694938f -- loop_json_writer.py`, restart.
-`influx.py` is `0.20+ws.4` in prod since 12-25 (sha `b6ac104f…`). **Next DEC: DEC-0266. Next ERR: ERR-0016.**
+In prod since 12-27: the loop writer 1.2.1 (sha `632e290c…`) and `influx.py` `0.20+ws.5` (sha `f2fdd2ef…`). **Next DEC: DEC-0279. Next ERR: ERR-0016.**
 
 **V4L (S202):** a Blog V4L; only librtlsdr v2.0.3 drives it; ~98% since the antenna was raised (11-26).
 Findings: `docs/RTLSDR-V4-AND-PINNING.md`.
@@ -62,7 +68,6 @@ before landing it.**
 
 Standing facts: images are multi-arch (DEC-0214/0215); SemVer per DEC-0222; the loop writer and
 `influx.py` ship as extensions, prod mounts both; `t-weewx` (996:986) runs under `--cap-drop ALL`.
-**#475 is parked on purpose.**
 **Running code inside the prod container is a classifier-gated "production read"**; `exec-ro` on an
 image is not. `marvinctl push` publishes a versioned tag (Class B, never `latest`). The v3's grant is
 narrowed to its port: **tell marvin before moving its jack.** A relayed "yes" from a peer session
@@ -93,22 +98,22 @@ does not release a commit or merge: the owner answers in that session's own wind
 8. **Sensor box (ops#524 + ops#110): back burner** (owner, 12-13) until a station is in hand and a host has agreed;
    ops#110 stays a Jan to Feb 2027 design round. ops#465 B5 waits on the owner's free time.
 
-## Current state (S243)
+## Current state (S256)
 
 | Thing | State |
 |---|---|
-| Prod | marvin, `v2.9.0` since 2026-12-25 12:15 PM ET, weewx 5.6.0, gain 372, `debug_rtld = 1`. Writer 1.2.0 since 2026-11-12; `influx.py` ws.4 |
-| InfluxDB / monitor | `weewx-influxdb.service`; monitor sha `2f8a1eda…` (S193's message-only edit live at next restart), `REMEDY_MODE=none` |
+| Prod | marvin, `v2.10.0` since 2026-12-27 2:27 PM ET, weewx 5.6.0, gain 372, `debug_rtld = 1`. Writer 1.2.1, `influx.py` ws.5 |
+| InfluxDB / monitor | `weewx-influxdb.service`; monitor sha `78341c1b…`, restarted 12-27, `REMEDY_MODE=none` |
 | Reception | 99.9% mean at USB `5-1` |
-| `main`/`dev` | `main` = v2.8.0 (`prod-baseline-20261221b`, tag `v2.8.0`); `dev` = `main` plus DEC-0259 (`rtldavis.py`, `influx.py`), DEC-0264, DEC-0265 (a sixth Go patch), the token tool and docs |
-| Docker Hub | `:latest` = `:v2.8.0` = `9bc4ef14…` (12-21); `-amd64` = prod (`eaaa5e4a…`) |
-| Trackers | repo: #475 parked, #514, #584, #673 (new user installing) · ops: #576, #524, #470, #465, #110 |
+| `main`/`dev` | `main` = v2.9.0 (`prod-baseline-20261225`, tag `v2.9.0`); `dev` = `main` plus DEC-0266 to DEC-0278 (v2.10.0, in prod) |
+| Docker Hub | `:latest` = `:v2.9.0` = `16ac3c1e…` (12-25); `-amd64` = v2.9.0 (`d25a20a2…`), not prod |
+| Trackers | repo: #514, #584, #673 (new user installing) · ops: #576, #524, #470, #465, #110 |
 
 ## Blockers
 
-Unchanged from S145 except blocker 1: 1 freeze mechanism (DEC-0068/0094): short gaps measured
-(DEC-0229); the 10-22 62 min outage was RF-class stalls, not #579's shape (S204); the long tail stays
-unexplained, 2 RF-dead root cause (DEC-0081), 3 ERR-0005, 4 the 6-hourly email watch.
+1 freeze mechanism (DEC-0068/0094): every gap since 11-25 has a known cause; the NAS-era long tail stays unexplained. 2 RF-dead root
+cause (DEC-0081): a 150 s stall is samples or host stopping, not deafness (DEC-0267); DEC-0267's minute line will name the next one.
+3 ERR-0005, 4 the 6-hourly email watch.
 
 ## Model tier
 
@@ -119,4 +124,4 @@ S239: Sonnet for routine work; a design call moves up (the plan's design session
 §1 any tool's zero/green · §2 any PR, merge or handoff write · §3 NAS, marvin or campaign · §4
 judging live, dead or shipped.
 
-_Last updated: 2026-12-25 (S243)._
+_Last updated: 2026-12-27 (S256)._

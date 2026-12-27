@@ -3,7 +3,7 @@
 **Status:** Direction (what next, in what order). For *why* see DECISIONS.md; for *how* see
 ARCHITECTURE.md; for *what's on the bench right now* see `BOOT.md` (the single source of truth for
 the current session + active thread).
-**Last updated:** 2026-12-25 (S243 — the plan's row 5 done, v2.9.0 in prod; before it S242, row 4, DEC-0265, and the full reconciliation, S241, row 3, DEC-0264, S240, row 2, DEC-0263, and S239, the ten-session plan). Last full reconciliation: S242, on
+**Last updated:** 2026-12-27 (S256, v2.10.0 in prod, DEC-0278; before it S255, row 15, DEC-0277; before it S251, row 13, DEC-0275, S247, row 9, DEC-0270 and DEC-0271, S244 — DEC-0266, the Heltec board as a second way in, and the plan reordered; before it S243, row 5, v2.9.0 in prod, S242, row 4, DEC-0265, and the full reconciliation, S241, row 3, DEC-0264, S240, row 2, DEC-0263, and S239, the ten-session plan). Last full reconciliation: S242, on
 time; detail in the guardrail section. Next check: S252.
 Earlier banner entries (S56 to S212, one per targeted or full pass) are in `docs/ROADMAP-ARCHIVE.md`, Blocks 1, 7, 8 and 9; the S231 guardrail entry is Block 10.
 
@@ -19,21 +19,17 @@ a user-asked audit found it, not anything structural. Two rules to not repeat th
 - **When a DEC lands that ships, closes, or reprioritizes a line item here, update that line in
   the same session** — the same discipline CLAUDE.md already requires for DECISIONS.md ("same
   session, not deferred"). Don't wait for a docs-diet pass or an audit to notice.
-- **Next scheduled reconciliation check: by S252** (~10 sessions out). If the session counter is
-  at or past S252 and this line still says S252, that itself is the signal it's overdue — run the
-  same pass as S56, S66, S76, S86, S96, S106, S116, S126, S136, S146, S156, S172, S183, S192, S202, S212, S222, S231 and S242 did (diff every
+- **Next scheduled reconciliation check: by S264** (~10 sessions out). If the session counter is
+  at or past S264 and this line still says S264, that itself is the signal it's overdue — run the
+  same pass as S56, S66, S76, S86, S96, S106, S116, S126, S136, S146, S156, S172, S183, S192, S202, S212, S222, S231, S242 and S254 did (diff every
   open/pending item here against DECISIONS.md, CHANGELOG.md and `BOOT.md`).
-- Last full reconciliation: **S242, 2026-12-25** — **on time** (due by S242). Every open or partial
-  line was read against DEC-0257 to DEC-0265, `CHANGELOG.md` S232 to S242, `BOOT.md`, the git and
-  release tags and the issue states. **Two lines moved:** P1.9 (closed at S219; DEC-0265 changes
-  DEC-0229's gate, so its header and its gate bullet now say so) and the plan's rows 4 and 5.
-  Classed, no line of their own: DEC-0257 and DEC-0259 (P1's header already carries the bad-wind
-  rule), DEC-0258 (shipped in v2.8.0, phase 2's line), DEC-0260 and DEC-0261 (the plan's rows 9 and
-  10), DEC-0262 to DEC-0264 (rows 1 to 3). Still open and verified: phase 2's first arm64 run
-  against a live radio and phase 6's acceptance test (both wait for the Pi), the bad-wind rule's
-  release, the `influx-v0.20+ws.3` tag (not on origin). `BOOT.md` listed #586 as open; it closed
-  12-23 and the line is corrected.
-- Earlier full reconciliations (S56 to S231) are in `docs/ROADMAP-ARCHIVE.md`, Blocks 2, 7, 8 and 10,
+- Last full reconciliation: **S254, 2026-12-26** — two sessions late (due by S252; S252 and S253 ran beside S251 and left it to S254).
+  Every open or partial line was read against DEC-0266 to DEC-0275, `CHANGELOG.md` S242 to S253, `BOOT.md`, the
+  release tags and the issue states. **Three lines moved:** the plan (the restart design goes ahead of the rows that wait for
+  the Pi), P3's `influx.py` line and P3's `loopjson` line (each has a fix on `dev` that waits for its next release). P3 gains a line for `readingqc` and
+  `loopmqtt`. Classed, no other line: DEC-0266 to DEC-0270 (the plan's rows 6 to 9). Still open and verified: phase 2's first
+  arm64 run against a live radio and phase 6's acceptance test (both wait for the Pi), and both P0 rows.
+- Earlier full reconciliations (S56 to S242) are in `docs/ROADMAP-ARCHIVE.md`, Blocks 2, 7, 8, 10 and 11,
   verbatim, S210c's targeted pass with them. The pattern they record: a status carried past the DEC that changed it, found by diffing
   every open line against `DECISIONS.md`, `CHANGELOG.md` and `BOOT.md`.
 - Earlier: full pass **S56, 2026-07-28**; targeted DEC-0057 passes at **S63** and **S66**.
@@ -65,30 +61,42 @@ coding, and the **No-Rewrite Rule** (DEC-0014).
 
 ---
 
-# NOW — The S239 plan: ten sessions, S239 to S248 (DEC-0262)
+# NOW — The S239 plan: S239 to S257 (DEC-0262, reordered by DEC-0266 and at S254)
 
-Agreed 2026-12-25. The order is the commitment, not the numbers: a session that needs the Pi swaps with
+Agreed 2026-12-25 as ten sessions; DEC-0266 (S244) added four and S254 two. The order is the commitment, not the numbers: a session that needs the Pi swaps with
 one that does not. Ideas from other projects are measured on our own packets first, and credited.
 
 | # | Session | Work | Needs the owner |
 |---|---|---|---|
 | 1 | S239 | ✅ This plan (DEC-0262); the port comparison moved ahead of stage 2 | — |
-| 2 | S240 | ✅ Port-comparison tooling (DEC-0263): `ops/ab_adapt.py`, `ops/ab_compare.py`, `ops/pi_arm_swap.py`, `ops/heltec_capture.py`, 48 tests | — |
+| 2 | S240 | ✅ Port-comparison tooling (DEC-0263): `ops/ab_adapt.py`, `ops/ab_compare.py`, `ops/pi_arm_swap.py`, `ops/heltec_capture.py`, 48 tests. Not yet used on a real port log, board or Pi | — |
 | 3 | S241 | ✅ Reception at record edges and logging cost (DEC-0264): 8 of 1,298 records misfiled a miss, fixed in the driver for the next release; logging costs our decoder nothing, no change | — |
 | 4 | S242 | ✅ Schedule gate (DEC-0265): on 12-06 a moved host clock made the gate drop 51 real frames in a row; a sixth patch keeps the schedule on a monotonic clock and re-anchors when two off-schedule frames agree (1 and 2 frames lost in replay, not 51 and 27). `-maxmissed` unchanged. For the next release. The roadmap check, done | — |
 | 5 | S243 | ✅ v2.9.0 in prod 12-25: DEC-0259, DEC-0264 and DEC-0265 | — |
-| 6 | S244 | Miss-cause diagnostics in the Go decoder, after `jbonzey/weewx-rxprobe`: signal and noise per hop, and whether a miss was weak, absent or a collision. Design and DEC | yes to the design |
-| 7 | S245 | Build it. Aimed at the two open P2 questions: the long freezes and the RF-dead episodes | — |
-| 8 | S246 | MQTT output with Home Assistant discovery: an opt-in extension that reads the loop contract | yes to the design |
-| 9 | S247 | Pi stage 1 readout, phase 6's acceptance test, the arm64 claim; start the port comparison | the Pi 400 set up |
-| 10 | S248 | Port comparison and Heltec readout, posted on #514; the answer on co-maintaining | approve the post |
+| 6 | S244 | ✅ The Heltec board as a second way in (DEC-0266): supported once its WeeWX half passes; this plan reordered | — |
+| 7 | S245 | ✅ Miss-cause diagnostics, designed (DEC-0267, `docs/MISS-CAUSE-DESIGN.md`). Our misses are not weak signal and not our receiver. A hole in the time gate found and reproduced (DEC-0268) | — |
+| 8 | S246 | ✅ Built DEC-0267 and DEC-0268 as a seventh decoder patch and a driver change, for the next release. Two rules added (DEC-0269): long interference is an "overlap", a station near the limit is "weak". Prod still has to show 90% of misses named and under 10% more CPU | — |
+| 9 | S247 | ✅ Our two extensions against a simulated Heltec board (DEC-0270, results in `docs/PI4-TESTBED-DESIGN.md` §11): no record missing or doubled in the database, units right, absent fields absent. Two uploader bugs fixed for its next release (#727, DEC-0271: points were dropped while InfluxDB was down). Not Part A | — |
+| 10 | S248 | ✅ Portable checks (#475), designed (DEC-0272, `docs/PORTABLE-QC-DESIGN.md`): a third extension, `readingqc`. The board repeats its last temperature, so our driver's step rule would pass a false one; the new rule does not | — |
+| 11 | S249 | ✅ Built as the extension `readingqc` 1.0.0 (DEC-0273, results in `docs/PORTABLE-QC-DESIGN.md` §13): the design's four false readings no longer reach the loop file, InfluxDB or the database in real WeeWX 5.0.0 and 5.6.0; the 11 logged days lose no real reading. Released 12-26 as `readingqc-v1.0.0` | — |
+| 12 | S250 | ✅ MQTT output with Home Assistant discovery, designed (DEC-0274, `docs/MQTT-OUTPUT-DESIGN.md`): an opt-in fourth extension, `loopmqtt`, that sends the loop file and the day's rain. By their source, the two that exist keep showing a dead sensor's last value, and one stops WeeWX when the broker is down; the build tests that first | — |
+| 13 | S251 | ✅ Built as the extension `loopmqtt` 1.0.0 (DEC-0275, results in `docs/MQTT-OUTPUT-DESIGN.md` §11): a broker that is down costs WeeWX nothing, and Home Assistant's own code shows a dead sensor as "unknown". `paho-mqtt` is in the image's next release. The other two extensions were not run. Released 12-26 as `loopmqtt-v1.0.0` | — |
+| 14 | S254 | ✅ Records a restart loses, designed (DEC-0276, `docs/RESTART-REFILL-DESIGN.md`): 18 restarts in 31 days lost 75 records, and rain in the gap is never counted. Resume the hop schedule, replay the last frames, obey a stop. The roadmap check, done | — |
+| 15 | S255 | ✅ Built DEC-0276 for the next release (DEC-0277, results in `docs/RESTART-REFILL-DESIGN.md` §9): real WeeWX killed 18 times in 51 minutes lost no record, and 479 cuts of logged days kept every record and the rain total. Prod still has to show it over three ordinary restarts, and the real stick has not been tried | — |
+| — | S256 | ✅ v2.10.0 in prod 12-27: rows 8, 13 and 15, the two `influx.py` fixes and the loop writer's (DEC-0278). The first of three judged restarts passed; publishing is the owner's go | each step of publishing |
+| 16 | after the Pi | Pi stage 1 readout, phase 6's acceptance test, the arm64 claim; start the port comparison | the Pi 400 set up |
+| 17 | the one after | Port comparison and Heltec readout, posted on #514; the answer on co-maintaining | approve the post |
 
-**The calendar, not the session count, limits rows 9 and 10:** stage 1 runs 4 days unattended and the
+**S252 and S253 ran beside S251** and are not rows of the plan: the cleanup of what outside users see, and DEC-0264's live check.
+
+**The board's WeeWX run (§11 Part A) has no row of its own:** 72 h plus a 2 h stop, from the day a board is in hand, on
+the Pi or another always-on computer. The owner buys the board.
+
+**The calendar, not the session count, limits rows 16 and 17:** stage 1 runs 4 days unattended and the
 comparison 9, from the day the Pi is set up. The saved windy-night packets on marvin last to about
 2027-01-22, so rows 3 and 4 go early.
 
-**First after this plan:** a design for refilling records after a restart (each one costs two to six
-archive records today), then P0.8's announcement.
+**First after this plan:** P0.8's announcement. The restart design was first here; it moved up to rows 14 and 15 because it needs no Pi.
 
 ---
 
@@ -140,18 +148,19 @@ are closed (S151, DEC-0210). Same shape as P0.6 above
 
 ## P0.8 — Public readiness (S156–) — 🔶 OPEN, ordered by what a new user hits first
 Follows DEC-0213 (the README, `docs/DEPLOY.md` and `examples/` rewritten for a new user, PR #449).
-The announcement waits for phases 1 and 2 and for the dashboard going public. Phases run in order;
+The announcement waits for phases 1 and 2 and for the dashboard going public. It offers two ways in, the stick and,
+once its WeeWX half has passed, the Heltec board (DEC-0266); the board's radio readout does not hold it up. Phases run in order;
 items inside a phase don't depend on each other. Phases 1, 3, 4 and 5 are collapsed to one line each at
 S210c; their full text, with every PR and issue number, is `docs/ROADMAP-ARCHIVE.md` Block 3.
 
 - [x] **Phase 1 — what a new user copies** (#451 to #455, S158/S159). Quickstart proven on a fresh Linux
       host: container half S162 (arm64), host steps 10-23 in marvin's disposable guest (ops#427), the
       three systemd-unit checks S187 (2026-11-02, ops#439, `marvin-vm --usb-host`).
-- [~] **Phase 2 — the image, one release at a time.** v2.0.21 (S169) through v2.9.0; **v2.9.0 is in
+- [~] **Phase 2 — the image, one release at a time.** v2.0.21 (S169) through v2.10.0; **v2.10.0 is in
       prod since 2026-12-25 12:15 PM ET** (S243: DEC-0259, DEC-0264, DEC-0265).
       Before it: v2.8.0 (12-21, S232: DEC-0257, DEC-0258, the arm64 librtlsdr fix #686), v2.7.0 (12-21, S230: DEC-0254, DEC-0255), v2.6.0 (12-13,
       DEC-0249 and weewx 5.6.0) and v2.5.0 (12-02, DEC-0235, DEC-0237, DEC-0238's librtlsdr v2.0.3,
-      which drives a Blog V4L). `:latest` = `:v2.8.0` since 2026-12-21. **Left:** the first arm64 run against a live radio (README says
+      which drives a Blog V4L). `:latest` = `:v2.9.0` since 2026-12-25. **Left:** the first arm64 run against a live radio (README says
       smoke-tested until then). Each release carries a one-line reason for its number; a major needs
       the owner's explicit yes (DEC-0246). Per-release detail: archive Blocks 3 and 9.
 - [x] **Phase 3 — tests that cannot fail, then the bugs they hide** (#456, S159, PR #464; audit 32's
@@ -370,8 +379,9 @@ every figure and S-number, is `docs/ROADMAP-ARCHIVE.md` Block 5 (verbatim).
       hop clock to any accepted frame, so a noise decode costs 51 blind hops plus a re-init park; 12 of
       the 15 garbage frames the driver rejected in 30 days were followed by one, and weewxd resumed by
       itself. The fix is P1.9 step 4, in prod since 2026-11-04 (v2.4.0); one short gap since has that
-      shape (11-20 02:23 ET, P1.9 #536). **Not explained:** the 10-22
-      62 min outage (two RF-class stalls, no decoder exit, S204) and DEC-0083's long tail. **Inferred,
+      shape (11-20 02:23 ET, P1.9 #536). The 10-22
+      62 min outage was marvin itself down (ERR-0011; S245 corrects S204's "RF-class"). 12-14 1:58 PM ET is one more of that
+      shape: a hole in the gate (DEC-0268). **Not explained:** DEC-0083's long tail, from the NAS. **Inferred,
       not measured (S201):** #579's shape (a vanished dongle never exits the container; **decided S204,
       DEC-0237: the driver exits after three consecutive decoder exits, in prod with v2.5.0**) or the osmocom librtlsdr USB hang fixed in v2.0.3 (`65f0658`; DEC-0238's pin, in prod with v2.5.0). Campaign B's metric gate is closed (DEC-0069). Full trail, S-numbers and tool notes:
       archive Block 5.
@@ -396,7 +406,8 @@ every figure and S-number, is `docs/ROADMAP-ARCHIVE.md` Block 5 (verbatim).
       (1.2), finite-only output, and `contract/` (JSON Schema, fixtures, `check_contract.py`) tied to
       the writer by tests; release `loopjson-v1.2.0`, in prod since 2026-11-12 22:42 ET.
       **S208 (DEC-0243):** the extension states its floor, WeeWX 5.0 or later; CI's `weewx-range` job
-      proves every 5.x minor. **S209 (DEC-0244):** the image's starter conf runs the writer (next image).
+      proves every 5.x minor. **S209 (DEC-0244):** the image's starter conf runs the writer (since v2.5.0).
+      **1.2.1, in prod with v2.10.0 (12-27):** a stop that arrives during the file write is no longer ignored (PR 731).
 - [x] One ops issue for the cross-repo drift `docs/INTERFACES-AUDIT-S197.md` lists — **filed as
       ops#488 (2026-11-26), closed 2026-11-30.** CumulusMX stays out until someone wants it.
 - [x] Ship `loop_json_writer.py` as an installable WeeWX extension (`weewx#440`, the dashboard's
@@ -408,13 +419,16 @@ every figure and S-number, is `docs/ROADMAP-ARCHIVE.md` Block 5 (verbatim).
       Simulator; the image installs it from this repo since v2.0.21. Upstream had not moved since
       2021 (`distutils`, TLS verification off). **S207d (DEC-0242, #558):** `0.20+ws.3` drops the dead
       NAS-LEASE yield; `lease_dir` stays accepted and ignored with one INFO line. In prod since
-      2026-12-02 (S215, with v2.5.0's restart); the tag `influx-v0.20+ws.3` is the owner's go. **S209
-      (DEC-0244):** the extension's installer idles `[[Influx]]` on `replace_me`.
+      2026-12-02 (S215, with v2.5.0's restart); released as `influx-v0.20+ws.4` on 2026-12-25 (S243), `ws.3` never tagged. **S209
+      (DEC-0244):** the extension's installer idles `[[Influx]]` on `replace_me`. **`0.20+ws.5`, in prod with v2.10.0 (12-27):** an
+      empty point is skipped, and an archive record waits while InfluxDB is down (#727, DEC-0271).
 - [x] Opt-in extra fields and `loop_interval_s` in the loop-JSON feed (#473) — **designed S166/S168
       (DEC-0220, DEC-0221), built S170, shipped S171**: release `loopjson-v1.1.0`, in prod since
       2026-10-27 09:16 ET. Prod has set `extra_fields = windGust10` since 2026-10-28 15:40 ET
       (DEC-0224). The image's contract label was settled by DEC-0222 (SemVer against the data
       contract) and v2.1.0 (S176).
+- [x] Two more extensions for any WeeWX station, neither in the image or prod: `readingqc` 1.0.0, checks on bad readings (#475,
+      DEC-0272, DEC-0273), and `loopmqtt` 1.0.0, MQTT with Home Assistant discovery (DEC-0274, DEC-0275). Both released 12-26.
 - [x] Remove the vestigial `loopdata.py` mount + `[LoopData]` section (DEC-0005) — done S47.
 
 ---

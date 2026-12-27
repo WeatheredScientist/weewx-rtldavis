@@ -34,7 +34,7 @@ import pytest
 
 # Repo root and ops/, once. The per-file sys.path.insert shims are gone (S178).
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-for _path in (os.path.join(ROOT, "ops"), ROOT):
+for _path in (os.path.join(ROOT, "ops"), os.path.join(ROOT, "extensions", "readingqc"), ROOT):
     if _path not in sys.path:
         sys.path.insert(0, _path)
 
@@ -53,6 +53,10 @@ class AbstractDevice:
 
 
 class AbstractConfEditor:
+    pass
+
+
+class BreakLoop(Exception):
     pass
 
 
@@ -84,7 +88,7 @@ def _install_weewx_superset():
         WeeWxIOError=WeeWxIOError, UnsupportedFeature=UnsupportedFeature)
     weewx.drivers = _module("weewx.drivers", AbstractDevice=AbstractDevice,
                             AbstractConfEditor=AbstractConfEditor)
-    weewx.engine = _module("weewx.engine", StdService=StdService)
+    weewx.engine = _module("weewx.engine", StdService=StdService, BreakLoop=BreakLoop)
     # rtldavis registers its group_frequency unit by writing into these at import.
     weewx.units = _module("weewx.units", **{n: {} for n in (
         "obs_group_dict", "USUnits", "MetricUnits", "MetricWXUnits",
@@ -104,12 +108,16 @@ def _install_weewx_superset():
         FtoC=lambda f: (f - 32.0) * 5.0 / 9.0)
     weeutil = _module("weeutil", package=True)
     weeutil.weeutil = _module(
-        "weeutil.weeutil", tobool=lambda v: str(v).lower() in ("1", "true", "yes", "on"))
+        "weeutil.weeutil", tobool=lambda v: str(v).lower() in ("1", "true", "yes", "on"),
+        # as WeeWX has it, for intervals that divide an hour
+        startOfInterval=lambda ts, interval: int((ts - 1) // interval * interval))
     weeutil.logger = _module("weeutil.logger")
 
 
 _install_weewx_superset()
-for _name in ("rtldavis", "dewpoint_service"):
+# reading_qc (extensions/readingqc/) is imported here for the same reason: it keeps the weewx
+# it finds at its first import, and tests/test_reading_qc.py needs this one.
+for _name in ("rtldavis", "dewpoint_service", "reading_qc"):
     importlib.import_module(_name)
 
 
@@ -154,8 +162,10 @@ def _reset_decoder_exit_count():
     next one, and the third such test in a run would raise RtldavisDecoderFatal instead."""
     import rtldavis
     rtldavis._decoder_exits = 0
+    rtldavis._last_frames.clear()       # the same, for the next decoder's hop schedule (DEC-0276)
     yield
     rtldavis._decoder_exits = 0
+    rtldavis._last_frames.clear()
 
 
 @pytest.fixture(autouse=True)

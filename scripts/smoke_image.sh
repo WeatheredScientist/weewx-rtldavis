@@ -55,6 +55,13 @@ version_out="$(docker run --rm "$image" /opt/weewx-venv/bin/weectl --version)"
 echo "$version_out"
 grep -qF "$want_weewx" <<<"$version_out" || { echo "weectl is not $want_weewx" >&2; exit 1; }
 
+echo "== paho-mqtt is the pinned version, for the MQTT output (DEC-0275)"
+want_paho="$(sed -n 's/^paho-mqtt==//p' "$reqs")"
+[ -n "$want_paho" ] || { echo "no paho-mqtt== pin in $reqs" >&2; exit 1; }
+got_paho="$(docker run --rm "$image" /opt/weewx-venv/bin/python3 -c \
+  "import paho.mqtt.client, paho.mqtt; print(paho.mqtt.__version__)")"
+[ "$got_paho" = "$want_paho" ] || { echo "paho-mqtt is $got_paho, want $want_paho" >&2; exit 1; }
+
 echo "== the patched driver imports"
 docker run --rm "$image" /opt/weewx-venv/bin/python3 -c \
   "import user.rtldavis as d; print('driver', d.DRIVER_VERSION)"

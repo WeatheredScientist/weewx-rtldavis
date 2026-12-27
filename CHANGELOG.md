@@ -6,34 +6,33 @@ under [Pre-S16].
 
 ---
 
-## [S243] — 2026-12-25 — v2.9.0 in prod
+## [S256] — 2026-12-27 — v2.10.0 in prod
 
-- `ops/restart_release.sh v2.9.0 --go` at 12:15 PM ET, GREEN on its first run: image `d25a20a2…`, driver `0.20+ws.15` (sha `e5abfd6c…`), `influx.py` `0.20+ws.4`. Two archive records missed (12:16, 12:17). DEC-0265's build guard passed. Rollback `:v2.8.0-prod-pre-v2.9.0`.
+- `ops/restart_release.sh v2.10.0 --go` at 2:27 PM ET, GREEN on its first run: image `c93379e3…`, driver `0.20+ws.16` (sha `d213380d…`), `influx.py` `0.20+ws.5`, `loop_json_writer.py` 1.2.1, monitor restarted. One archive record missed (2:27 PM), as expected: v2.9.0 left no frame file. Rollback `:v2.9.0-prod-pre-v2.10.0`.
+- **The first of three judged restarts passed** (2:50 PM ET, packet logging turned off; DEC-0276, `docs/RESTART-REFILL-DESIGN.md` §10): first packet 1.8 s after the decoder's start (mark 10 s) and 1.8 ms off the resumed schedule, no record missing or doubled, 19 packets replayed. No rain fell, so the rain mark is hardly tested.
+- DEC-0264's live check on v2.9.0 passed: 1,445 records in 24 hours, none showed or hid a miss that was not its own.
 
-## [S243] — 2026-12-25 — v2.9.0 release PR
+## [S256] — 2026-12-27 — v2.10.0 prepared (DEC-0278). No prod change
 
-- Bump to v2.9.0, driver `0.20+ws.15`, `influx.py` `0.20+ws.4`. *Why 2.9.0:* a minor release; a loop packet's wind can now be empty while a sharp rise is checked (DEC-0259), and `rxCheckPercent` counts each miss in its own record (DEC-0264). No edit needed for an existing config. Also carries DEC-0265's decoder patch. `docs/RELEASE-NOTES-NEXT.md` is the draft.
-- README's version table named the loop writer as 1.1.0; it is 1.2.0.
+- Bump to v2.10.0, driver `0.20+ws.16`, `influx.py` `0.20+ws.5`, `loop_json_writer.py` 1.2.1. *Why 2.10.0:* a minor release; a restart keeps minutes and rain it used to lose, and there is one new setting, `frame_log`. No edit needed for an existing config. `docs/RELEASE-NOTES-NEXT.md` is the draft, with the release-day order, the prod bars and the rollback.
+- Fixed before release: going back to an older image and forward again within the hour counted the same rain twice.
+- `ops/restart_release.sh` works while packet logging is on (it would have reported RED), and checks that the two mounted files start in their new versions.
+- A restart test that failed when it ran within half a millisecond is fixed, and `docs/RESTART-REFILL-DESIGN.md` §10 says how each prod mark is read. Both come from PR 741, a second session's draft of the same release.
+- The image build tries its two source downloads again for about a minute. GitHub answered 503 four times on 12-27, and each one failed a build.
+- The decoder's CPU on v2.9.0, for DEC-0267's mark: 1.63% of one core over 20 hours.
 
-## [S242] — 2026-12-25 — The time gate follows a schedule that moved (DEC-0265). No prod change
+## [S255] — 2026-12-27 — A restart keeps its records: DEC-0276 built (DEC-0277). For the next release; no prod change
 
-- Read 31 days of the time gate's drops. 13 were lone noise frames, correctly dropped. One episode was not: on 2026-12-06, 6:11 to 6:28 AM ET, the prod host's clock moved by up to 0.9 s, the gate dropped 51 real frames in a row, the decoder re-synced twice and dropped 27 more. Prod accepted 212 of 427 frames in those 20 minutes; the V4L on the NAS decoded 414.
-- A sixth decoder patch, `patch/rtldavis-reanchor.patch`: the schedule is kept on a monotonic clock, and a second off-schedule frame 1 to 3 whole periods after the first is accepted and re-anchors the schedule. The two-frame rule is jbonzey's, from the Python port (weewx-packages#21). Replayed on the 12-06 time stamps: 1 and 2 frames lost, not 51 and 27. A lone noise frame is still dropped.
-- The driver logs `Go time gate moved the schedule:` for Go's new `reanchor packet:` line. `-maxmissed` and `-tolerance` are unchanged.
-- The roadmap's full check, due this session, is done: two lines moved (`docs/ROADMAP.md`). Next check S252.
-- 9 tests in `tests/test_reanchor_patch.py`, 11 Go tests, 1 driver test. In prod with the next release.
+- The driver keeps the last ten minutes of raw frames in a file (`[Rtldavis] frame_log`, on by default). After a restart WeeWX gets the ones it had not archived, and rain in a gap of up to an hour is counted.
+- An eighth decoder patch: a new decoder starts on the station's schedule instead of waiting up to 153 s for it.
+- `tini` is process 1 in the image, so a stop signal ends the container. `scripts/stop_image.sh` proves it in CI.
+- Real WeeWX 5.0.0 and 5.6.0, killed 18 times in 51 minutes: no record missing or doubled. 479 cuts of 8 logged days: the same records and the same rain.
+- The driver loads on WeeWX 5.0.0 again; it had not since `windGust10` got its archive column.
+- Not tested: anything on the real stick.
 
-## [S241] — 2026-12-25 — Reception is counted in the record it belongs to (DEC-0264). No prod change
+## [S254] — 2026-12-26 — The records a restart loses: design (DEC-0276). No code or prod change
 
-- Measured two reports from the Python port's users on our own packet log of 12-23/24 (27,724 frames, 19 missed slots). weewx-packages#23 applies: the driver read its counters at the archive event, about 16 s after the record's end, so 4 of 1,298 records showed a miss they did not have and 4 hid one. The totals were right.
-- `rtldavis.py` now cuts the count at the record's own `dateTime`. Replaying the same frames through the change leaves no misfiled miss. A minute with no packet still writes no value. In prod with the next release.
-- weewx-packages#24 does not apply: with packet logging on or off, the median is 14 dropped packets a day here (8 days on, 21 off). Our Go decoder hops in its own process. #22 was fixed here by #317.
-- The #514 comparison keeps the port's frame log on, in a local file, and its results post will say that this may cost the port frames (`docs/PI4-TESTBED-DESIGN.md` §5).
-- 16 tests in `tests/test_rxcheck_record_edge.py`.
-
-## [S240] — 2026-12-25 — The port comparison's tooling (DEC-0263). No prod change
-
-- `ops/ab_adapt.py` reads the Python port's log and the Heltec board's saved packet lines into the frames `ops/ab_frames.py` pairs. `ops/ab_compare.py` is the readout for both comparisons: the per-day table, the bars of `docs/PI4-TESTBED-DESIGN.md` §5 and §11, and both verdicts.
-- `ops/pi_arm_swap.py` and its timer swap the Pi between our Go decoder and the port at midnight ET, stopping one before starting the other. `ops/heltec_capture.py` and its timer save the board's lines every 15 minutes.
-- The board's firmware moved its packet log to `/api/rf/trace` on 12-24; the capture tries that and the old address. The adapter checks every accepted frame's CRC, so a changed byte order stops the readout.
-- 48 tests. The formats are from the two projects' sources, not from a run: the first real log is the test.
+- 31 days of prod logs: 18 restarts lost 75 one-minute records. A new decoder waits up to 143 s for the station, WeeWX drops its unfinished minute, and rain in the gap is never counted.
+- The station's last frame predicts its channel without an error for at least two hours, so the decoder does not have to wait. Modeled: 15 records lost in ordinary restarts become 0.
+- Found: WeeWX in our container ignores a stop signal and starts a new decoder. `tini` in the next image.
+- The roadmap check, two sessions late: three lines moved, one added.

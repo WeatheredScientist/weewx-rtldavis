@@ -54,7 +54,6 @@
       "Read(~/Projects/**)"
     ],
     "ask": [
-      "Bash(git commit *)",
       "Bash(git push)",
       "Bash(git push *)",
       "Bash(env -u GH_TOKEN git push)",

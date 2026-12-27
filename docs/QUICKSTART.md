@@ -26,7 +26,7 @@ minutes on a Raspberry Pi; the console, if you have one, keeps working.
 Download the setup script from the release page, read it, then run it:
 
 ```bash
-curl -fsSLO https://github.com/WeatheredScientist/weewx-rtldavis/releases/download/v2.9.0/host-setup.sh
+curl -fsSLO https://github.com/WeatheredScientist/weewx-rtldavis/releases/download/v2.10.0/host-setup.sh
 ```
 
 ```bash
@@ -79,7 +79,7 @@ start after that uses the file as it is.
 tail -n 30 logs/weewx.log
 ```
 
-You should see the driver line, `driver version is 0.20+ws.15 (fork of 0.20, patched by
+You should see the driver line, `driver version is 0.20+ws.16 (fork of 0.20, patched by
 WeatheredScientist -- not stock upstream)`, then `rtldavis: US band, ISS channel 1 …`, and within
 about ten minutes the first `Added record` line: WeeWX saved its first archive record from real
 readings. WeeWX does not log each reading. `docker compose logs` carries only the startup lines,
@@ -182,8 +182,10 @@ by its maker and product strings.
 
 ## Not a Davis owner?
 
-Two pieces of this repository work with any WeeWX driver and need no Docker: the live JSON feed
-([extensions/loopjson](../extensions/loopjson/README.md)) and the InfluxDB 2 uploader
-([extensions/influx](../extensions/influx/README.md)). Install either with
+Four pieces of this repository work with any WeeWX driver and need no Docker: the live JSON feed
+([extensions/loopjson](../extensions/loopjson/README.md)), the InfluxDB 2 uploader
+([extensions/influx](../extensions/influx/README.md)), the bad-reading checks
+([extensions/readingqc](../extensions/readingqc/README.md)) and the MQTT output for Home Assistant
+([extensions/loopmqtt](../extensions/loopmqtt/README.md)). Install any of them with
 `weectl extension install <release zip URL>`. For non-Davis radio stations (Acurite, Ecowitt,
 LaCrosse and most 433 MHz brands) use `weewx-sdr` with `rtl_433`; this image only decodes Davis.

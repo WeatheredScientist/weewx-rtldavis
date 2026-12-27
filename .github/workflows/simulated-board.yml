@@ -1,0 +1,38 @@
+name: simulated Heltec board
+
+# DEC-0266, DEC-0270: our two extensions on stock WeeWX behind the driver of Universal Weather
+# Node, fed by a stand-in for the board. The driver is fetched at a pinned commit and checked by
+# checksum, so this job needs a third party's repository to be up: keep it out of the required
+# checks. In the CI `tests` job the WeeWX half of the same file is skipped.
+
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+    branches: [main, dev]
+
+jobs:
+  simulated-board:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+
+      # WeeWX gets its own venv: the suite's conftest installs a fake one in its own process.
+      - name: Install pytest, and WeeWX beside it
+        run: |
+          python -m pip install --upgrade pip pytest configobj
+          python -m venv /tmp/wx && /tmp/wx/bin/pip install -q "$(grep '^weewx==' requirements.txt)"
+
+      - name: Run WeeWX against the simulated board
+        env:
+          WEEWX_TEST_PYTHON: /tmp/wx/bin/python
+          REQUIRE_SIMULATED_BOARD: "1"
+        run: python -m pytest -q tests/test_simulated_board.py

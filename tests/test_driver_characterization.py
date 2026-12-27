@@ -39,7 +39,10 @@ from conftest import DEFAULT_CHANNELS, make_driver
 # Changed again in S233 (DEC-0259, #584): the stream's random winds jump sharply, so readings
 # above the station's own stored gust are held, then dropped (23 ERROR lines), and message 9's
 # data dict gains wind_gust_10_raw; nothing else moved.
-EXPECTED_SHA256 = "843267c3f8535a7c45ff8760ac3068f38a1b849d0160b3f0590d386e0d204f8c"
+# Changed again in S246 (DEC-0267): the label at the end of the STALL DIAGNOSIS line and the
+# two DATA DROUGHT lines comes from Go's rx_stats line, which this stream does not hold;
+# nothing else moved.
+EXPECTED_SHA256 = "c9a86a03548b8c7f06415cc7a710cd125f45456c7c5ebf1458f2efba67865a39"
 
 T0 = 1_800_000_000.0
 MSG_TYPES = [0x8, 0x8, 0xA, 0xA, 0xE, 0xE, 0x5, 0x4, 0x6, 0x9, 0x2, 0x7, 0x3, 0xC,

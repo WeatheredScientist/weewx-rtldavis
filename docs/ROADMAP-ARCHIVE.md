@@ -1046,3 +1046,18 @@ _From `docs/ROADMAP.md` at `c177cd4`, verbatim._
   live end to end), #650 and ops#543 (operations), #673 (a user question). Still open and verified:
   phase 6's acceptance test, both P0 rows, the `influx-v0.20+ws.3` tag (not on origin). #579 is
   left to its own S231 session.
+
+## Block 11 (S254) — Guardrail entry for S242 (replaced by the S254 reconciliation)
+
+_From `docs/ROADMAP.md` at `ac24b78`, verbatim._
+
+- Last full reconciliation: **S242, 2026-12-25** — **on time** (due by S242). Every open or partial
+  line was read against DEC-0257 to DEC-0265, `CHANGELOG.md` S232 to S242, `BOOT.md`, the git and
+  release tags and the issue states. **Two lines moved:** P1.9 (closed at S219; DEC-0265 changes
+  DEC-0229's gate, so its header and its gate bullet now say so) and the plan's rows 4 and 5.
+  Classed, no line of their own: DEC-0257 and DEC-0259 (P1's header already carries the bad-wind
+  rule), DEC-0258 (shipped in v2.8.0, phase 2's line), DEC-0260 and DEC-0261 (the plan's rows 9 and
+  10), DEC-0262 to DEC-0264 (rows 1 to 3). Still open and verified: phase 2's first arm64 run
+  against a live radio and phase 6's acceptance test (both wait for the Pi), the bad-wind rule's
+  release, the `influx-v0.20+ws.3` tag (not on origin). `BOOT.md` listed #586 as open; it closed
+  12-23 and the line is corrected.

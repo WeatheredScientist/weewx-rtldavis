@@ -14898,3 +14898,431 @@ The clock change is not in that table, because a recorded log cannot show what t
 - **Another station with the same transmitter ID,** heard on the same channel one slot ahead, is on a schedule of its own. DEC-0229 dropped its frames for good. Now the decoder can move to it if our own station misses a slot between two of its frames. With the gate off, or upstream, it is accepted at once. None is known here.
 - No test can step a host's clock, so the clock change is pinned in source (`time.Since`) and by the Dockerfile's guard, not by behavior.
 - Tests: 9 in `tests/test_reanchor_patch.py` (every line the patch adds to or removes from `main.go` is on an allow-list), 8 Go tests in `tests/go/reanchor_test.go`, 3 through the real demodulator in `tests/go/reanchor_replay_test.go`, 1 driver test. Eleven deliberate breaks of the rule were each caught.
+
+## DEC-0266 — The Heltec board is a second way in, not a rival to the stick (S244)
+
+**Status:** Accepted (owner's "Write DEC-0266" in chat, 2026-12-25); nothing bought or built · **Date:** 2026-12-25 (S244, Opus 5.6) · **Prompted by:** the owner: "instead of fighting it, why not work with it? [...] I see the heltec as just another way to receive and feed the stack" · **Changes:** DEC-0261 (what the board test is for, when its WeeWX half runs, what its radio result decides), DEC-0262 (the order of the sessions left) · **Applies:** PRINCIPLES §1, DEC-0011, DEC-0014, DEC-0234 · **Design:** `docs/PI4-TESTBED-DESIGN.md` §11
+
+### Decision
+
+1. **The offer is everything after the receiver:** a checked archive, the live feed (loop JSON, optional InfluxDB) and the dashboard, for any receiver WeeWX can read. The stick with our image and the Heltec board with its own WeeWX driver (`user.uwn`) are the first two ways in.
+2. **The board becomes a supported receiver when the WeeWX half of §11 passes.** Its pass marks do not change. "Supported" covers our extensions and the feed behind the board's driver. The firmware and its driver stay their developer's: we link to them, and neither bundle nor fork them.
+3. **The radio half still runs, with its pass marks unchanged, but it no longer decides whether the board is listed.** Until its readout the README marks the board experimental. A pass removes that word; a fail keeps it, with the measured numbers beside it.
+4. **The WeeWX half no longer waits for stage 1 or for the Pi.** It needs the board and an always-on computer on the same network, no USB radio. The Pi stays the first choice. If the board arrives before the Pi is built, another always-on computer will do, never inside prod's WeeWX, and with that host's owner agreeing first.
+5. **Our two extensions are run against a simulated board, without waiting for a real one:** stock WeeWX and their driver at a pinned version, fed by a stand-in we write from their published API. It finds our bugs early; it does not replace the 72 h run.
+6. **The portable checks (weewx-rtldavis#475) move into the current plan,** design first. They must check archive records as well as live packets, because with this board WeeWX stores the records the board made.
+7. **The stick stays the default and prod does not change.** The order of the sessions left is in `docs/ROADMAP.md`.
+
+### Why
+
+- **The board is not the same kind of swap as V3 for V4L.** Those two sticks feed one decoder. The board replaces the stick, the decoder and the driver, and joins at WeeWX. So our decoder's gate and the driver's checks do not reach its readings; only what sits after the driver can.
+- **DEC-0261 asked which receiver wins.** The board already has a dashboard, uploads, Home Assistant and a WeeWX driver, and it runs without a computer. Competing as a receiver gains nothing. Its archive, checks and dashboard are where we add something, and PRINCIPLES §1 already says the contract is the data, not the radio.
+- **It removes the hardest part of our install** for a new user: no USB radio, no kernel driver, no Docker image of ours.
+- **It reaches past Davis.** The same board receives Ecowitt and Ambient sensors at 915 MHz (one kind at a time: Davis mode is exclusive). That is the dashboard's target too.
+- **The queue was ours, not the board's.** Its WeeWX half waited for a Pi with a stick only because the two tests shared a computer.
+
+### What the board gives and lacks
+
+From its documents and source at firmware 4.1.17 (commit `1baf9e2`, read 2026-12-25, not run):
+
+| | Stick and our image | Heltec board and its driver |
+|---|---|---|
+| WeeWX stopped for a while | those records are lost | refilled: up to 7 days from RAM, 14 with flash storage switched on |
+| Live wind | about every 2.8 s here | once per measurement cycle: 30 s by default, 10 s at the least |
+| Rain check | ours | its own: a jump is held until the next counter packet confirms it |
+| Wind check | ours (DEC-0245, DEC-0257, DEC-0259) | none found. A wind-spike guard is in the source, switched off, and only the wired anemometer uses it |
+| Station's own stored gust | decoded and used | decoded, not sent to WeeWX |
+| Davis wind-speed correction | applied | not applied |
+| Our `rxCheckPercent` | yes | no |
+
+A false gust is therefore more likely to reach the archive through the board: it takes the highest sample as the gust. That is why decision 6 is part of this one.
+
+### Not decided
+
+- **A live feed of raw packets from the board.** With one, our driver could decode the board's packets and apply its own checks, which would make the board a swap like V3 for V4L. Today the raw lines are only a log to download with the admin password. Asking the developer is a post upstream, on the owner's go, and worth it only after the WeeWX half has run.
+- Whether the board ever becomes the default receiver.
+- Whether our image should accept drivers other than Rtldavis and the simulator. The board's path uses stock WeeWX and does not need it.
+
+### Rejected
+
+- **Keep DEC-0261's order and framing:** the board's WeeWX half would wait on a Pi and a stick it does not use, and a pass would earn one README line.
+- **List the board now, from its documents:** nobody here has run it, and our extensions have never met its driver.
+- **Drop the radio comparison:** users will ask how it receives beside a stick. The tooling is written and it costs prod no extra restart.
+- **Bundle or fork the firmware:** it changes almost daily and has an active developer.
+- **Feed our driver from the downloaded packet log:** it is polled, needs the board's admin password, and has moved address once already.
+
+### Consequences and risks
+
+- The board joins the public launch as a second way in once its WeeWX half passes. The radio readout does not hold the launch up. What does is unchanged: the first arm64 run on a live radio, and the dashboard going public.
+- The miss-cause diagnostics move back one session; the MQTT output moves back further.
+- If the WeeWX half runs on a different computer from stage 1, their setup times are reported but not compared.
+- The project now depends for one path on firmware and a driver it does not control. A result holds for the versions tested, and the README names them.
+- **Needs the owner:** buying the board, and installing it. Its flashing, Wi-Fi and admin password steps are unchanged (`docs/PI4-TESTBED-DESIGN.md` §9).
+
+## DEC-0267 — The decoder measures why a packet was missed; the driver names the cause (S245)
+
+**Status:** Accepted (owner's "Approve and push" in chat, 2026-12-25); not built · **Date:** 2026-12-25 (S245, Opus 5.6) · **Idea from:** jbonzey's [weewx-rxprobe](https://github.com/jbonzey/weewx-rxprobe) · **Corrects:** DEC-0081 (what a 150 s stall means), DEC-0237 (the 10-22 outage) · **Plan:** DEC-0262, rows 7 and 8 · **Design:** `docs/MISS-CAUSE-DESIGN.md`
+
+### Decision
+
+1. **A seventh decoder patch, measurement only.** It takes the power of the filtered samples in steps of 0.48 ms and prints three lines: one per missed packet, one a minute on the health of the sample stream, one an hour with each channel's signal and noise. Nothing it computes affects what is accepted, dropped or hopped on.
+2. **The driver names the cause** of each miss: nothing heard, weak, overlap, garbled, another device only, or samples lost. It logs one INFO line per miss.
+3. **The minute line comes from its own goroutine,** so it keeps printing when the samples stop. It tells a deaf receiver from a dead dongle and from a stopped host.
+4. **The driver stops labeling every stall with output `RF class`.**
+5. **No data contract changes:** loop JSON, InfluxDB and the archive stay as they are.
+
+### What was measured
+
+- **Our misses are not weak signal.** 124 misses in 241,935 hops over nine logged days; 70 are on channels 38 and 40 (921.49 and 922.49 MHz), 1 on channel 39 between them. Every channel sits near 18 to 19 dB; decoding starts to fail near 3 dB.
+- **They are not our receiver.** The V4L, on another computer, missed 92 of prod's 105 at the same moment, against about 9 by chance, and 63 of 63 on those two channels.
+- **A deaf receiver cannot cause a 150 s stall** for transmitter IDs 1 to 5 on the US band: it prints a hop every 149.07 s. Of the seven stall lines kept from August to October, five show the samples or the host stopping, and two cannot be told.
+- **The 10-22 outage was marvin being down.** ERR-0011 said so; `BOOT.md`, the ROADMAP and DEC-0237 called it RF.
+- **The prototype separates the causes** on synthetic frames, for about 6% more decoding work.
+
+### Consequences and risks
+
+- It will not raise our reception, which loses 0.05%. It answers a new user's first question, and it explains the next long silence.
+- Under a strong burst it cannot tell whether our packet was also sent.
+- The thresholds come from synthetic signals and will move once real misses are seen. The decoder prints numbers, so they can move without a new patch.
+- One more patch to carry against upstream.
+- What channels 38 and 40 will mean is fixed in the design before the build (§6). Neither answer changes prod.
+
+### Rejected
+
+rxprobe itself (it needs the Python port's receiver), the driver alone (it never sees a missed packet), saving raw samples by default (about 0.5 MB a miss), and building nothing. Reasons in the design, §7.
+
+## DEC-0268 — The time gate drops a frame that comes too soon after a real one (S245)
+
+**Status:** Accepted (owner's "Approve and push" in chat, 2026-12-25); not built · **Date:** 2026-12-25 (S245, Opus 5.6) · **Changes:** DEC-0229 (the time gate) · **Design:** `docs/MISS-CAUSE-DESIGN.md` §5
+
+### Decision
+
+Once synced, the decoder drops a frame that arrives less than half a loop period after the last accepted frame of the same transmitter. It counts and logs it like any off-schedule frame. `-tolerance 0` turns this off with the rest of the gate.
+
+### Why
+
+- The gate measures to the nearest slot. For 100 ms after a real frame, that is the slot just used, so a noise frame passes. The decoder has already hopped, books it on the next channel, and stays one hop ahead of the station for 51 misses and a re-sync: 3 to 4 minutes.
+- Reproduced on the real decoder with a stand-in dongle: a noise frame 60 ms after a real one costs a re-sync; 60 ms before costs nothing; with the fix, the first case costs nothing.
+- Prod shows it on 12-14, 1:58:39 PM ET (3 records). The 11-20 gap has the same shape, but its log does not prove the timing.
+- No real frame is at risk: none of 272,294 accepted frames in ten logged days came that soon.
+
+### Alternatives considered
+
+- **A tighter tolerance** (DEC-0229's open idea): shrinks the hole and does not close it.
+- **Leave it:** about 3 records every month or two. The fix is a few lines and ships with DEC-0267's patch.
+
+## DEC-0269 — Two more rules for naming a miss: a raised noise is an overlap, and a faint station is weak (S246)
+
+**Status:** Accepted (owner's "Fix both" in chat, 2026-12-25); built S246 with DEC-0267 and DEC-0268, for the next release · **Date:** 2026-12-25 (S246, Opus 5.6) · **Changes:** DEC-0267 (its table of causes) · **Design:** `docs/MISS-CAUSE-DESIGN.md` §3, §4
+
+### Decision
+
+1. **Noise 6 dB or more over the channel's usual noise is an "overlap".** `miss_diag` gets one more field, `floor`: that channel's usual noise, the median of its last 15 visits.
+2. **A slot less than 12 dB over the noise is "weak",** also when that is this station's usual level.
+
+Both numbers are starting values in the driver. Changing them needs no new decoder.
+
+### Why
+
+- Building the synthetic test found two cases DEC-0267's rules name wrongly.
+- Interference longer than half a second fills the time the noise is measured in, so it raises the noise it is compared with. The rules said "nothing heard" 400 times of 400: they blamed the station for another device. With rule 1, all 200 misses at each of two interferer strengths are "overlap".
+- A station always near the decoding limit is never far below its own usual level, so its misses were "garbled". That is the new user with a poor antenna, the person DEC-0267 is for. With rule 2, 53 of 53 are "weak".
+
+### Built as designed, with these choices
+
+- The time-gate fix keeps its own memory of the last accepted frame, because the gate's existing one also moves on a miss. A dropped frame still becomes the candidate for DEC-0265's re-anchor rule.
+- "Samples lost" needs 1,344 samples missing since the last accepted frame (5 ms, one packet). The timing itself wanders by 1 to 2 ms.
+- A slot outside the kept samples prints `-`, and the driver says "not measured" instead of guessing.
+- With no `rx_stats` line, the stall label says so: the decoder was stopped, or was built without it.
+- The clipping count reads every seventh byte. Reading all of them doubled the cost.
+
+### Not proven
+
+- **CPU.** On the Mac the patch adds 0.32 µs to 2.8 µs a block, about 11% of the decoding work; the prototype said 6%. The mark is under 10% of the decoder's CPU in prod, which also includes reading the stick. It is measured after the release.
+- **Real interference.** The test's interferer is invented. The 90% mark in prod decides.
+
+### Alternatives considered
+
+- **Build DEC-0267's table as written:** both cases get a wrong or empty name, and the first misleads.
+- **Measure the noise over a longer time:** a longer interferer would still raise it, and the decoder would keep more samples.
+
+## DEC-0270 — The simulated Heltec board: a pinned driver fetched by the test, in a CI job that is not required (S247)
+
+**Status:** Accepted (S247, choices inside the scope of DEC-0266) · **Date:** 2026-12-25 (S247, Opus 5.6) · **Applies:** DEC-0266 (link the firmware, do not bundle it) · **Results:** `docs/PI4-TESTBED-DESIGN.md` §11
+
+### Decision
+
+1. **The driver is fetched when the test runs,** from UWN's repository at one commit, and each file is checked against a SHA-256 written in the test. No copy is kept here. A new version is a deliberate edit: read it, then change the commit and the checksums.
+2. **The WeeWX half runs in its own workflow, `simulated-board.yml`, which is not a required check.** In the main `tests` job it is skipped, because there `WEEWX_TEST_PYTHON` is not set. In its own job a skip is a failure (`REQUIRE_SIMULATED_BOARD=1`).
+3. **WeeWX is not modified.** A small launcher replaces the clock with one the test moves, so six hours take seconds.
+4. **`influx.py` skips a point with no fields** and does not send it.
+
+### Why
+
+- The driver's license (MIT) would allow a copy, but a copy goes stale and reads as ours to maintain.
+- A required check that needs another project's repository would block our merges when that repository is down or moved.
+- InfluxDB refuses a point with no fields, and WeeWX tried each one three times.
+
+### Not decided
+
+What the uploader does when InfluxDB does not answer (#727). Three tries and a drop is WeeWX's own default, and changing it for archive records changes how every user's uploader behaves. The test holds the wanted behavior as an expected failure.
+
+### Alternatives considered
+
+- **Copy the driver into `tests/`:** works offline, goes stale silently.
+- **A fake driver of ours that emits the board's packets:** would not test the real driver's refill, which is the part no run had shown.
+- **Real time, no moved clock:** a 2 h outage would take 2 h.
+
+## DEC-0271 — The InfluxDB uploader waits for InfluxDB instead of dropping archive records (S247)
+
+**Status:** Accepted (owner's "Fix it here" in chat, 2026-12-25, to the question whether to retry archive records until InfluxDB answers); built S247, for the next `influx.py` release · **Date:** 2026-12-25 (S247, Opus 5.6) · **Answers:** what DEC-0270 left undecided (#727)
+
+### Decision
+
+1. **An archive record that gets no answer is tried again until InfluxDB answers or WeeWX stops.** "No answer" is no connection, a timeout, 502, 503 or 504.
+2. **A point InfluxDB refuses is still dropped after `max_tries`, and so is one answered with 500.** 401, 403, 404 and 429 are unchanged.
+3. **Loop packets keep their three tries.** One queued behind a held record waits with it.
+4. **When WeeWX stops, a held record is let go,** so the thread ends inside the 20 s WeeWX allows.
+5. **One log line when it starts to hold and one when InfluxDB answers.**
+
+### Why
+
+- After an outage WeeWX queues all refilled records at once, and InfluxDB may still be starting. In the simulation 3 of 23 were lost in 32 s, and nothing uploads them later.
+- **500 is not on the list, though #727 said "5xx".** InfluxDB 2's write handler (read in 2.0.9 and 2.7.12) answers 500 for any write error it does not recognize as a partial write, which can be about the point itself. Holding such a point would stop every upload behind it.
+
+### What it does not cover
+
+- Records still queued when WeeWX stops or the computer goes down. They are in SQLite, not in InfluxDB. `ops/backfill_influx.py` can write them. Catching up from SQLite at start would close this; it is larger and needs a token that can read.
+- A user's own low `max_backlog`: WeeWX trims the queue's oldest entries, held or not. Our default is 1,000,000.
+- With `binding = loop`, a long outage queues every packet in memory. That already happened, because three tries take longer than packets do to arrive.
+
+### Alternatives considered
+
+- **Raise the default `max_tries`:** also holds a refused point, and loop packets.
+- **A new option to turn it on:** the old behavior loses data, and nobody would want it.
+
+## DEC-0272 — Bad-reading checks for any driver ship as a third extension, and a station's own records follow the live packets (S248)
+
+**Status:** Accepted (owner's "Approve" by option menu in chat, 2026-12-25); not built, S249 builds it · **Date:** 2026-12-25 (S248, Opus 5.6) · **Prompted by:** #475, DEC-0266 item 6 · **Applies:** DEC-0006, DEC-0029, DEC-0054, DEC-0103, DEC-0259 · **Design:** `docs/PORTABLE-QC-DESIGN.md`
+
+### Decision
+
+1. **A WeeWX service, `user.reading_qc.ReadingQC`, ships as the extension `readingqc`,** beside `loopjson` and `influx`. It is not in our image and not in prod.
+2. **In:** limits for the fields stock `[StdQC]` lacks (`windGust`, `UV`, `radiation`), a step limit, a rain limit that grows with time, and agreement between a station's record and the live packets of its period. **Out:** gust lower than speed, a dropped rain counter, and everything that needs a Davis frame.
+3. **The step rule compares with the last accepted reading, and with the refused one until the next readings settle it.** For temperature, humidity and UV, the same number repeated within 120 s settles nothing.
+4. **A record the station made loses a field if a reading refused in its own period proved false.** Wind and rain only if the record is at least as large as the refused value. Records WeeWX made from live packets are left alone. A refilled record gets limits only, and is never compared with a live value.
+5. **A refused value is null,** and so are the values that depend on it. No `_qc` flag; the data contract does not change.
+6. **It runs after `StdQC` and before `StdWXCalculate`.** The installer puts it there; the service checks at start.
+7. **Behind `user.rtldavis` with `sensor_qc` on, it does nothing.**
+
+### Evidence
+
+- Simulated board, stock WeeWX 5.6.0: false gusts of 116 and 298 mph, a false temperature and 0.8 in of false rain all reached the archive. A scratch prototype refused each one and touched nothing else, in 5.0.0 and 5.6.0.
+- 11 logged days reshaped as a board would send them, one false reading at a time: our driver's step rule published 61 of 138 false temperatures and 21 of 21 false humidities at a 10 s cycle, because the board repeats its last value. The new rule published 1 and 1. No real reading was refused.
+- WeeWX puts an extension's service last. There, the loop file still showed 116 mph.
+
+### What it does not cover
+
+- False gusts under the 45 mph step, which is all four of ours (28 to 39 mph).
+- A false gust within the limits in a refilled record, or in a record's last cycle before it is decided.
+- Any station but Davis is known only from source, documents and issues.
+
+### Alternatives considered
+
+- **The driver's `SensorQC` unchanged:** publishes repeated false readings.
+- **`data_services`:** simple to install, but before calibration, unit conversion and `[StdQC]`.
+- **Let WeeWX refill a refused field from the live packets:** dew point is worked out before the refill and would stay empty.
+- **A lower wind limit:** drops real squalls, against DEC-0259's guidance.
+
+## DEC-0273 — `readingqc` 1.0.0 is built as designed, with eight choices the design left open (S249)
+
+**Status:** Accepted (S249, choices inside the scope of DEC-0272); built, not released · **Date:** 2026-12-26 (S249, Fable 5.2) · **Prompted by:** #475, DEC-0272 · **Applies:** DEC-0272 · **Results:** `docs/PORTABLE-QC-DESIGN.md` §13
+
+### Decision
+
+1. **The service is `extensions/readingqc/reading_qc.py`, version 1.0.0,** with an installer that moves it to its place in `process_services`, a build script, an install proof and a workflow. It lives under `extensions/`, not at the repository root: the image's build never sees it.
+2. **Wind chill and apparent temperature go with refused wind.** The design listed them only with temperature and humidity. A station's own wind chill from a false wind would otherwise be published.
+3. **A live value outside `[[Limits]]` counts as false for the record of its period.** The design named only step refusals that proved false. An averaged field of that record is removed; a gust or rain only if the record holds it.
+4. **Only a refused reading above the accepted one is compared with a record's gust.** A false low wind cannot raise a record's highest value, so it does not cost the record its wind.
+5. **Times are compared without their sign.** A clock that steps back more than 300 s starts a field again; a smaller step changes nothing. The rain check allows a backward step no time at all.
+6. **A deleted setting gives its default back; `off` turns it off.** A field the user adds to `[[MaxStep]]` waits 120 s on a repeated number. Only wind is exempt.
+7. **A record is "refilled" when no live packet fell inside its period.** Only such a record gets the "gust far above its mean wind" log line.
+8. **The stand-in board repeats its slow sensors and takes false readings** (`tests/uwn_sim/board.py`): temperature every 10.25 s, humidity, solar and UV every 51.25 s. `Run` and the outage scenario moved to `tests/uwn_sim/run.py`, shared by both test files.
+
+### Evidence
+
+- `tests/test_reading_qc.py`: 84 tests of the rules on the stand-in WeeWX.
+- `tests/test_reading_qc_weewx.py`, real WeeWX 5.0.0 and 5.6.0: a live 116 mph gust, a refilled 298 mph gust, a temperature 12.8 °C high for 30 s and 20 mm of rain in one packet are absent from the loop file, the InfluxDB loop and archive points and the database. Nothing else changed in 363 packets and 24 records. A refilled 116 mph gust is kept and logged, as designed.
+- Six clean hours with a 2 h stop and a 40 min network cut: 74 records, every loop file and every point identical with the service and without. Nothing refused.
+- Install before and after `loopjson`, reinstall over a broken order, uninstall: the order is right each time, and the user's `[StdQC]` line and edited `[ReadingQC]` values survive.
+- The 11 logged days (12-04 to 12-13, 12-23/24) through the real code: no real reading refused. 238,558 wind, 59,520 temperature, 12,194 humidity, 11,907 UV and 59,610 rain readings as sent; none as a board would send them at 10 s or 30 s. The first three counts equal S248's.
+- After refused rain the board's `rainRate` is removed and WeeWX works out its own from the rain that passed: 0.2 in/h where the board said 0.21.
+
+### What it does not cover
+
+- The same limits as DEC-0272: false readings under the step, two different false numbers in a row, the first reading after a start.
+- No board and no station but our Davis has been seen. The CI job that runs real WeeWX fetches the board's driver from a third party, so it is not a required check.
+- `tests/test_simulated_board.py::test_chosen_inputs_never_send_an_empty_point` failed once in about ten runs: the newest loop point was still queued when WeeWX stopped. `Run.stop` now waits for it.
+
+### Alternatives considered
+
+- **Keep the module at the repository root, like `loop_json_writer.py`:** that file is there because the image copies it. This one is not in the image.
+- **Leave wind chill alone, as the design text says:** simpler, and wrong for a station that sends its own.
+- **Deleted setting means off:** a user who trims the section would lose a check without a word.
+
+## DEC-0274 — The MQTT output is a fourth extension that sends the loop file, and can never stop WeeWX (S250)
+
+**Status:** Accepted (owner's "Build our own" by option menu in chat, 2026-12-26); not built, S251 builds it · **Date:** 2026-12-26 (S250, Opus 5.6) · **Prompted by:** DEC-0262, plan row 12 · **Applies:** DEC-0006, DEC-0053, DEC-0220, DEC-0234, DEC-0244, OPS-DEC-0254 · **Design:** `docs/MQTT-OUTPUT-DESIGN.md`
+
+### Decision
+
+1. **A WeeWX service ships as the extension `loopmqtt`,** beside `loopjson`, `influx` and `readingqc`. It is not in our image and not in prod.
+2. **It reads the loop file and sends it unchanged,** at most every 10 s by default. The file already carries the units, strict JSON and age limits; `loopjson` does not change.
+3. **The day's rain goes on its own topic,** added up from the archive after each record, because stock WeeWX puts no day total in loop packets.
+4. **A value missing from the file is "unknown" in Home Assistant;** no messages for 5 minutes, or no connection, is "unavailable". The broker keeps only the online/offline status, never a value.
+5. **No MQTT fault may reach WeeWX:** `paho-mqtt`'s own thread owns the network and reconnects for ever; without a library, a broker or a valid setting the service logs one line and does nothing.
+6. **The image's next release gains `paho-mqtt`,** so that a user can add this or another MQTT extension.
+7. **The data contract stays 1.2;** MQTT is one more way to receive §1's JSON.
+8. **Nothing is said in public about the other extensions until our own test has run them,** and each post needs the owner's go.
+
+### Evidence (source read on 2026-12-26, nothing run)
+
+- Home Assistant 2026.12, `mqtt/sensor.py` `_update_state`: any message on the topic restarts `expire_after`, before the template is read. The text `None` sets a value to unknown.
+- MQTTPublish 1.3.0: the JSON template falls back to the old state; `_handle_record` raises `weewx.StopNow` when its thread has died after two restarts, which happens when the broker stays away. WeeWX 5.6.0's `weewxd` treats that as unrecoverable and exits. The 2.0 candidate lets `paho-mqtt` reconnect, but still stops WeeWX if its thread fails for another reason.
+- weewx-home-assistant 1.3.5: skips a missing value and sets no expiry.
+- WeeWX 5.6.0: `dayRain` is added for uploads of archive records (`restx.py`), not to loop packets.
+
+### What it does not cover
+
+- Nobody has asked for MQTT, and we run no broker or Home Assistant: it will be tested by machine, not lived with.
+- Battery and reception are not in the loop file, so they are not sent.
+
+### Alternatives considered
+
+- **A tested settings page for MQTTPublish:** no code to maintain. It needs several settings that must all be right, one of which keeps the station from stopping; its Home Assistant part is beta and 2.0 changes its settings.
+- **Drop MQTT:** open to revisit if the build's tests show the other extensions behave better than their source reads.
+- **One topic per value, or a separate program beside WeeWX:** in the design, §10.
+
+## DEC-0275 — `loopmqtt` 1.0.0 is built as designed, with seven choices the design left open (S251)
+
+**Status:** Accepted (S251, choices inside the scope of DEC-0274); built, not released · **Date:** 2026-12-26 (S251, Opus 5.6) · **Prompted by:** DEC-0274, plan row 13 · **Applies:** DEC-0274 · **Results:** `docs/MQTT-OUTPUT-DESIGN.md` §11
+
+### Decision
+
+1. **`loopmqtt` makes its own TLS settings** and gives them to `paho-mqtt`, because version 1.6 cannot make them on a current Python.
+2. **Python's strict check of a certificate's form is off** (`VERIFY_X509_STRICT`, on by default since Python 3.13). It refuses many certificates made at home. The signature, the host name and the dates are always checked, and no setting skips that.
+3. **The day's rain is repeated with the next two loop messages** after each new description. Home Assistant hears nothing on a topic until its entity exists.
+4. **A record older than the day's expiry is not sent.** Records a station refills after an outage would otherwise be shown as today's rain.
+5. **The client's name at the broker is fixed, `loopmqtt-<station_id>`.** Two stations with one id push each other off the broker; the log then says so once and names the setting.
+6. **If `paho-mqtt`'s own thread ends, it is started again** at the next packet and logged once. Stopping WeeWX waits for it at most 5 s.
+7. **`paho-mqtt` is pinned to 2.2.0 in the image,** like WeeWX, and the image's smoke test checks it.
+
+### Evidence
+
+- 97 tests of the rules; 30 deliberate faults, all caught.
+- Real WeeWX 5.0.0 (`paho-mqtt` 1.6.1) and 5.6.0 (2.2.0) with a real Mosquitto: 18 tests each. 74 of 74 records archived with the broker down at start and gone for 40 minutes. A frozen network delays a stop by less than 10 s. A wrong password, an unknown authority and a wrong host name each cost one log line.
+- Home Assistant 2026.10.4's MQTT code: 5 tests, on what both WeeWX versions sent.
+
+### What it does not cover
+
+- **The design's test 4, running the other two extensions, was not done.** DEC-0274 item 8 stands: nothing about them in public.
+- Home Assistant 2026.12 (`docs/MQTT-OUTPUT-DESIGN.md` §11), and any real broker or Home Assistant that somebody lives with.
+
+### Alternatives considered
+
+- **Ask for `paho-mqtt` 2 only:** simpler, but shuts out systems whose package is 1.6.
+- **Keep Python's strict check:** the user would see a refusal for a certificate every other program in the house accepts, and might turn TLS off.
+- **Retain the day's rain at the broker:** it would reach Home Assistant at once, and so would yesterday's.
+
+## DEC-0276 — After a restart the decoder resumes the hop schedule, the driver replays the frames WeeWX had not archived, and the container obeys a stop (S254)
+
+**Status:** Accepted (owner's yes, 2026-12-27); built in S255, with the changes in DEC-0277 · **Date:** 2026-12-26 (S254, Opus 5.6) · **Prompted by:** DEC-0262 ("first after this plan"), moved ahead of the Pi rows · **Applies:** DEC-0229, DEC-0249, DEC-0265 · **Leaves alone:** DEC-0008 · **Design:** `docs/RESTART-REFILL-DESIGN.md`
+
+### Decision
+
+1. **The driver tells a new decoder where the station is in its hop sequence** (`RTLDAVIS_RESUME`: transmitter, channel, age of the last frame), and the decoder starts there instead of parking. Limits: a frame under an hour old for every transmitter, 350 ms for the first frame, back to the park after eight missed slots.
+2. **The driver keeps ten minutes of raw frames in a file** in the archive directory. At start it uses the ones WeeWX has archived to warm its checks, and sends the rest as loop packets with their own times.
+3. **Rain that fell in a gap of up to an hour is counted** with the first live reading, under the existing limits.
+4. **`tini` becomes process 1 in the image,** so that a stop signal ends WeeWX.
+5. **On by default,** with `[Rtldavis] frame_log` to switch the file off. For the next release.
+
+### Evidence
+
+- Prod logs, 11-26 to 12-26: 18 restarts, 75 records lost: 15 in 11 ordinary restarts, 25 in 6 host reboots, 35 in one outage. Modeled with the change: 0, 13 and 31.
+- First packet 27 to 137 s after the decoder's start in the seven restarts with packet logging.
+- The channel predicted from the last frame was right in all of about 25,000 pairs at each gap from 10 s to 2 h, and across the three real restarts that could be checked. Largest timing error at one hour 218 ms; the decoder listens to 362 ms.
+- WeeWX 5.6.0's source: `ArchivePeriods` files packets by their own time; `genStartupRecords` is given the database's last time.
+- All six reboots log "Terminating" and a new engine at most 21 ms later: `weewxd` signals itself, and process 1 of a container does not receive that.
+
+### What it does not cover
+
+- Minutes when nothing was listening: a second receiver's job.
+- Nothing here has been run. The savings are a model.
+
+### Alternatives considered
+
+- **Resume only; the decoder in its own container; refill from a cloud service; write the unfinished minute at the stop; do nothing:** in the design, §8.
+
+## DEC-0277 — DEC-0276 is built, and during a replay the driver closes each archive record itself (S255)
+
+**Status:** Accepted (S255, inside the scope of DEC-0276); built, not released · **Date:** 2026-12-27 (S255, Opus 5.6) · **Prompted by:** DEC-0276, plan row 15 · **Amends:** DEC-0276 · **Results:** `docs/RESTART-REFILL-DESIGN.md` §9
+
+### Decision
+
+1. **During a replay the driver ends WeeWX's packet loop (`BreakLoop`) as soon as a packet of the next record is in.** The design left the filing to WeeWX, which works in 5.6.0. WeeWX 5.0.0 holds two records open and loses the older one when a third begins.
+2. **A packet leaves the driver's queue before it is handed over.** WeeWX drops the driver's generator at the end of a record; a packet still in it, after a late wind reading, used to be lost.
+3. **`rxCheckPercent` is absent from replayed records** and from the one that holds the first live frame. The design named only the first record after a start.
+4. **The file holds 10 to 20 minutes,** trimmed by rename once in ten minutes.
+5. **The decoder gives up per transmitter,** after eight missed slots of that one.
+6. **A reading held by the bad-wind rule (DEC-0259) when the driver was stopped goes out with the last frame's time** if the gap is over two minutes, so it stays in its own minute.
+7. **An error in the replay costs one log line,** and the start goes on as before.
+8. **The driver loads on WeeWX 5.0.0 again:** it has not since DEC-0232, because 5.0.0 keeps its schemas outside the `weewx` package.
+9. **`tini` runs with `-s`,** so that it does not complain when Docker's own init runs in front of it.
+
+### Evidence
+
+- 479 cuts of 8 logged days, gaps of 3 s to 58 min: every record at a cut and the rain total match a driver that was never stopped.
+- Real WeeWX 5.0.0 and 5.6.0: 18 kills in 51 minutes, twelve in the first 15 s of a minute. No record missing or doubled, and the loop file passes the contract checker. With `frame_log` off, the same kill loses a record.
+- The whole decoder on a fake dongle, 16 runs: resume after 3 s to 1 h, two transmitters, stale and wrong hints.
+- One fault was found by the logged days: a start right on the minute lost a record on WeeWX 5.0.0. Fixed, with a test.
+
+### What it does not cover
+
+- **Nothing ran on the real stick.** The first packet within 10 s, the timing across a real restart and a stop with a real decoder are for prod (DEC-0276's three restarts).
+- The stop test runs in CI only (`scripts/stop_image.sh`).
+- Replayed packets have no `freqError` and no barometer. With `no_catchup = True` nothing is replayed.
+
+### Alternatives considered
+
+- **Leave WeeWX 5.0.0 as it is:** the image has 5.6.0, but the driver is also installed without the image, and the same rule costs 5.6.0 nothing.
+- **Hand WeeWX finished records from `genStartupRecords`:** the driver would have to repeat WeeWX's own averaging and unit handling.
+
+## DEC-0278 — The next release is v2.10.0, packet logging stays on through its deploy, and rain another driver recorded is not counted again (S256)
+
+**Status:** Accepted (S256; the deploy on the owner's yes in chat). In prod since 2026-12-27 2:27 PM ET; the first judged restart passed at 2:50 PM · **Date:** 2026-12-27 (S256, Opus 5.6) · **Prompted by:** plan row 16 waits for the Pi, so the release came first · **Amends:** DEC-0276 · **Applies:** DEC-0222, DEC-0246, DEC-0031
+
+### Decision
+
+1. **The number is v2.10.0.** Minor under DEC-0222: a consumer gains minutes and rain that a restart used to lose, and there is a new option, `frame_log`. Not a major: no key, unit, field, column or mount changes, and the contract stays 1.2. `loop-data.txt` can step back for a fraction of a second after a restart, which `docs/INTERFACES.md` §0 states; a reader that polls the file sees nothing wrong.
+2. **`influx.py` becomes `0.20+ws.5` and `loop_json_writer.py` 1.2.1** in the same PR, because prod mounts both from the tenant checkout: the release's `marvinctl pull` puts them live at the same restart.
+3. **The driver takes no rain baseline from the frame file when the database has records newer than the file's last frame.** Then another driver, or this one without its file, was running since and has counted the rain.
+4. **Packet logging stays on until the release is in, and is turned off after it.** That restart is needed anyway. After the deploy it is the first ordinary restart on the new version, so it costs no record if DEC-0276 holds, and it judges DEC-0276. Turned off before the deploy it would cost one more lossy restart.
+5. **`ops/restart_release.sh` accepts packet logging in the state it finds it,** reads enough of the log for it, and checks both mounted files' start lines.
+
+### Evidence
+
+- Reproduced in `tests/test_restart_refill.py`: a driver with the file, one without it for 10 minutes, then one with it again booked 11 tips where 1 was new. With the fix, right at 90 s, 10 and 50 minutes.
+- Read on marvin (2026-12-27): `influx.py` and `loop_json_writer.py` are single-file mounts from the tenant root, still the v2.9.0 versions. The archive directory is mounted read-write and owned by the container's user, so `frame_log` needs no config edit.
+- With packet logging on, 800 log lines are about four minutes; the release script waits up to four and looked for the start banner in the last 800.
+- Decoder CPU on v2.9.0: 1,184 s in 72,550 s, 1.63% of one core. Without this number DEC-0267's 10% mark could not have been judged after the deploy.
+
+### What it does not cover
+
+- Rain that the other driver recorded inside the same minute as the file's last frame can still be counted twice: at most one minute's rain.
+- When this was written, nothing of DEC-0267, DEC-0268, DEC-0276 or DEC-0277 had run on the real stick. Since then: `docs/RESTART-REFILL-DESIGN.md` §10.
+
+### Alternatives considered
+
+- **Logging off first, then the deploy:** simpler to think about, one more restart that loses one to three records, and no test in return.
+- **Logging on for all three judged restarts:** the archive, the frame file and the driver's `replay:` and `resume:` lines are enough to judge them, and logging writes 29 MB a day.
+- **Only a warning in the rollback steps:** users change image tags too, and would not read ours.

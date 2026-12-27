@@ -1,7 +1,7 @@
 # Interfaces — weewx-rtldavis
 
 **Status:** Specification. The one owner of the data contract (DEC-0233).
-**Contract version:** 1.2 · **Last updated:** 2026-11-12 (S201b)
+**Contract version:** 1.2 · **Last updated:** 2026-12-26 (S251)
 
 This repo's product is data. Three surfaces carry it, and each is specified here: the loop-JSON
 file (§1), the InfluxDB bucket (§2) and the SQLite archive (§3). The contract is what a consumer
@@ -37,7 +37,7 @@ DEC-0222's SemVer tags mark when a change shipped.
 
 | Rule | Statement |
 |---|---|
-| Time | `dateTime` is whole seconds of Unix epoch, UTC, non-decreasing, on a clock within about 1 s of the consumer's |
+| Time | `dateTime` is whole seconds of Unix epoch, UTC, non-decreasing, on a clock within about 1 s of the consumer's. One exception: right after a restart the packets that were not archived yet are sent again with their own times, so `loop-data.txt` steps back for a fraction of a second (DEC-0276) |
 | Absence | A value that is not known is omitted (InfluxDB: no field; SQLite: NULL), never written as 0 or as a placeholder. A missing value means "no current value," never "unchanged" |
 | Finite numbers | Every numeric value is finite. NaN and infinity are not values; a producer omits them (see §1, strict JSON) |
 | Unknown names | Unknown keys, fields and columns are ignored. A consumer reads what it knows; that is what lets a minor version add one without a consumer change |
@@ -85,6 +85,12 @@ placement and paths, and this section stays the one field table.
 replaces a file by rename, and a single-file bind pins the original inode, so the consumer would
 read a frozen file forever (DEC-0202). Serving the files, and their cache headers, is the
 consumer's job.
+
+**The same JSON may also arrive by MQTT** (DEC-0274). The optional extension `loopmqtt` sends
+`loop-data.txt` byte for byte on `weewx/<station_id>/loop`, by default at most every 10 s, so
+every rule of this section holds there too, except that the liveness threshold below must allow for
+the longer interval. The day's rain comes apart, on `weewx/<station_id>/day`. The topics are in
+[extensions/loopmqtt](../extensions/loopmqtt/README.md); the contract's version does not change.
 
 **Liveness.** `dateTime` on `loop-data.txt` is a liveness signal, not a change signal. The reference
 consumer reports the station offline when `now - dateTime > max(30, 3 × loop_interval_s)` seconds

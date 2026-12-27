@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 #--------------------------------------------
-# weewx-rtldavis v2.9.0
+# weewx-rtldavis v2.10.0
 # Ubuntu 26.04 LTS / Python 3.14 / weewx 5.x
 # Multistage build for minimal runtime image
 #
@@ -59,7 +59,7 @@ ARG LIBRTLSDR_SHA256=79ec37cf720277f1f69e167b776ad40d7c5ed6b6f643e265bbd74b5aca5
 
 #--------------------------------------------
 # Build librtlsdr (the pin above, unpacked over src.tgz's bundled copy) and the rtldavis Go binary
-# from src.tgz
+# from src.tgz. GitHub answers 503 now and then: curl tries again for about a minute.
 #--------------------------------------------
 COPY patch/rtldavis-dupgate.patch /tmp/rtldavis-dupgate.patch
 COPY patch/rtldavis-crcstats.patch /tmp/rtldavis-crcstats.patch
@@ -67,12 +67,14 @@ COPY patch/rtldavis-burstgate.patch /tmp/rtldavis-burstgate.patch
 COPY patch/rtldavis-timegate.patch /tmp/rtldavis-timegate.patch
 COPY patch/rtldavis-devsel.patch /tmp/rtldavis-devsel.patch
 COPY patch/rtldavis-reanchor.patch /tmp/rtldavis-reanchor.patch
+COPY patch/rtldavis-missdiag.patch /tmp/rtldavis-missdiag.patch
+COPY patch/rtldavis-resume.patch /tmp/rtldavis-resume.patch
 
-RUN curl -fsSL -o /tmp/src.tgz \
+RUN curl -fsSL --retry 6 -o /tmp/src.tgz \
     "https://github.com/weewx-contrib/weewx-rtldavis/raw/${RTLDAVIS_SRC_COMMIT}/src.tgz" && \
     echo "${RTLDAVIS_SRC_SHA256}  /tmp/src.tgz" | sha256sum -c - && \
     cd /tmp && tar zxf src.tgz && \
-    curl -fsSL -o /tmp/librtlsdr.tgz \
+    curl -fsSL --retry 6 -o /tmp/librtlsdr.tgz \
     "https://github.com/steve-m/librtlsdr/archive/${LIBRTLSDR_COMMIT}.tar.gz" && \
     echo "${LIBRTLSDR_SHA256}  /tmp/librtlsdr.tgz" | sha256sum -c - && \
     rm -rf /tmp/src/librtlsdr && mkdir /tmp/src/librtlsdr && \
@@ -108,6 +110,16 @@ RUN curl -fsSL -o /tmp/src.tgz \
     echo "reanchor (DEC-0265): the schedule is kept on timegate.Now(), not the host's clock, and two off-schedule frames that agree move it; main.go must call timegate.Now 3 times and timegate.Judge once, and read the host's clock only to seed rand:" && \
     test "$(grep -c 'timegate\.Now()' main.go)" = "3" && test "$(grep -c 'timegate\.Judge(' main.go)" = "1" && \
     test "$(grep -c 'time\.Now()' main.go)" = "1" && test "$(grep -c 'timegate\.Off(' main.go)" = "0" && \
+    patch -p1 --batch --forward < /tmp/rtldavis-missdiag.patch && \
+    echo "missdiag (DEC-0267, DEC-0268): a missed slot is measured, and a frame too soon after a real one is dropped; main.go must have missT on 9 lines and rxH on 4, and ask timegate.JudgeSince once, never Judge:" && \
+    test "$(grep -c 'missT' main.go)" = "9" && test "$(grep -c 'rxH' main.go)" = "4" && \
+    test "$(grep -c 'timegate\.JudgeSince(' main.go)" = "1" && test "$(grep -c 'timegate\.Judge(' main.go)" = "0" && \
+    test -f missdiag/missdiag.go && test -f missdiag/health.go && \
+    patch -p1 --batch --forward < /tmp/rtldavis-resume.patch && \
+    echo "resume (DEC-0276): a new decoder starts on the schedule in RTLDAVIS_RESUME; main.go must have chResumed on 8 lines, and ask resume.Tolerance and resume.GiveUp once each:" && \
+    test "$(grep -c 'chResumed' main.go)" = "8" && test "$(grep -c 'RTLDAVIS_RESUME' main.go)" = "3" && \
+    test "$(grep -c 'resume\.Tolerance(' main.go)" = "1" && test "$(grep -c 'resume\.GiveUp(' main.go)" = "1" && \
+    test -f resume/resume.go && \
     GOBIN=/usr/local/bin go install -buildvcs=false -v .
 
 #--------------------------------------------
@@ -264,6 +276,7 @@ RUN apt-get update && apt-get install -y \
     libusb-1.0-0 \
     python3 \
     python3-venv \
+    tini \
     && apt-get clean autoclean \
     && apt-get autoremove --yes \
     && rm -rf /var/lib/apt/lists/* /usr/share/man /usr/share/info \
@@ -286,7 +299,12 @@ RUN ldconfig && \
 # The entrypoint dispatches on its first argument (DEC-0228): no argument or `weewxd` starts the
 # station exactly as before, `doctor` checks the dongle, `weectl ...` runs WeeWX's tool, and
 # anything else runs as given, so `docker run <image> uname -m` keeps working.
-ENTRYPOINT ["/entrypoint.sh"]
+#
+# tini is process 1 (DEC-0276). At a stop signal weewxd shuts down and then sends the same signal
+# to itself with its default action, which Linux does not deliver to process 1: weewxd stayed and
+# started a new engine and decoder. As a child of tini it ends. -s keeps tini quiet when the
+# container is run with Docker's own init in front of it. scripts/stop_image.sh tests it.
+ENTRYPOINT ["/usr/bin/tini", "-s", "--", "/entrypoint.sh"]
 CMD ["weewxd"]
 
 # Healthy means weewx.log changed in the last 600 s, two archive intervals: weewxd logs every
