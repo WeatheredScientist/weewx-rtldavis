@@ -12,6 +12,7 @@ under [Pre-S16].
 - Fixed before release: going back to an older image and forward again within the hour counted the same rain twice.
 - `ops/restart_release.sh` works while packet logging is on (it would have reported RED), and checks that the two mounted files start in their new versions.
 - A restart test that failed when it ran within half a millisecond is fixed, and `docs/RESTART-REFILL-DESIGN.md` §10 says how each prod mark is read. Both come from PR 741, a second session's draft of the same release.
+- The image build tries its two source downloads again for about a minute. GitHub answered 503 four times on 12-27, and each one failed a build.
 - The decoder's CPU on v2.9.0, for DEC-0267's mark: 1.63% of one core over 20 hours.
 
 ## [S255] — 2026-12-27 — A restart keeps its records: DEC-0276 built (DEC-0277). For the next release; no prod change

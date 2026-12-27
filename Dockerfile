@@ -59,7 +59,7 @@ ARG LIBRTLSDR_SHA256=79ec37cf720277f1f69e167b776ad40d7c5ed6b6f643e265bbd74b5aca5
 
 #--------------------------------------------
 # Build librtlsdr (the pin above, unpacked over src.tgz's bundled copy) and the rtldavis Go binary
-# from src.tgz
+# from src.tgz. GitHub answers 503 now and then: curl tries again for about a minute.
 #--------------------------------------------
 COPY patch/rtldavis-dupgate.patch /tmp/rtldavis-dupgate.patch
 COPY patch/rtldavis-crcstats.patch /tmp/rtldavis-crcstats.patch
@@ -70,11 +70,11 @@ COPY patch/rtldavis-reanchor.patch /tmp/rtldavis-reanchor.patch
 COPY patch/rtldavis-missdiag.patch /tmp/rtldavis-missdiag.patch
 COPY patch/rtldavis-resume.patch /tmp/rtldavis-resume.patch
 
-RUN curl -fsSL -o /tmp/src.tgz \
+RUN curl -fsSL --retry 6 -o /tmp/src.tgz \
     "https://github.com/weewx-contrib/weewx-rtldavis/raw/${RTLDAVIS_SRC_COMMIT}/src.tgz" && \
     echo "${RTLDAVIS_SRC_SHA256}  /tmp/src.tgz" | sha256sum -c - && \
     cd /tmp && tar zxf src.tgz && \
-    curl -fsSL -o /tmp/librtlsdr.tgz \
+    curl -fsSL --retry 6 -o /tmp/librtlsdr.tgz \
     "https://github.com/steve-m/librtlsdr/archive/${LIBRTLSDR_COMMIT}.tar.gz" && \
     echo "${LIBRTLSDR_SHA256}  /tmp/librtlsdr.tgz" | sha256sum -c - && \
     rm -rf /tmp/src/librtlsdr && mkdir /tmp/src/librtlsdr && \
