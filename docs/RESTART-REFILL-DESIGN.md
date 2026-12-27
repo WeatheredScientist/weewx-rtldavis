@@ -105,8 +105,7 @@ Docker's documented default a user's `docker compose stop` waits 10 s and then k
 5. The container exits within 5 s of a stop signal.
 
 **In prod, over the first three ordinary restarts:** first packet within 10 s of the decoder's start, no record missing, no rain booked that the counter did not show.
-The restart that installs v2.10.0 does not count: v2.9.0 left no frame file, so it loses what restarts lose today. The first packet's delay is the time from the
-driver's `RTLDAVIS_RESUME=` line to `Go … resume: ID:… heard`.
+How each is read: §10.
 
 ## 7. What it does not fix
 
@@ -155,3 +154,25 @@ of the time between twice. In a test, 11 tips were booked where 1 was new. Now t
 | 5. Stop signal | `scripts/stop_image.sh`, in CI only: no container was run on the workstation |
 
 **Not tested, because it needs the real stick:** the first packet within 10 s of the decoder's start, the timing error over a real restart, and a stop with a real decoder.
+
+## 10. Prod checks
+
+Fixed in S256, before v2.10.0 ran on the real stick. Read `weewx.log` with a filter on `user.rtldavis` and `weewx.manager`: the other lines around a start
+carry station IDs.
+
+**The deploy itself does not count.** v2.9.0 leaves no frame file, so that restart loses records as before. It only has to show:
+- `frame_log /opt/weewx-data/archive/rtldavis-frames.log`, no `frame_log: cannot write`, and a file that grows by a line per packet, at most about 30 KB;
+- `tini` as the container's process 1 (`ps` in the container).
+
+**Then the first three ordinary restarts** (a setting, a release, a crash; not a host reboot). Turning packet logging off after the deploy is the first (DEC-0278).
+
+| Mark | How it is read | Fails when |
+|---|---|---|
+| First packet within 10 s | from the last `startup process` line to `Go … resume: ID:4 heard`, in log time | over 10 s, `resume: not used`, `back to the init`, or no `RTLDAVIS_RESUME` line |
+| No record missing | `Added record` stamps from 5 min before the stop to 5 min after the start | a minute is absent or there twice |
+| No false rain | rain in those records against the rain counter in the frame file (message type E, last value before the stop and first after) | the rain is not the counter's step times 0.01 in |
+
+Also note, without a mark: the `ms off` in the `resume:` line (§2 expects a few ms after a minute) and the counts in the `replay:` line.
+
+**If one fails:** an empty `frame_log` in `[Rtldavis]` and a restart turn off the replay, the rain baseline and the hint. If records are still wrong after that, go back to the
+rollback tag. A slow first packet alone is only the old behavior and can wait for a session.

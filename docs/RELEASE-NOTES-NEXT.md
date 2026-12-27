@@ -13,10 +13,10 @@ Delete this file once the text is in the GitHub release. `TODO` marks what only 
   - The driver keeps the last 10 to 20 minutes of radio packets in a small file, `rtldavis-frames.log`, beside your database (about 30 KB). After a restart it gives WeeWX the packets it had not yet recorded.
   - The decoder starts on the channel the station will use next, instead of waiting for it.
   - Rain that fell while WeeWX was down is counted, if the gap was under an hour.
-  - Minutes when nothing was listening stay empty. For a moment after a restart, the live file `loop-data.txt` runs again through the last minute or so.
+  - Minutes when nothing was listening stay empty. For a moment after a restart, the live file `loop-data.txt` runs again through the last minute or so and ends on the newest packet. A program that expects its `dateTime` never to go back should ignore the older ones.
   - To switch it off, set `frame_log =` (empty) in `[Rtldavis]`.
   - Tested with real WeeWX 5.0.0 and 5.6.0, stopped hard 18 times in 51 minutes: no record missing or doubled. TODO: what the first restarts on our own station showed.
-- **A stop signal stops the container** (DEC-0276). `docker compose stop` used to wait 10 seconds and then kill WeeWX, because WeeWX ignored the signal and started again. It now ends within 5 seconds.
+- **A stop signal stops the container** (DEC-0276). `docker compose stop` used to wait 10 seconds and then kill WeeWX, because WeeWX ignored the signal and started again. It now ends within 5 seconds, because [`tini`](https://github.com/krallin/tini), a very small init program, is process 1. If you replace the image's entrypoint with `/entrypoint.sh`, change it to `/usr/bin/tini -s -- /entrypoint.sh` or remove the override.
 - **The log says why a packet was missed** (DEC-0267, DEC-0269). Each miss gets one line, `Missed a packet:`, with a cause: nothing heard, weak, overlap (something else was on the channel), garbled, another device only, samples lost, or not measured. When reception stops for minutes, the log says whether the dongle still delivers samples. The idea is jbonzey's, from [weewx-rxprobe](https://github.com/jbonzey/weewx-rxprobe).
 - **One cause of a 3 to 4 minute gap is gone** (DEC-0268). A noise packet right after a real one could put the decoder on the wrong schedule. It is now dropped.
 - **InfluxDB:** archive records wait while InfluxDB is down, instead of being dropped after three tries (#727). A packet with nothing to upload is skipped. `influx.py` reports `0.20+ws.5`.
@@ -59,7 +59,7 @@ Running v2.9.0? Change the image tag to `v2.10.0` and recreate the container. Th
 - the CPU cost of patch 7.
 
 **Bars, fixed before the release**
-- `docs/RESTART-REFILL-DESIGN.md` §6, over the first three ordinary restarts **after** the deploy: first packet within 10 s of the decoder's start, no record missing, no rain that the counter did not show.
+- `docs/RESTART-REFILL-DESIGN.md` §6 and §10, over the first three ordinary restarts **after** the deploy: first packet within 10 s of the decoder's start, no record missing, no rain that the counter did not show.
 - `docs/MISS-CAUSE-DESIGN.md` §6, after one week: 90% of misses named other than "garbled", decoder CPU up by less than 10%, so under 1.80% of one core (v2.9.0 used 1.63%). What channels 38 and 40 mean is fixed there too.
 
 **Rollback**

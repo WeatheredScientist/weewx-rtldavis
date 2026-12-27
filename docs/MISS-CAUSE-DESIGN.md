@@ -141,6 +141,7 @@ Items 1 to 4 are done (S246): `tests/test_missdiag_patch.py`, `tests/test_miss_c
 5. **In prod, one week:** at least 90% of misses get a cause other than "garbled", and the decoder's CPU rises by less than 10%.
    **Baseline, v2.9.0 in prod (S256, 2026-12-27):** 1,184 s of CPU in 72,550 s, 1.63% of one core, with packet logging on (which costs the decoder nothing, DEC-0264). The mark is 1.80%.
    Read it as `ps -eo etimes,cputimes,comm` in the container, over at least a day.
+   "Not measured" does not count as named either. The misses are the `Missed a packet:` lines of the seven days after the deploy, about 14 a day here.
 6. **Channels 38 and 40, fixed in advance:** mostly "overlap" means another device near 921.5 and 922.5 MHz; mostly "nothing heard" means our transmitter skips them. Either way we record it and change nothing, at 0.05% lost.
 
 ## 7. Alternatives
