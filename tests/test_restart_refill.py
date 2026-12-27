@@ -483,7 +483,9 @@ def test_a_real_driver_reads_the_last_runs_file_before_it_starts_the_decoder(tmp
     monkeypatch.setattr(R.ProcManager, 'startup', lambda self, *a: hints.append(self.resume_hint()))
     d = R.RtldavisDriver(None, {'WEEWX_ROOT': str(tmp_path), 'StdArchive': {'archive_interval': '60'},
                                 'Rtldavis': {'iss_channel': 5, 'frame_log': 'f'}})
-    assert hints[0].startswith('4:17:60') and ',' not in hints[0]
+    tr_id, channel, age_ms = hints[0].split(':')        # one transmitter: the other is not ours
+    # the file rounds to a millisecond, so a fast start can read 59999
+    assert (tr_id, channel) == ('4', '17') and 59_999 <= int(age_ms) < 90_000
     assert d._archive_interval == 60 and len(d._old_frames) == 2
 
 
