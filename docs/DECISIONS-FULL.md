@@ -15233,3 +15233,32 @@ What the uploader does when InfluxDB does not answer (#727). Three tries and a d
 - **Ask for `paho-mqtt` 2 only:** simpler, but shuts out systems whose package is 1.6.
 - **Keep Python's strict check:** the user would see a refusal for a certificate every other program in the house accepts, and might turn TLS off.
 - **Retain the day's rain at the broker:** it would reach Home Assistant at once, and so would yesterday's.
+
+## DEC-0276 — After a restart the decoder resumes the hop schedule, the driver replays the frames WeeWX had not archived, and the container obeys a stop (S254)
+
+**Status:** Accepted (owner's yes, 2026-12-27); not built · **Date:** 2026-12-26 (S254, Opus 5.6) · **Prompted by:** DEC-0262 ("first after this plan"), moved ahead of the Pi rows · **Applies:** DEC-0229, DEC-0249, DEC-0265 · **Leaves alone:** DEC-0008 · **Design:** `docs/RESTART-REFILL-DESIGN.md`
+
+### Decision
+
+1. **The driver tells a new decoder where the station is in its hop sequence** (`RTLDAVIS_RESUME`: transmitter, channel, age of the last frame), and the decoder starts there instead of parking. Limits: a frame under an hour old for every transmitter, 350 ms for the first frame, back to the park after eight missed slots.
+2. **The driver keeps ten minutes of raw frames in a file** in the archive directory. At start it uses the ones WeeWX has archived to warm its checks, and sends the rest as loop packets with their own times.
+3. **Rain that fell in a gap of up to an hour is counted** with the first live reading, under the existing limits.
+4. **`tini` becomes process 1 in the image,** so that a stop signal ends WeeWX.
+5. **On by default,** with `[Rtldavis] frame_log` to switch the file off. For the next release.
+
+### Evidence
+
+- Prod logs, 11-26 to 12-26: 18 restarts, 75 records lost: 15 in 11 ordinary restarts, 25 in 6 host reboots, 35 in one outage. Modeled with the change: 0, 13 and 31.
+- First packet 27 to 137 s after the decoder's start in the seven restarts with packet logging.
+- The channel predicted from the last frame was right in all of about 25,000 pairs at each gap from 10 s to 2 h, and across the three real restarts that could be checked. Largest timing error at one hour 218 ms; the decoder listens to 362 ms.
+- WeeWX 5.6.0's source: `ArchivePeriods` files packets by their own time; `genStartupRecords` is given the database's last time.
+- All six reboots log "Terminating" and a new engine at most 21 ms later: `weewxd` signals itself, and process 1 of a container does not receive that.
+
+### What it does not cover
+
+- Minutes when nothing was listening: a second receiver's job.
+- Nothing here has been run. The savings are a model.
+
+### Alternatives considered
+
+- **Resume only; the decoder in its own container; refill from a cloud service; write the unfinished minute at the stop; do nothing:** in the design, §8.
