@@ -6,6 +6,11 @@ under [Pre-S16].
 
 ---
 
+## [S256] — 2026-12-27 — v2.10.0 published
+
+- PR 744 promoted `dev` to `main` (`f992459`). Tags `prod-baseline-20261227` and `v2.10.0`, the GitHub release, and Docker Hub `:v2.10.0` = `276cb350…` (amd64 = prod's image, arm64 from CI). Extension releases `influx-v0.20+ws.5` and `loopjson-v1.2.1`.
+- `:latest` stays on v2.9.0 until prod's first night on v2.10.0 is checked (owner's choice).
+
 ## [S256] — 2026-12-27 — v2.10.0 in prod
 
 - `ops/restart_release.sh v2.10.0 --go` at 2:27 PM ET, GREEN on its first run: image `c93379e3…`, driver `0.20+ws.16` (sha `d213380d…`), `influx.py` `0.20+ws.5`, `loop_json_writer.py` 1.2.1, monitor restarted. One archive record missed (2:27 PM), as expected: v2.9.0 left no frame file. Rollback `:v2.9.0-prod-pre-v2.10.0`.
