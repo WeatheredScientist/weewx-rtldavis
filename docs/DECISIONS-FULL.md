@@ -15236,7 +15236,7 @@ What the uploader does when InfluxDB does not answer (#727). Three tries and a d
 
 ## DEC-0276 — After a restart the decoder resumes the hop schedule, the driver replays the frames WeeWX had not archived, and the container obeys a stop (S254)
 
-**Status:** Proposed; not built · **Date:** 2026-12-26 (S254, Opus 5.6) · **Prompted by:** DEC-0262 ("first after this plan"), moved ahead of the Pi rows · **Applies:** DEC-0229, DEC-0249, DEC-0265 · **Leaves alone:** DEC-0008 · **Design:** `docs/RESTART-REFILL-DESIGN.md`
+**Status:** Accepted (owner's yes, 2026-12-27); not built · **Date:** 2026-12-26 (S254, Opus 5.6) · **Prompted by:** DEC-0262 ("first after this plan"), moved ahead of the Pi rows · **Applies:** DEC-0229, DEC-0249, DEC-0265 · **Leaves alone:** DEC-0008 · **Design:** `docs/RESTART-REFILL-DESIGN.md`
 
 ### Decision
 

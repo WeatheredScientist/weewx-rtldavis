@@ -1,6 +1,6 @@
 # Design: keep the records a restart loses
 
-**Status:** Proposed as DEC-0276 (S254, Opus 5.6). Nothing is built.
+**Status:** Accepted as DEC-0276 (S254, owner's yes, 2026-12-27). Nothing is built.
 **Plan:** `docs/ROADMAP.md`, the S239 plan ("first after this plan", DEC-0262), moved ahead of the rows that wait for the Pi.
 
 **Recommendation:** three small changes, in one session, for the next release.

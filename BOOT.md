@@ -27,9 +27,9 @@ fixes wait for its next release:** an empty point is skipped, and an archive rec
 **One `loop_json_writer.py` fix waits too** (PR 731): a stop that arrived during the file write was ignored.
 **Released 12-26, not in the image or prod:** `readingqc-v1.0.0` (S249) and `loopmqtt-v1.0.0` (S251, DEC-0275). The other two MQTT
 extensions were not run: say nothing about them in public. The next release gains `paho-mqtt`.
-S254: **the records a restart loses, designed** (DEC-0276, `docs/RESTART-REFILL-DESIGN.md`, **Proposed**): resume the hop schedule, replay the
+S254: **the records a restart loses, designed** (DEC-0276, `docs/RESTART-REFILL-DESIGN.md`, **Accepted**): resume the hop schedule, replay the
 last frames, and `tini`, because `weewxd` as process 1 ignores a stop. Roadmap check done.
-**Next: S255**, plan row 15: build DEC-0276 once the owner accepts it, before the next release.
+**Next: S255**, plan row 15: build DEC-0276, before the next release.
 Packet logs: marvin's `weewx.log.2026-12-23` and `.2026-12-24` (kept to about 01-22). **Packet logging is ON since 12-26 1:58 PM ET** (job 2).
 
 1. **The owner's Pi 400 setup is the critical path** (30 min, `docs/PI4-TESTBED-DESIGN.md` §9): stage 1 then runs
