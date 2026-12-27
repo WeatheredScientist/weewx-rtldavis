@@ -7,6 +7,11 @@ Nothing here is rewritten — text moves, history stays greppable.
 
 ---
 
+## [S253] — 2026-12-26 — The live check DEC-0264 still owes (#737). Prod: packet logging on for one day
+
+- `ops/rxcheck_check.py` finds the packets each archive record really missed and compares them with the driver's own figure. On the v2.8.0 logs it reproduces DEC-0264's table.
+- Packet logging in prod is on since 12-26 1:58 PM ET (one restart, one record lost, 1:59 PM). Readout after 12-27 2:00 PM ET, then off.
+
 ## [S252] — 2026-12-26 — What outside users of the repo see, cleaned up (#735). No behavior or prod change
 
 - The driver's example config in `rtldavis.py` matches `weewx.conf.example`.

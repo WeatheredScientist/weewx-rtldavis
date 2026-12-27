@@ -1,6 +1,6 @@
 # Design: keep the records a restart loses
 
-**Status:** Accepted as DEC-0276 (S254, owner's yes, 2026-12-27). Built in S255, not released; what the build changed and what was tested is in §9 (DEC-0277).
+**Status:** Accepted as DEC-0276 (S254, owner's yes, 2026-12-27). Built in S255; what the build changed and what was tested is in §9 (DEC-0277). In v2.10.0; the prod checks are in §10.
 **Plan:** `docs/ROADMAP.md`, the S239 plan ("first after this plan", DEC-0262), moved ahead of the rows that wait for the Pi.
 
 **Recommendation:** three small changes, in one session, for the next release.
@@ -150,3 +150,27 @@ Docker's documented default a user's `docker compose stop` waits 10 s and then k
 | 5. Stop signal | `scripts/stop_image.sh`, in CI only: no container was run on the workstation |
 
 **Not tested, because it needs the real stick:** the first packet within 10 s of the decoder's start, the timing error over a real restart, and a stop with a real decoder.
+
+## 10. Prod checks
+
+Fixed in S256, before v2.10.0 ran on the real stick. Read `weewx.log` with a filter on `user.rtldavis` and `weewx.manager`: the other lines around a start
+carry station IDs.
+
+**The deploy itself does not count.** v2.9.0 leaves no frame file, so that restart loses records as before. It only has to show:
+- `frame_log /opt/weewx-data/archive/rtldavis-frames.log`, no `frame_log: cannot write`, and a file that grows by a line per packet, at most about 30 KB;
+- `tini` as the container's first process (the first pid in its `cgroup.procs`, name in `/proc/<pid>/stat`).
+
+**Then the first three ordinary restarts** (a setting, a release, a crash; not a host reboot, and not made for the test unless the owner says so):
+
+| Mark | How it is read | Fails when |
+|---|---|---|
+| First packet within 10 s | from the last `startup process` line to `Go … resume: ID:4 heard`, in log time | over 10 s, `resume: not used`, `back to the init`, or no `RTLDAVIS_RESUME` line |
+| No record missing | `Added record` stamps from 5 min before the stop to 5 min after the start | a minute is absent or there twice |
+| No false rain | rain in those records, from InfluxDB, against the rain counter in the frame file (message type E, last value before the stop and first after) | the rain is not the counter's step times 0.01 in |
+
+Also note, without a mark: the `ms off` in the `resume:` line (§2 expects a few ms after a minute) and the counts in the `replay:` line.
+
+**If one fails:** `frame_log` empty in `[Rtldavis]` and a restart turns off the replay and the hint a new container would get. The full way back is the rollback tag. A record written
+twice or false rain means roll back; a slow first packet only means the old behavior, and can wait for a session.
+
+A stop with the real decoder is not part of this. Prod keeps `docker kill` (DEC-0008).

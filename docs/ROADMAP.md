@@ -3,7 +3,7 @@
 **Status:** Direction (what next, in what order). For *why* see DECISIONS.md; for *how* see
 ARCHITECTURE.md; for *what's on the bench right now* see `BOOT.md` (the single source of truth for
 the current session + active thread).
-**Last updated:** 2026-12-27 (S255, row 15, DEC-0277; before it S251, row 13, DEC-0275, S247, row 9, DEC-0270 and DEC-0271, S244 — DEC-0266, the Heltec board as a second way in, and the plan reordered; before it S243, row 5, v2.9.0 in prod, S242, row 4, DEC-0265, and the full reconciliation, S241, row 3, DEC-0264, S240, row 2, DEC-0263, and S239, the ten-session plan). Last full reconciliation: S242, on
+**Last updated:** 2026-12-27 (S256, the release row added; before it S255, row 15, DEC-0277, S251, row 13, DEC-0275, S247, row 9, DEC-0270 and DEC-0271, S244 — DEC-0266, the Heltec board as a second way in, and the plan reordered; before it S243, row 5, v2.9.0 in prod, S242, row 4, DEC-0265, and the full reconciliation, S241, row 3, DEC-0264, S240, row 2, DEC-0263, and S239, the ten-session plan). Last full reconciliation: S242, on
 time; detail in the guardrail section. Next check: S252.
 Earlier banner entries (S56 to S212, one per targeted or full pass) are in `docs/ROADMAP-ARCHIVE.md`, Blocks 1, 7, 8 and 9; the S231 guardrail entry is Block 10.
 
@@ -61,7 +61,7 @@ coding, and the **No-Rewrite Rule** (DEC-0014).
 
 ---
 
-# NOW — The S239 plan: S239 to S257 (DEC-0262, reordered by DEC-0266 and at S254)
+# NOW — The S239 plan: S239 to S258 (DEC-0262, reordered by DEC-0266, at S254 and at S256)
 
 Agreed 2026-12-25 as ten sessions; DEC-0266 (S244) added four and S254 two. The order is the commitment, not the numbers: a session that needs the Pi swaps with
 one that does not. Ideas from other projects are measured on our own packets first, and credited.
@@ -83,15 +83,16 @@ one that does not. Ideas from other projects are measured on our own packets fir
 | 13 | S251 | ✅ Built as the extension `loopmqtt` 1.0.0 (DEC-0275, results in `docs/MQTT-OUTPUT-DESIGN.md` §11): a broker that is down costs WeeWX nothing, and Home Assistant's own code shows a dead sensor as "unknown". `paho-mqtt` is in the image's next release. The other two extensions were not run. Released 12-26 as `loopmqtt-v1.0.0` | — |
 | 14 | S254 | ✅ Records a restart loses, designed (DEC-0276, `docs/RESTART-REFILL-DESIGN.md`): 18 restarts in 31 days lost 75 records, and rain in the gap is never counted. Resume the hop schedule, replay the last frames, obey a stop. The roadmap check, done | — |
 | 15 | S255 | ✅ Built DEC-0276 for the next release (DEC-0277, results in `docs/RESTART-REFILL-DESIGN.md` §9): real WeeWX killed 18 times in 51 minutes lost no record, and 479 cuts of logged days kept every record and the rain total. Prod still has to show it over three ordinary restarts, and the real stick has not been tried | — |
-| 16 | S256 | Pi stage 1 readout, phase 6's acceptance test, the arm64 claim; start the port comparison | the Pi 400 set up |
-| 17 | S257 | Port comparison and Heltec readout, posted on #514; the answer on co-maintaining | approve the post |
+| 16 | S256 | Release v2.10.0 to prod: DEC-0267 to DEC-0269, DEC-0271, DEC-0276/0277. Added at S256 because the Pi rows wait | go for each step |
+| 17 | S257 | Pi stage 1 readout, phase 6's acceptance test, the arm64 claim; start the port comparison | the Pi 400 set up |
+| 18 | S258 | Port comparison and Heltec readout, posted on #514; the answer on co-maintaining | approve the post |
 
 **S252 and S253 ran beside S251** and are not rows of the plan: the cleanup of what outside users see, and DEC-0264's live check.
 
 **The board's WeeWX run (§11 Part A) has no row of its own:** 72 h plus a 2 h stop, from the day a board is in hand, on
 the Pi or another always-on computer. The owner buys the board.
 
-**The calendar, not the session count, limits rows 16 and 17:** stage 1 runs 4 days unattended and the
+**The calendar, not the session count, limits rows 17 and 18:** stage 1 runs 4 days unattended and the
 comparison 9, from the day the Pi is set up. The saved windy-night packets on marvin last to about
 2027-01-22, so rows 3 and 4 go early.
 

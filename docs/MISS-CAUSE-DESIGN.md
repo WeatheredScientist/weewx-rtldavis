@@ -139,6 +139,9 @@ Items 1 to 4 are done (S246): `tests/test_missdiag_patch.py`, `tests/test_miss_c
 3. The table in §4 becomes a test, with these numbers as the floor.
 4. `rx_stats` keeps printing after the samples stop.
 5. **In prod, one week:** at least 90% of misses get a cause other than "garbled", and the decoder's CPU rises by less than 10%.
+   Fixed in S256, before v2.10.0 ran: "not measured" does not count as named either. Misses are the `Missed a packet:` lines of the seven days after the deploy
+   (about 14 a day here). The CPU figure is user plus system time from the decoder's own `/proc/<pid>/stat`, over at least 24 h. **v2.9.0's is 1.63% of one core**
+   (1,183 s in 72,517 s, 12-26 1:58 PM to 12-27 10:07 AM ET), so the mark is under 1.80%.
 6. **Channels 38 and 40, fixed in advance:** mostly "overlap" means another device near 921.5 and 922.5 MHz; mostly "nothing heard" means our transmitter skips them. Either way we record it and change nothing, at 0.05% lost.
 
 ## 7. Alternatives

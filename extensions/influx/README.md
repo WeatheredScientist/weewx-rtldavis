@@ -54,6 +54,8 @@ A reinstall never changes a value you have set: the installer adds only the keys
   whenever convenient.
 - `0.20+ws.4`: with `binding = loop`, packets that share a second no longer overwrite each other.
   Each later one is stamped one nanosecond after the one before it. Archive points are unchanged.
+- `0.20+ws.5`: an archive record waits while InfluxDB does not answer, instead of being dropped after
+  three tries. A packet or record with none of the values you chose is skipped, not sent empty.
 
 The InfluxDB line-protocol schema the uploader writes is described in
 [INTERFACES.md section 2](https://github.com/WeatheredScientist/weewx-rtldavis/blob/main/docs/INTERFACES.md#2-influxdb--archivetime-series-surface).

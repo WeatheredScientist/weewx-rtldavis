@@ -6,6 +6,12 @@ under [Pre-S16].
 
 ---
 
+## [S256] — 2026-12-27 — v2.10.0 release PR
+
+- Bump to v2.10.0, driver `0.20+ws.16`, `influx.py` `0.20+ws.5`, loop writer 1.2.1. *Why 2.10.0:* a minor release; it adds the setting `frame_log`, and the loop file steps back for a moment after a restart (DEC-0276). No edit needed for an existing config.
+- It carries DEC-0267 to DEC-0269 (miss causes, the time gate's hole), DEC-0271 (`influx.py` waits for InfluxDB), DEC-0276/0277 (a restart keeps its records, `tini`), the loop writer's stop fix and `paho-mqtt`.
+- The prod checks are fixed before the deploy: `docs/RESTART-REFILL-DESIGN.md` §10 and `docs/MISS-CAUSE-DESIGN.md` §6. v2.9.0's decoder uses 1.63% of one core, so the mark is under 1.80%.
+
 ## [S255] — 2026-12-27 — A restart keeps its records: DEC-0276 built (DEC-0277). For the next release; no prod change
 
 - The driver keeps the last ten minutes of raw frames in a file (`[Rtldavis] frame_log`, on by default). After a restart WeeWX gets the ones it had not archived, and rain in a gap of up to an hour is counted.
@@ -21,8 +27,3 @@ under [Pre-S16].
 - The station's last frame predicts its channel without an error for at least two hours, so the decoder does not have to wait. Modeled: 15 records lost in ordinary restarts become 0.
 - Found: WeeWX in our container ignores a stop signal and starts a new decoder. `tini` in the next image.
 - The roadmap check, two sessions late: three lines moved, one added.
-
-## [S253] — 2026-12-26 — The live check DEC-0264 still owes (#737). Prod: packet logging on for one day
-
-- `ops/rxcheck_check.py` finds the packets each archive record really missed and compares them with the driver's own figure. On the v2.8.0 logs it reproduces DEC-0264's table.
-- Packet logging in prod is on since 12-26 1:58 PM ET (one restart, one record lost, 1:59 PM). Readout after 12-27 2:00 PM ET, then off.
