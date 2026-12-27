@@ -21,7 +21,7 @@ body:
     id: version
     attributes:
       label: Image tag or driver version
-      description: The image tag (for example v2.9.0), or the "driver version is" line in weewx.log. For an extension on its own, its name and version.
+      description: The image tag (for example v2.10.0), or the "driver version is" line in weewx.log. For an extension on its own, its name and version.
     validations:
       required: true
   - type: input

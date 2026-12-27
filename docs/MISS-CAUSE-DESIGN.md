@@ -1,6 +1,6 @@
 # Design: why was a packet missed?
 
-**Status:** Accepted (owner, 2026-12-25) as DEC-0267 and DEC-0268 (S245, Opus 5.6). Built S246, for the next release, with two
+**Status:** Accepted (owner, 2026-12-25) as DEC-0267 and DEC-0268 (S245, Opus 5.6). Built S246, for v2.10.0, with two
 rules added on the way (DEC-0269). §3 and §4 show what was built.
 **Idea from:** jbonzey's [weewx-rxprobe](https://github.com/jbonzey/weewx-rxprobe), a GPLv3 add-on for the Python port.
 
@@ -139,6 +139,9 @@ Items 1 to 4 are done (S246): `tests/test_missdiag_patch.py`, `tests/test_miss_c
 3. The table in §4 becomes a test, with these numbers as the floor.
 4. `rx_stats` keeps printing after the samples stop.
 5. **In prod, one week:** at least 90% of misses get a cause other than "garbled", and the decoder's CPU rises by less than 10%.
+   **Baseline, v2.9.0 in prod (S256, 2026-12-27):** 1,184 s of CPU in 72,550 s, 1.63% of one core, with packet logging on (which costs the decoder nothing, DEC-0264). The mark is 1.80%.
+   Read it as `ps -eo etimes,cputimes,comm` in the container, over at least a day.
+   "Not measured" does not count as named either. The misses are the `Missed a packet:` lines of the seven days after the deploy, about 14 a day here.
 6. **Channels 38 and 40, fixed in advance:** mostly "overlap" means another device near 921.5 and 922.5 MHz; mostly "nothing heard" means our transmitter skips them. Either way we record it and change nothing, at 0.05% lost.
 
 ## 7. Alternatives

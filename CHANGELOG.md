@@ -6,6 +6,15 @@ under [Pre-S16].
 
 ---
 
+## [S256] — 2026-12-27 — v2.10.0 prepared (DEC-0278). No prod change
+
+- Bump to v2.10.0, driver `0.20+ws.16`, `influx.py` `0.20+ws.5`, `loop_json_writer.py` 1.2.1. *Why 2.10.0:* a minor release; a restart keeps minutes and rain it used to lose, and there is one new setting, `frame_log`. No edit needed for an existing config. `docs/RELEASE-NOTES-NEXT.md` is the draft, with the release-day order, the prod bars and the rollback.
+- Fixed before release: going back to an older image and forward again within the hour counted the same rain twice.
+- `ops/restart_release.sh` works while packet logging is on (it would have reported RED), and checks that the two mounted files start in their new versions.
+- A restart test that failed when it ran within half a millisecond is fixed, and `docs/RESTART-REFILL-DESIGN.md` §10 says how each prod mark is read. Both come from PR 741, a second session's draft of the same release.
+- The image build tries its two source downloads again for about a minute. GitHub answered 503 four times on 12-27, and each one failed a build.
+- The decoder's CPU on v2.9.0, for DEC-0267's mark: 1.63% of one core over 20 hours.
+
 ## [S255] — 2026-12-27 — A restart keeps its records: DEC-0276 built (DEC-0277). For the next release; no prod change
 
 - The driver keeps the last ten minutes of raw frames in a file (`[Rtldavis] frame_log`, on by default). After a restart WeeWX gets the ones it had not archived, and rain in a gap of up to an hour is counted.
@@ -21,8 +30,3 @@ under [Pre-S16].
 - The station's last frame predicts its channel without an error for at least two hours, so the decoder does not have to wait. Modeled: 15 records lost in ordinary restarts become 0.
 - Found: WeeWX in our container ignores a stop signal and starts a new decoder. `tini` in the next image.
 - The roadmap check, two sessions late: three lines moved, one added.
-
-## [S253] — 2026-12-26 — The live check DEC-0264 still owes (#737). Prod: packet logging on for one day
-
-- `ops/rxcheck_check.py` finds the packets each archive record really missed and compares them with the driver's own figure. On the v2.8.0 logs it reproduces DEC-0264's table.
-- Packet logging in prod is on since 12-26 1:58 PM ET (one restart, one record lost, 1:59 PM). Readout after 12-27 2:00 PM ET, then off.
