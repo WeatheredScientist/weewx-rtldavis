@@ -83,7 +83,7 @@ one that does not. Ideas from other projects are measured on our own packets fir
 | 13 | S251 | ✅ Built as the extension `loopmqtt` 1.0.0 (DEC-0275, results in `docs/MQTT-OUTPUT-DESIGN.md` §11): a broker that is down costs WeeWX nothing, and Home Assistant's own code shows a dead sensor as "unknown". `paho-mqtt` is in the image's next release. The other two extensions were not run. Released 12-26 as `loopmqtt-v1.0.0` | — |
 | 14 | S254 | ✅ Records a restart loses, designed (DEC-0276, `docs/RESTART-REFILL-DESIGN.md`): 18 restarts in 31 days lost 75 records, and rain in the gap is never counted. Resume the hop schedule, replay the last frames, obey a stop. The roadmap check, done | — |
 | 15 | S255 | ✅ Built DEC-0276 for the next release (DEC-0277, results in `docs/RESTART-REFILL-DESIGN.md` §9): real WeeWX killed 18 times in 51 minutes lost no record, and 479 cuts of logged days kept every record and the rain total. Prod still has to show it over three ordinary restarts, and the real stick has not been tried | — |
-| — | S256 | ✅ v2.10.0 in prod 12-27: rows 8, 13 and 15, the two `influx.py` fixes and the loop writer's (DEC-0278). The first of three judged restarts passed. Published 12-27; `:latest` moves after a clean night | go for `:latest` |
+| — | S256 | ✅ v2.10.0 in prod 12-27: rows 8, 13 and 15, the two `influx.py` fixes and the loop writer's (DEC-0278). The first of three judged restarts passed. Published 12-27; `:latest` moved 12-28 after a clean night | — |
 | 16 | after the Pi | Pi stage 1 readout, phase 6's acceptance test, the arm64 claim; start the port comparison | the Pi 400 set up |
 | 17 | the one after | Port comparison and Heltec readout, posted on #514; the answer on co-maintaining | approve the post |
 
@@ -160,7 +160,7 @@ S210c; their full text, with every PR and issue number, is `docs/ROADMAP-ARCHIVE
       prod since 2026-12-25 12:15 PM ET** (S243: DEC-0259, DEC-0264, DEC-0265).
       Before it: v2.8.0 (12-21, S232: DEC-0257, DEC-0258, the arm64 librtlsdr fix #686), v2.7.0 (12-21, S230: DEC-0254, DEC-0255), v2.6.0 (12-13,
       DEC-0249 and weewx 5.6.0) and v2.5.0 (12-02, DEC-0235, DEC-0237, DEC-0238's librtlsdr v2.0.3,
-      which drives a Blog V4L). `:latest` = `:v2.9.0` since 2026-12-25. **Left:** the first arm64 run against a live radio (README says
+      which drives a Blog V4L). `:latest` = `:v2.10.0` since 2026-12-28. **Left:** the first arm64 run against a live radio (README says
       smoke-tested until then). Each release carries a one-line reason for its number; a major needs
       the owner's explicit yes (DEC-0246). Per-release detail: archive Blocks 3 and 9.
 - [x] **Phase 3 — tests that cannot fail, then the bugs they hide** (#456, S159, PR #464; audit 32's

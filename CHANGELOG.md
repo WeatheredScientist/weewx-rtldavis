@@ -6,6 +6,11 @@ under [Pre-S16].
 
 ---
 
+## [S256] — 2026-12-28 — `:latest` is v2.10.0
+
+- Moved with `scripts/move_latest.sh v2.10.0 --apply` (`276cb350…`, amd64 and arm64) after prod's first night: from 2:28 PM ET 12-27 to 8:41 AM ET 12-28, 1,094 records, none missing or doubled, no driver error or warning, no unplanned restart.
+- The miss log named all 14 misses of that night (about 0.06% of packets): 13 "overlap", 1 "garbled". Too few to judge DEC-0267; its week is read from 01-03.
+
 ## [S256] — 2026-12-27 — v2.10.0 published
 
 - PR 744 promoted `dev` to `main` (`f992459`). Tags `prod-baseline-20261227` and `v2.10.0`, the GitHub release, and Docker Hub `:v2.10.0` = `276cb350…` (amd64 = prod's image, arm64 from CI). Extension releases `influx-v0.20+ws.5` and `loopjson-v1.2.1`.
