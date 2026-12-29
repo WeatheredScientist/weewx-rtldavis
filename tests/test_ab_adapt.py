@@ -25,7 +25,7 @@ import pytest
 import ab_adapt as aa
 import ab_frames as ab
 
-# Frames this station sent, from docs/DECISIONS-FULL.md.
+# Frames this station sent, from the decision texts (docs/DECISIONS.md).
 REAL = ("E401BD56010ED10E", "E0019E310300E26A", "8401612C89000511")
 
 PORT_FRAME_FMT = "frame %s from channel %d on %d Hz, error %+.0f Hz"   # v0.23.0, _accept()

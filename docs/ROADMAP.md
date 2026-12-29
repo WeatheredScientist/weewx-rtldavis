@@ -88,6 +88,7 @@ one that does not. Ideas from other projects are measured on our own packets fir
 | 17 | the one after | Port comparison and Heltec readout, posted on #514; the answer on co-maintaining | approve the post |
 
 **S252 and S253 ran beside S251** and are not rows of the plan: the cleanup of what outside users see, and DEC-0264's live check.
+Neither are S257 (text users see) and S258 (public docs by reader, DEC-0279).
 
 **The board's WeeWX run (§11 Part A) has no row of its own:** 72 h plus a 2 h stop, from the day a board is in hand, on
 the Pi or another always-on computer. The owner buys the board.
@@ -157,8 +158,8 @@ S210c; their full text, with every PR and issue number, is `docs/ROADMAP-ARCHIVE
       host: container half S162 (arm64), host steps 10-23 in marvin's disposable guest (ops#427), the
       three systemd-unit checks S187 (2026-11-02, ops#439, `marvin-vm --usb-host`).
 - [~] **Phase 2 — the image, one release at a time.** v2.0.21 (S169) through v2.10.0; **v2.10.0 is in
-      prod since 2026-12-25 12:15 PM ET** (S243: DEC-0259, DEC-0264, DEC-0265).
-      Before it: v2.8.0 (12-21, S232: DEC-0257, DEC-0258, the arm64 librtlsdr fix #686), v2.7.0 (12-21, S230: DEC-0254, DEC-0255), v2.6.0 (12-13,
+      prod since 2026-12-27 2:27 PM ET** (S256, DEC-0278).
+      Before it: v2.9.0 (12-25, S243: DEC-0259, DEC-0264, DEC-0265), v2.8.0 (12-21, S232: DEC-0257, DEC-0258, the arm64 librtlsdr fix #686), v2.7.0 (12-21, S230: DEC-0254, DEC-0255), v2.6.0 (12-13,
       DEC-0249 and weewx 5.6.0) and v2.5.0 (12-02, DEC-0235, DEC-0237, DEC-0238's librtlsdr v2.0.3,
       which drives a Blog V4L). `:latest` = `:v2.10.0` since 2026-12-28. **Left:** the first arm64 run against a live radio (README says
       smoke-tested until then). Each release carries a one-line reason for its number; a major needs

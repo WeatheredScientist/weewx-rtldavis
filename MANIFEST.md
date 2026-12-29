@@ -7,8 +7,8 @@ names a class (rule 9) and instances self-describe at source; a file in no class
 
 | Artifact | Load when |
 |---|---|
-| `docs/DECISIONS.md` (index) + `docs/DECISIONS-FULL.md` (bodies) | near a settled area; never re-litigate a listed decision |
-| `CHANGELOG.md` + `CHANGELOG-ARCHIVE.md` | writing a closeout entry |
+| `docs/DECISIONS.md` (index) + `docs/DECISIONS-*.md` (bodies, by hundreds) | near a settled area; never re-litigate a listed decision |
+| `CHANGELOG.md` + `docs/CHANGELOG-ARCHIVE-*.md` | writing a closeout entry |
 | `docs/ROADMAP.md` (P0–P3); `docs/ROADMAP-ARCHIVE.md` | choosing what's next; a line a DEC shipped; closed-item detail |
 | `BACKLOG.md`: ideas, RF findings, standing watches | RF or horizon work; whether a watch fired |
 | `docs/CONVENTIONS.md`: git workflow, secrets, exact gates | any gate or commit |
@@ -31,13 +31,13 @@ names a class (rule 9) and instances self-describe at source; a file in no class
 | Go decoder: `patch/rtldavis-*.patch`, `tests/go/` | the Go decoder and its gates |
 | First start: `entrypoint.sh` (DEC-0228), `seed_config.py` (DEC-0225), `doctor.py` | what a new install gets; first-run env vars; `doctor` |
 | Image and release: `Dockerfile`, `user_init.py` (the venv `user` package), `.github/workflows/image*.yml`, `docs/RELEASE-NOTES-NEXT.md` (only while a release is drafted); dongles and pinning `docs/RTLSDR-V4-AND-PINNING.md` | a release; anything a Pi user pulls; a second dongle, `-d`, the librtlsdr pin |
-| Public face: `README.md`, `docs/QUICKSTART.md`, `docs/DEPLOY.md`, `CONTRIBUTING.md`, `SECURITY.md`, `AGENTS.md`, `examples/`, `docker-compose.yml` | anything user-visible. No host, tenant or unit names |
+| Public face: `README.md`, `docs/README.md` (every page, by reader), `docs/QUICKSTART.md`, `docs/DEPLOY.md`, `CONTRIBUTING.md`, `SECURITY.md`, `AGENTS.md`, `examples/`, `docker-compose.yml` | anything user-visible. No host, tenant or unit names |
 
 ## Never in the load path
 
 | Thing | Why |
 |---|---|
-| `ARCHIVE/` | local-only, gitignored (DEC-0012) |
+| `ARCHIVE/` | local-only (DEC-0012), but for `rx-campaign/` |
 | `docs/handoffs/` | retired, cited by path; leave in place |
 | `docs/upstream/` | gitignored drafts; never posted without a go |
 | Dashboard code and decisions | `eaglehunt-weather-dashboard` (DEC-0010) |

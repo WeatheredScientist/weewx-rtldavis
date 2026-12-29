@@ -11,7 +11,7 @@ not any one consumer. The dashboard is a **separate repo** — no dashboard chan
 
 ---
 
-## ▶ Resume here (S257)
+## ▶ Resume here (S258)
 
 ### ▶▶ FIRST: the plan (DEC-0262, reordered by DEC-0266), `docs/ROADMAP.md` "The S239 plan"
 
@@ -22,6 +22,7 @@ replayed. It was dry, so the rain mark is hardly tested. **Two ordinary restarts
 **Published 12-27:** `main`, the GitHub release, Docker Hub `:v2.10.0`, `influx-v0.20+ws.5`, `loopjson-v1.2.1`. **`:latest` moved 12-28** (owner's yes),
 after a clean first night. S257 re-read prod at 10:14 PM ET 12-28: 1,907 records since the deploy, none missing.
 **On `dev` for the next release (S257):** no internal numbers in log lines, and a US default config. Bump `loop_json_writer.py` then (its bytes changed, still 1.2.1).
+**S258 (DEC-0279):** `docs/README.md` lists every page by reader; a new page in `docs/` gets a line there. The full decisions are three files by hundreds.
 **DEC-0266:** the Heltec board is a second way in, supported once its WeeWX half (§11 Part A) passes on any always-on computer.
 Our misses are 56% on channels 38 and 40, not weak signal; the V4L missed the same. Our two extensions pass against a simulated Heltec board (DEC-0270; not Part A).
 **Released 12-26, not in the image or prod:** `readingqc-v1.0.0` (S249) and `loopmqtt-v1.0.0` (S251, DEC-0275). The other two MQTT
@@ -59,7 +60,7 @@ The crcstats line is lowercase, so `grep CRC` is a false zero. Gap check: `grep 
 keep the `Added record 2026-…` stamps, flag steps over 90 s. A past day's log is
 `<tenant root>/logs/weewx.log.YYYY-MM-DD`; `marvinctl grep` takes one token and an absolute path.
 
-In prod since 12-27: the loop writer 1.2.1 (sha `632e290c…`) and `influx.py` `0.20+ws.5` (sha `f2fdd2ef…`). **Next DEC: DEC-0279. Next ERR: ERR-0016.**
+In prod since 12-27: the loop writer 1.2.1 (sha `632e290c…`) and `influx.py` `0.20+ws.5` (sha `f2fdd2ef…`). **Next DEC: DEC-0280. Next ERR: ERR-0016.**
 
 **V4L (S202):** a Blog V4L; only librtlsdr v2.0.3 drives it; ~98% since the antenna was raised (11-26).
 Findings: `docs/RTLSDR-V4-AND-PINNING.md`.
@@ -100,14 +101,14 @@ does not release a commit or merge: the owner answers in that session's own wind
 8. **Sensor box (ops#524 + ops#110): back burner** (owner, 12-13) until a station is in hand and a host has agreed;
    ops#110 stays a Jan to Feb 2027 design round. ops#465 B5 waits on the owner's free time.
 
-## Current state (S257)
+## Current state (S258)
 
 | Thing | State |
 |---|---|
 | Prod | marvin, `v2.10.0` since 2026-12-27 2:27 PM ET, weewx 5.6.0, gain 372, `debug_rtld = 1`. Writer 1.2.1, `influx.py` ws.5 |
 | InfluxDB / monitor | `weewx-influxdb.service`; monitor sha `78341c1b…`, restarted 12-27, `REMEDY_MODE=none` |
 | Reception | 99.9% mean at USB `5-1` |
-| `main`/`dev` | `main` = v2.10.0 (`prod-baseline-20261227`, tag `v2.10.0`); `dev` = `main` plus the closeout docs |
+| `main`/`dev` | `main` = v2.10.0 (`prod-baseline-20261227`, tag `v2.10.0`); `dev` = `main` plus S257 and docs |
 | Docker Hub | `:latest` = `:v2.10.0` = `276cb350…` (12-28), its `-amd64` = prod (`c93379e3…`) |
 | Trackers | repo: #514, #584, #673 (new user installing) · ops: #576, #524, #470, #465, #110 |
 
@@ -126,4 +127,4 @@ S239: Sonnet for routine work; a design call moves up (the plan's design session
 §1 any tool's zero/green · §2 any PR, merge or handoff write · §3 NAS, marvin or campaign · §4
 judging live, dead or shipped.
 
-_Last updated: 2026-12-28 (S257)._
+_Last updated: 2026-12-29 (S258)._

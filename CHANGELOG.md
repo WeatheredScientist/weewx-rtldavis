@@ -6,6 +6,13 @@ under [Pre-S16].
 
 ---
 
+## [S258] — 2026-12-29 — Public docs sorted by reader; two history files split (DEC-0279). No code or prod change
+
+- `docs/README.md` lists every page under using it, contributing, or maintainer's records, and the README links it. The internal records stay in this repo.
+- The full decisions are three files by hundreds and the changelog archive two, so GitHub can show them. The text is unchanged, and the old paths point to the new files.
+- README: two troubleshooting tips and the build section matched an older setup. `docs/ROADMAP.md`: the date v2.10.0 went into prod.
+- `CLAUDE.md` (#747, ops#587): in a coordinated run, child sessions do not prompt the owner and do not merge.
+
 ## [S257] — 2026-12-28 — Text users see: no internal numbers in logs, a US default config. For the next release; no prod change
 
 - The log lines of the driver, `dewpoint_service.py`, `loop_json_writer.py`, `pressure_service.py` and `seed_config.py` no longer carry decision, erratum or issue numbers. 1,098 lines of the driver's recorded test output changed, and only by the number.
@@ -37,12 +44,3 @@ under [Pre-S16].
 - A restart test that failed when it ran within half a millisecond is fixed, and `docs/RESTART-REFILL-DESIGN.md` §10 says how each prod mark is read. Both come from PR 741, a second session's draft of the same release.
 - The image build tries its two source downloads again for about a minute. GitHub answered 503 four times on 12-27, and each one failed a build.
 - The decoder's CPU on v2.9.0, for DEC-0267's mark: 1.63% of one core over 20 hours.
-
-## [S255] — 2026-12-27 — A restart keeps its records: DEC-0276 built (DEC-0277). For the next release; no prod change
-
-- The driver keeps the last ten minutes of raw frames in a file (`[Rtldavis] frame_log`, on by default). After a restart WeeWX gets the ones it had not archived, and rain in a gap of up to an hour is counted.
-- An eighth decoder patch: a new decoder starts on the station's schedule instead of waiting up to 153 s for it.
-- `tini` is process 1 in the image, so a stop signal ends the container. `scripts/stop_image.sh` proves it in CI.
-- Real WeeWX 5.0.0 and 5.6.0, killed 18 times in 51 minutes: no record missing or doubled. 479 cuts of 8 logged days: the same records and the same rain.
-- The driver loads on WeeWX 5.0.0 again; it had not since `windGust10` got its archive column.
-- Not tested: anything on the real stick.

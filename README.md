@@ -175,9 +175,9 @@ driver, permissions and the radio, and names the row of the
 - **No data.** Check that `dvb_usb_rtl28xxu` isn't loaded (`lsmod`), the antenna is vertical, and
   the dongle sits on a 1–3 m USB extension, away from the computer. Gain is the `-gain` value on
   the `cmd` line in `[Rtldavis]`, in tenths of a dB.
-- **`weewx.conf` not found, container restarting.** Step 3 was skipped.
-- **Permission denied opening the dongle.** The udev rule (step 2) didn't apply. Re-plug the
-  dongle.
+- **`weewx.conf` not found.** The first start writes it: run step 3 from the `weewx` folder.
+- **Permission denied opening the dongle.** The udev rule from step 1 didn't apply. Run
+  `host-setup.sh` again, then re-plug the dongle.
 - **HTTP 429 from a service.** Raise that service's `post_interval`.
 - **Switching containers.** Only one process can hold the dongle. `docker kill` the old container
   before starting the new one.
@@ -189,15 +189,18 @@ git clone https://github.com/WeatheredScientist/weewx-rtldavis && cd weewx-rtlda
 ```
 
 The build fetches the decoder source from
-[weewx-contrib/weewx-rtldavis](https://github.com/weewx-contrib/weewx-rtldavis) and applies
-[patch/rtldavis-dupgate.patch](patch/rtldavis-dupgate.patch). If upstream's source has moved so the
-patch no longer applies, the build fails rather than shipping an unpatched decoder.
+[weewx-contrib/weewx-rtldavis](https://github.com/weewx-contrib/weewx-rtldavis) and applies this
+project's decoder patches from [patch/](patch). If upstream's source has moved so that one no longer
+applies, the build fails rather than shipping an unpatched decoder.
 
-## Contributing
+## Documentation and contributing
+
+[docs/README.md](docs/README.md) lists every page, sorted by who it is for. The repository also holds
+the maintainer's operating records (`BOOT.md`, `docs/DECISIONS.md`, `ops/`). You don't need any of
+them to run the image.
 
 Issues and pull requests are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md) and
-[SECURITY.md](SECURITY.md). The repository also holds the maintainer's operating records
-(`BOOT.md`, `docs/DECISIONS.md`, `ops/`). You don't need any of them to run the image.
+[SECURITY.md](SECURITY.md).
 
 ## Credits
 
