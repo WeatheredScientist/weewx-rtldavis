@@ -520,11 +520,11 @@ class LoopJsonWriter(StdService):
                     # None while calm (no direction exists without wind), so
                     # any >= TTL calm stretch expires windDir by design --
                     # a healthy sensor correctly omitting, not a fault.
-                    # windDir expiry with nonzero windSpeed stays a WARNING.
+                    # windDir expiry with nonzero windSpeed stays a WARNING (#74).
                     self._expired_calm.add(out_key)
                     log.debug('LoopJsonWriter: windDir expired after %.0f s '
                               '(TTL %d s) during calm (windSpeed 0.0) — '
-                              'no direction exists without wind (#74)'
+                              'no direction exists without wind'
                               % (age, self._ttl(out_key)))
                 else:
                     log.warning('LoopJsonWriter: %s expired after %.0f s (TTL %d s) — '

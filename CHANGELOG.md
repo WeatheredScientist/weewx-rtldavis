@@ -6,6 +6,18 @@ under [Pre-S16].
 
 ---
 
+## [S257] — 2026-12-28 — Text users see: no internal numbers in logs, a US default config. For the next release; no prod change
+
+- The log lines of the driver, `dewpoint_service.py`, `loop_json_writer.py`, `pressure_service.py` and `seed_config.py` no longer carry decision, erratum or issue numbers. 1,098 lines of the driver's recorded test output changed, and only by the number.
+- The driver's default config (what `weectl` writes) has the image's decoder path, the US band and a 0.01 inch bucket. The built-in values for a setting left out stay EU and 0.2 mm, and the Docker image's own config does not change.
+- `tests/test_runtime_text.py` keeps the numbers out. `ops/garbage_gap_corr.py` told a station gust by "DEC-0245" in the line; it now reads "bad station reading", which old logs have too.
+- Prod check, 10:14 PM ET: 1,907 records since the v2.10.0 deploy, none missing or doubled, no driver error.
+
+## [S256] — 2026-12-28 — `:latest` is v2.10.0
+
+- Moved with `scripts/move_latest.sh v2.10.0 --apply` (`276cb350…`, amd64 and arm64) after prod's first night: from 2:28 PM ET 12-27 to 8:41 AM ET 12-28, 1,094 records, none missing or doubled, no driver error or warning, no unplanned restart.
+- The miss log named all 14 misses of that night (about 0.06% of packets): 13 "overlap", 1 "garbled". Too few to judge DEC-0267; its week is read from 01-03.
+
 ## [S256] — 2026-12-27 — v2.10.0 published
 
 - PR 744 promoted `dev` to `main` (`f992459`). Tags `prod-baseline-20261227` and `v2.10.0`, the GitHub release, and Docker Hub `:v2.10.0` = `276cb350…` (amd64 = prod's image, arm64 from CI). Extension releases `influx-v0.20+ws.5` and `loopjson-v1.2.1`.
@@ -34,10 +46,3 @@ under [Pre-S16].
 - Real WeeWX 5.0.0 and 5.6.0, killed 18 times in 51 minutes: no record missing or doubled. 479 cuts of 8 logged days: the same records and the same rain.
 - The driver loads on WeeWX 5.0.0 again; it had not since `windGust10` got its archive column.
 - Not tested: anything on the real stick.
-
-## [S254] — 2026-12-26 — The records a restart loses: design (DEC-0276). No code or prod change
-
-- 31 days of prod logs: 18 restarts lost 75 one-minute records. A new decoder waits up to 143 s for the station, WeeWX drops its unfinished minute, and rain in the gap is never counted.
-- The station's last frame predicts its channel without an error for at least two hours, so the decoder does not have to wait. Modeled: 15 records lost in ordinary restarts become 0.
-- Found: WeeWX in our container ignores a stop signal and starts a new decoder. `tini` in the next image.
-- The roadmap check, two sessions late: three lines moved, one added.

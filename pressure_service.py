@@ -133,10 +133,10 @@ class DavisPressureFetcher(StdService):
                                  sea_level, absolute)
                     else:
                         log.info("DavisPressureFetcher: got pressure %.3f", sea_level)
-                        if not self._warned_no_absolute:
+                        if not self._warned_no_absolute:      # DEC-0209
                             self._warned_no_absolute = True
                             log.warning("DavisPressureFetcher: no bar_absolute in the barometer "
-                                        "record; pressure stays weewx-derived (DEC-0209)")
+                                        "record; pressure stays weewx-derived")
                     return
             log.warning("DavisPressureFetcher: no pressure found in response")
         except Exception as e:

@@ -42,7 +42,9 @@ from conftest import DEFAULT_CHANNELS, make_driver
 # Changed again in S246 (DEC-0267): the label at the end of the STALL DIAGNOSIS line and the
 # two DATA DROUGHT lines comes from Go's rx_stats line, which this stream does not hold;
 # nothing else moved.
-EXPECTED_SHA256 = "c9a86a03548b8c7f06415cc7a710cd125f45456c7c5ebf1458f2efba67865a39"
+# Changed again in S257: the log lines no longer end in a decision number (1,098 lines, each
+# checked against the old output with the number removed); nothing else moved.
+EXPECTED_SHA256 = "23310469f058706d9863928bcda1b2ed21139aced87dfa6ef088f81d4f8d17b0"
 
 T0 = 1_800_000_000.0
 MSG_TYPES = [0x8, 0x8, 0xA, 0xA, 0xE, 0xE, 0x5, 0x4, 0x6, 0x9, 0x2, 0x7, 0x3, 0xC,

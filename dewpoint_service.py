@@ -150,10 +150,10 @@ class DewpointCacher(StdService):
         us = packet.get('usUnits')
         if us in _WIND_TO_MPH:
             return us
-        if not self._warned_units:
+        if not self._warned_units:                          # issue #224
             log.warning(
                 "DewpointCacher: packet has no usable usUnits (%r) — assuming US. "
-                "dewpoint/heatindex and the wind bounds are unit-sensitive (#224)",
+                "dewpoint/heatindex and the wind bounds are unit-sensitive",
                 us
             )
             self._warned_units = True
@@ -337,10 +337,11 @@ class DewpointCacher(StdService):
         units  = self._packet_units(record)
         to_mph = _WIND_TO_MPH[units]
         if rx < RXCHECK_COLLAPSE_PCT and wg * to_mph > COLLAPSE_WIND_GUST_MPH:
+            # ERR-0004, ERR-0006
             log.warning(
                 "DewpointCacher: windGust %.1f %s during a %.1f%% rxCheckPercent "
-                "collapse (baseline 60-90%% at this station) -- ERR-0004/ERR-0006 "
-                "class corrupt-frame signature, nulling wind for this interval",
+                "collapse -- looks like a corrupt frame, not weather; nulling wind "
+                "for this interval",
                 wg, _WIND_LABEL[units], rx
             )
             # Matches the exact field set the ERR-0004/ERR-0006 manual corrections

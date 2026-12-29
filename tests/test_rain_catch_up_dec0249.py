@@ -256,7 +256,7 @@ def test_catch_up_logs_once_at_info_and_the_reject_still_emails(clock, caplog):
     assert lvl_p == 'ERROR' and wm.parse_rain_glitch(reject) is not None
     assert lvl_n == 'INFO' and wm.RAIN_GLITCH_MARKER not in catch_up
     assert wm.parse_rain_glitch(catch_up) is None
-    for value in ('at 41', 'after 40', '21 tips', 'accepted 20', '130 s', 'DEC-0249'):
+    for value in ('at 41', 'after 40', '21 tips', 'accepted 20', '130 s', 'counter move confirmed'):
         assert value in catch_up
 
 
@@ -264,7 +264,7 @@ def test_recovered_reading_logs_only_the_dec0218_line(clock, caplog):
     caplog.set_level(logging.INFO)
     _run(clock, [(0, 20), (300, 40), (10, 21)])
     reject, recovered = _log(caplog)
-    assert 'DEC-0218' in recovered[1]
+    assert 'counter recovered' in recovered[1] and 'counter move confirmed' not in recovered[1]
 
 
 def test_example_stdqc_limit_fits_a_catch_up_and_stops_a_bit_6_flip():

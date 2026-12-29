@@ -1177,9 +1177,9 @@ class FrameLog(object):
 
 def log_qc_reject(key, value, reason):
     """The one reject line both QC passes write (weewx_monitor and the
-    owner's greps read it, so its text is fixed)."""
+    owner's greps read it, so the part up to the value is fixed). DEC-0029."""
     logerr("%s: rejecting implausible value %s (%s -- "
-           "RF glitch, not weather; DEC-0029)" % (key, value, reason))
+           "RF glitch, not weather)" % (key, value, reason))
 
 
 def loader(config_dict, engine):
@@ -2078,7 +2078,8 @@ class RtldavisConfigurationEditor(weewx.drivers.AbstractConfEditor):
 [Rtldavis]
     # This section is for the rtldavis sdr-rtl USB receiver.
 
-    cmd = /home/pi/work/bin/rtldavis
+    # The decoder's path. The default is where this project's Docker image has it.
+    cmd = /usr/local/bin/rtldavis
     # Options:
     # -ppm = frequency correction of rtl dongle in ppm; default = 0
     # -gain = tuner gain in tenths of Db; default = 0 means "auto gain"
@@ -2086,14 +2087,15 @@ class RtldavisConfigurationEditor(weewx.drivers.AbstractConfEditor):
     # -fc = frequency correction for all channels; default = 0
     # -u  = log undefined signals
     #
-    # The options below will autoamically be set
+    # The options below will automatically be set
     # -tf = transmitter frequencies, US, NZ or EU
     # -tr = transmitters: tr1=1,  tr2=2,  tr3=4,  tr4=8,
     #                     tr5=16, tr6=32, tr7=64, tr8=128
 
     # Radio frequency to use between USB transceiver and console: US, NZ or EU
-    # US uses 915 MHz, NZ uses 921 MHz and EU uses 868.3 MHz.  Default is EU.
-    transceiver_frequency = EU
+    # US uses 915 MHz, NZ uses 921 MHz and EU uses 868.3 MHz. Set your station's band:
+    # on the wrong one nothing is received. With this line left out, the driver uses EU.
+    transceiver_frequency = US
 
     # Used channels: 0=not present, 1-8)
     # The channel of the Vantage Vue ISS or Vantage Pro or Pro2 ISS
@@ -2107,8 +2109,8 @@ class RtldavisConfigurationEditor(weewx.drivers.AbstractConfEditor):
     leaf_soil_channel  = 0
     temp_hum_1_channel = 0
     temp_hum_2_channel = 0
-    # rain bucket type (0: 0.01 inch, 1: 0.2 mm)
-    rain_bucket_type = 1
+    # rain bucket type (0: 0.01 inch, 1: 0.2 mm). With this line left out, the driver uses 1.
+    rain_bucket_type = 0
 
     # Print debug messages
     # 0=no logging; 1=minimum logging; 2=normal logging; 3=detailed logging
@@ -2420,7 +2422,7 @@ class RtldavisDriver(weewx.drivers.AbstractDevice, weewx.engine.StdService):
             for k in nulled:
                 data[k] = None                 # null-on-rejection, DEC-0006
             logerr("frame failed %s proof -- co-rejecting same-frame "
-                   "fields: %s (DEC-0054)" %
+                   "fields: %s" %
                    (' + '.join(proofs), ', '.join(sorted(nulled))))
             if 'wind_speed' in data:
                 qc.gust_support.note(None, self._clock.monotonic())   # received, not accepted
@@ -2446,7 +2448,7 @@ class RtldavisDriver(weewx.drivers.AbstractDevice, weewx.engine.StdService):
             reason = qc.gust_support.check(data['wind_gust_10'], mono)
             if reason is not None:
                 logerr("wind_gust_10: rejecting implausible value %s (%s -- "
-                       "bad station reading, not weather; DEC-0245)" %
+                       "bad station reading, not weather)" %
                        (data['wind_gust_10'], reason))
                 data['wind_gust_10'] = None    # null-on-rejection, DEC-0006
         return False
@@ -2478,9 +2480,8 @@ class RtldavisDriver(weewx.drivers.AbstractDevice, weewx.engine.StdService):
             late += confirmed
             for e in dropped:
                 logerr("wind_speed: rejecting implausible value %s (%s mph raw, but the station's "
-                       "own strongest wind is %s mph raw -- damaged reading, not weather; "
-                       "DEC-0259)" % (e['wind_speed'], e['wind_speed_raw'],
-                                      data['wind_gust_10_raw']))
+                       "own strongest wind is %s mph raw -- damaged reading, not weather)" %
+                       (e['wind_speed'], e['wind_speed_raw'], data['wind_gust_10_raw']))
         for e in late:
             support.note(e['wind_speed'], now)
             if e['lone']:
@@ -2490,7 +2491,7 @@ class RtldavisDriver(weewx.drivers.AbstractDevice, weewx.engine.StdService):
     @staticmethod
     def _log_lone_spike(entry):
         loginf("wind_speed: lone spike of %.0f mph published; the readings on both sides are "
-               "under %d%% of it (a gust, or a bad station reading; DEC-0259)" %
+               "under %d%% of it (a gust, or a bad station reading)" %
                (entry['wind_speed'] / MPH_TO_MPS, WIND_HOLD_SHARE * 100))
 
     def _late_wind_packets(self):
@@ -2519,7 +2520,7 @@ class RtldavisDriver(weewx.drivers.AbstractDevice, weewx.engine.StdService):
                 # frame's delta; resyncing to garbage would swallow or
                 # invent them.
                 logerr("rain: skipping counter from co-rejected frame "
-                       "last=%s new=%s (DEC-0054)" %
+                       "last=%s new=%s" %
                        (self.last_rain_count, data['rain_count']))
                 packet['rain'] = None               # null-on-rejection, DEC-0006
             else:
@@ -2536,21 +2537,21 @@ class RtldavisDriver(weewx.drivers.AbstractDevice, weewx.engine.StdService):
                     if catch_up is not None:
                         tips = catch_up
                         loginf("rain: counter move confirmed at %s after %s; booked %s tips "
-                               "since last accepted %s, %.0f s ago (DEC-0249)" %
+                               "since last accepted %s, %.0f s ago" %
                                (data['rain_count'], prev, tips, anchor, elapsed))
                 self.last_rain_count = data['rain_count']   # always resync, even on reject
                 self.last_rain_time = mono
-                if tips is None:
+                if tips is None:                            # DEC-0021
                     logerr("rain: rejecting implausible counter delta last=%s new=%s "
-                           "(RF glitch, not rain -- DEC-0021)" %
+                           "(RF glitch, not rain)" %
                            (prev, data['rain_count']))
                     packet['rain'] = None               # null-on-rejection, DEC-0006
                 else:
                     self.last_accepted_rain_count = data['rain_count']
                     self.last_accepted_rain_time = mono
-                    if recovered:
+                    if recovered:                           # DEC-0218
                         loginf("rain: counter recovered to %s after rejected %s; "
-                               "booked %s tips against last accepted %s (DEC-0218)" %
+                               "booked %s tips against last accepted %s" %
                                (data['rain_count'], prev, tips, anchor))
                     packet['rain'] = float(tips) * self.rain_per_tip
                 if DEBUG_RAIN:
