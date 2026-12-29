@@ -261,5 +261,5 @@ def test_the_log_line_is_not_a_rain_alert(monkeypatch):
     import weewx_monitor
     _, errors = _judge(_wind(T0, FULL), 117)
     line = '2026-12-21 12:00:00,000 user.rtldavis ERROR ' + errors[0]
-    assert 'wind_gust_10: rejecting implausible value' in line and 'DEC-0245' in line
+    assert 'wind_gust_10: rejecting implausible value' in line
     assert weewx_monitor.parse_rain_glitch(line) is None

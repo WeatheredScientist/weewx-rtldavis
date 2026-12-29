@@ -26,6 +26,8 @@ def test_a_station_gust_reject_is_not_a_frame_rejection(tmp_path):
     _, errors = _judge(_wind(T0, FULL), 117)
     assert len(errors) == 1 and 'rejecting' in errors[0]
     assert _parse(tmp_path, errors) == []
+    # A log from v2.10.0 or older ends the same line with the decision's number.
+    assert _parse(tmp_path, [errors[0][:-1] + '; DEC-0245)']) == []
 
 
 def test_every_frame_rejection_still_counts(tmp_path):
@@ -34,6 +36,8 @@ def test_every_frame_rejection_still_counts(tmp_path):
         'RF glitch, not weather; DEC-0029)',
         'wind_gust_10: rejecting implausible value 95.0 (out of sensor range 0..89.4 -- '
         'RF glitch, not weather; DEC-0029)',
+        'wind_gust_10: rejecting implausible value 95.0 (out of sensor range 0..89.4 -- '
+        'RF glitch, not weather)',
         'unknown message type 0xb',
     ]
     assert _parse(tmp_path, frames) == frames

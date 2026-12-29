@@ -55,8 +55,8 @@ import sys
 
 LINE = re.compile(r"^(\S+) (\S+),\d+ (\S+) (\w+) (.*)$")
 # The gust check's reject line (#584): a bad reading taken on the station, in a frame that was
-# received correctly. A bounds reject of the same field carries DEC-0029 and still counts.
-STATION_GUST = "DEC-0245"
+# received correctly. A bounds reject of the same field says "RF glitch" and still counts.
+STATION_GUST = "bad station reading"
 RECORD = re.compile(r"Added record (\S+ \S+) ")
 
 

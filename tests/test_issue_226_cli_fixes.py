@@ -37,7 +37,7 @@ def test_default_stanza_has_no_literal_options_token():
     cmd_line = next(line for line in stanza.splitlines()
                     if line.strip().startswith("cmd"))
     assert "[options]" not in cmd_line
-    assert cmd_line.strip() == "cmd = /home/pi/work/bin/rtldavis"
+    assert cmd_line.strip() == "cmd = /usr/local/bin/rtldavis"
 
 
 # ── Item 2: shlex.split, not cmd.split(' ') ────────────────────────────────
