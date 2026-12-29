@@ -195,7 +195,7 @@ Freeze rate and hours: ROADMAP's P0 freeze row (`ops/freeze_baseline.py`, `ops/s
   **S231 (2026-12-21):** partly done since (the `or True` assertion, the `Dockerfile` version claim,
   repo topics). **S252 (2026-12-26):** the docstrings, the monitor's text and the issue templates are done.
   **S257 (2026-12-28):** so are the driver's `default_stanza` and the internal IDs in log lines; `tests/test_runtime_text.py` keeps them out.
-  **S258 (2026-12-29):** Session C is done (DEC-0279): the records stay here, with an index in `docs/README.md`.
+  **S258 (2026-12-29):** Session C is done (DEC-0279): the records stay here, with an index in `docs/README.md`. GitHub does format the 1 MB file.
 
 - Windows/macOS FHSS investigation (Docker Desktop USB passthrough findings for the README).
 - ESP32 secondary sensor node — lightning (AS3935), pressure (BMP390), air quality (SEN55);

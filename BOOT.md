@@ -22,7 +22,7 @@ replayed. It was dry, so the rain mark is hardly tested. **Two ordinary restarts
 **Published 12-27:** `main`, the GitHub release, Docker Hub `:v2.10.0`, `influx-v0.20+ws.5`, `loopjson-v1.2.1`. **`:latest` moved 12-28** (owner's yes),
 after a clean first night. S257 re-read prod at 10:14 PM ET 12-28: 1,907 records since the deploy, none missing.
 **On `dev` for the next release (S257):** no internal numbers in log lines, and a US default config. Bump `loop_json_writer.py` then (its bytes changed, still 1.2.1).
-**S258 (DEC-0279):** `docs/README.md` lists every page by reader; a new page in `docs/` gets a line there. The full decisions are three files by hundreds.
+**S258 (DEC-0279):** `docs/README.md` lists every page by reader; a new page in `docs/` gets a line there.
 **DEC-0266:** the Heltec board is a second way in, supported once its WeeWX half (§11 Part A) passes on any always-on computer.
 Our misses are 56% on channels 38 and 40, not weak signal; the V4L missed the same. Our two extensions pass against a simulated Heltec board (DEC-0270; not Part A).
 **Released 12-26, not in the image or prod:** `readingqc-v1.0.0` (S249) and `loopmqtt-v1.0.0` (S251, DEC-0275). The other two MQTT

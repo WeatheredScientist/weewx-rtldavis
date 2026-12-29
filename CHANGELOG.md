@@ -6,10 +6,9 @@ under [Pre-S16].
 
 ---
 
-## [S258] — 2026-12-29 — Public docs sorted by reader; two history files split (DEC-0279). No code or prod change
+## [S258] — 2026-12-29 — Public docs sorted by reader (DEC-0279). No code or prod change
 
 - `docs/README.md` lists every page under using it, contributing, or maintainer's records, and the README links it. The internal records stay in this repo.
-- The full decisions are three files by hundreds and the changelog archive two, so GitHub can show them. The text is unchanged, and the old paths point to the new files.
 - README: two troubleshooting tips and the build section matched an older setup. `docs/ROADMAP.md`: the date v2.10.0 went into prod.
 - `CLAUDE.md` (#747, ops#587): in a coordinated run, child sessions do not prompt the owner and do not merge.
 

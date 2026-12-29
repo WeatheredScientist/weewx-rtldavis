@@ -2,7 +2,7 @@
 
 **Always-load, tier 1.** Durable facts; what changes more than quarterly belongs in `BOOT.md`. A row
 holds the current value and at most one "before it"; a release replaces the value, never prepends
-(DEC-0231). History: the DEC bodies, and `docs/CHANGELOG-ARCHIVE-S100-ON.md` [S194b] for the pre-diet rows.
+(DEC-0231). History: the DEC bodies, and `CHANGELOG-ARCHIVE.md` [S194b] for the pre-diet rows.
 
 > **Self-sufficient by design (DEC-0063).** This repo is public, `eaglehunt-ops` private: the ops
 > `CONSTANTS.md` is an owner-only supplement, never a prerequisite, never quoted here.

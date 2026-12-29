@@ -10,7 +10,7 @@ channel designed to reach a human independent of weewx_monitor.py itself.
 
 influx.py's post_request() already does this correctly; weewx_monitor.py and
 rx_experiment.sh simply never got the same fix. Found by the S91 full-repo
-security audit; see docs/DECISIONS-0100-0199.md, DEC-0101. rx_experiment.sh and its
+security audit; see docs/DECISIONS-FULL.md DEC-0101. rx_experiment.sh and its
 starttls check moved to ARCHIVE/rx-campaign/ with the apparatus (DEC-0250).
 """
 import ast

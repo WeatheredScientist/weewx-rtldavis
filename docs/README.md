@@ -31,10 +31,10 @@ followed. Code comments cite them by number: `DEC-0123` is a decision and `ERR-0
 
 | Record | What it holds |
 |---|---|
-| [Decisions](DECISIONS.md) | One row per decision. Full texts: [1 to 99](DECISIONS-0001-0099.md), [100 to 199](DECISIONS-0100-0199.md), [200 on](DECISIONS-0200-0299.md) |
+| [Decisions](DECISIONS.md) | One row per decision. The [full texts](DECISIONS-FULL.md) are one large file |
 | [Data errata](DATA_ERRATA.md) | Wrong readings that were found in this station's data, and how each was corrected |
 | [Roadmap](ROADMAP.md), [closed items](ROADMAP-ARCHIVE.md) and [backlog](../BACKLOG.md) | What is planned, done and parked |
-| [Changelog](../CHANGELOG.md), older: [S100 on](CHANGELOG-ARCHIVE-S100-ON.md), [up to S99](CHANGELOG-ARCHIVE-TO-S99.md) | What each work session changed. For what a version changes, read the [release notes](https://github.com/WeatheredScientist/weewx-rtldavis/releases) |
+| [Changelog](../CHANGELOG.md) and [older entries](../CHANGELOG-ARCHIVE.md) | What each work session changed. For what a version changes, read the [release notes](https://github.com/WeatheredScientist/weewx-rtldavis/releases) |
 | [Gotchas](GOTCHAS.md) | Traps that cost time once |
 | [Upstream threads](UPSTREAM-THREADS.md) | Open conversations with the projects this one builds on |
 

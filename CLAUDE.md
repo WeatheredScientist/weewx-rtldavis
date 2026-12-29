@@ -132,11 +132,11 @@ gone stale on two values: the reception baseline and the driver-vs-config layer 
      `ARCHIVE/` or as a `MANIFEST.md` row — *not* a bigger cap. Don't strand the handoff in private
      memory; it lives here so it's visible on GitHub.
   3. **CHANGELOG.md entry** — one line for what landed. Roll entries beyond ~3 sessions to
-     the top of `docs/CHANGELOG-ARCHIVE-S100-ON.md` verbatim. **Move text, never delete or rewrite history** — and because
+     `CHANGELOG-ARCHIVE.md` verbatim. **Move text, never delete or rewrite history** — and because
      this repo is public, run `scripts/check_secrets.sh` over anything a doc move rehomes.
      Update `MANIFEST.md` if the session added or retired an artifact.
   4. **Decision-log row** — if a design call was made this session, full body in
-     `docs/DECISIONS-0200-0299.md` + index row in `DECISIONS.md`, same session, not deferred.
+     `DECISIONS-FULL.md` + index row in `DECISIONS.md`, same session, not deferred.
   5. **ROADMAP.md reconciliation** (DEC-0057) — if a DEC logged in step 4 ships, closes, or
      reprioritizes a line item on `docs/ROADMAP.md`, update that line now, same session, not
      deferred. `docs/ROADMAP.md` also carries its own tripwire (a next-check-due session number

@@ -191,7 +191,7 @@ alone did not catch.
   basing the new worktree on `main`'s tip rather than the spawning session's branch or `dev` — a
   second-order trap for whichever fix path is taken here.
 - **Two same-session PRs that both insert a new row at the same anchor line in a shared index doc
-  (`docs/DECISIONS.md` and its full texts) conflict on `update-branch`, not on open** (S126) — each
+  (`docs/DECISIONS.md`/`DECISIONS-FULL.md`) conflict on `update-branch`, not on open** (S126) — each
   branch diffed cleanly against `dev` alone, but merging one first makes the second's insertion point
   ambiguous. Resolve by keeping both entries, ordered by DEC number, not by picking one side.
 - **`gh pr merge` is advisory-allowed here only as a bare, standalone command** (S126) — the same
