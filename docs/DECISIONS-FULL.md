@@ -15326,3 +15326,25 @@ What the uploader does when InfluxDB does not answer (#727). Three tries and a d
 - **Logging off first, then the deploy:** simpler to think about, one more restart that loses one to three records, and no test in return.
 - **Logging on for all three judged restarts:** the archive, the frame file and the driver's `replay:` and `resume:` lines are enough to judge them, and logging writes 29 MB a day.
 - **Only a warning in the rollback steps:** users change image tags too, and would not read ours.
+
+## DEC-0279 — The internal records stay in this public repo, with an index of every page by reader (S258)
+
+**Status:** Accepted (S258, owner's yes in chat to a six-part proposal; its file split was dropped, below) · **Date:** 2026-12-29 (S258, Opus 5.6) · **Prompted by:** the last open part of the S112 public-maturity audit (Session C in `BACKLOG.md`) · **Applies:** DEC-0012, DEC-0213
+
+### Decision
+
+1. **The records stay here.** `BOOT.md`, `CONSTANTS.md`, `MANIFEST.md`, the decisions, the errata and the rest do not move to the private ops repo.
+2. **`docs/README.md` sorts every page by reader:** using it, contributing, maintainer's records. The README links it. A new page in `docs/` gets a line there.
+3. **The tier labels keep their names and lose the model names in their descriptions.** The wiki, on but empty, goes off; the homepage link points to Docker Hub.
+
+### Evidence
+
+- The records have been public for months and are permanent in history. A search of all 388 tracked files for the private identifier list found none, with a positive control.
+- Shipped code, tests and scripts cite 155 different decision and error numbers in 1,087 places. Moving the texts would leave outside readers with numbers that lead nowhere.
+
+### Alternatives considered
+
+- **Move the records to the private repo:** little privacy gained, since history keeps them, and it breaks the citations and the ops checks that read `BOOT.md` and `MANIFEST.md` here.
+- **Split `DECISIONS-FULL.md` (1.07 MB) and `CHANGELOG-ARCHIVE.md` (679 KB):** proposed, approved, built and taken out before the merge. The reason was that GitHub does not format files that big. It does: both show formatted in a browser. The downloaded page only lacks the formatted text, which the browser fetches afterwards. The S112 audit had made the same claim.
+- **Move `BOOT.md`, `CONSTANTS.md` and `MANIFEST.md` into a subfolder:** the ops checks look for them at the top level.
+- **Move `BACKLOG.md`:** 161 mentions in 20 files to update, for one line less in the file list.

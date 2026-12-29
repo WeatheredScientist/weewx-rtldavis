@@ -117,10 +117,9 @@ Freeze rate and hours: ROADMAP's P0 freeze row (`ops/freeze_baseline.py`, `ops/s
 
 ## Needs a check / housekeeping (moved from STATUS.md, S60)
 
-- **AcuRite listen with `rtl_433` (S202, ops#440, owner's ask, in progress with heartofgold):** the
-  neighbor's AcuRite station (a 433 MHz sensor, decoded by `rtl_433`, not our Davis decoder) from
-  the NAS with the V4L, in 15-minute listens that write JSON, attributed by comparing readings with
-  the station's Weather Underground page. **First listens (11-14, 9:10:53 to 11:02:19 AM ET) decoded
+- **AcuRite listen with `rtl_433` (S202, ops#440, owner's ask, in progress with heartofgold):** an
+  AcuRite station (a 433 MHz sensor, decoded by `rtl_433`, not our Davis decoder) from
+  the NAS with the V4L, in 15-minute listens that write JSON. **First listens (11-14, 9:10:53 to 11:02:19 AM ET) decoded
   nothing: not hearable from the basement; retry only from a better position.** One stick, so each listen kills `weewx-v4ltest` and
   restarts it (gaps reported on the issue; none during the pre-registered run). Image:
   `v2.4.0-v4l-rtl433-test`. Range is the open question; the V4L's dipole is set for 433 MHz for a
@@ -196,6 +195,7 @@ Freeze rate and hours: ROADMAP's P0 freeze row (`ops/freeze_baseline.py`, `ops/s
   **S231 (2026-12-21):** partly done since (the `or True` assertion, the `Dockerfile` version claim,
   repo topics). **S252 (2026-12-26):** the docstrings, the monitor's text and the issue templates are done.
   **S257 (2026-12-28):** so are the driver's `default_stanza` and the internal IDs in log lines; `tests/test_runtime_text.py` keeps them out.
+  **S258 (2026-12-29):** Session C is done (DEC-0279): the records stay here, with an index in `docs/README.md`. GitHub does format the 1 MB file.
 
 - Windows/macOS FHSS investigation (Docker Desktop USB passthrough findings for the README).
 - ESP32 secondary sensor node — lightning (AS3935), pressure (BMP390), air quality (SEN55);
