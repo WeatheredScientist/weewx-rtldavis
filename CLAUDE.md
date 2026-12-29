@@ -45,6 +45,9 @@ guess.
   all its required checks pass. **Ask before every push** (the repo is public), and before a promotion to
   `main`, a release, a Docker Hub change or a deploy. One question may cover "push, open the PR and merge
   when green" (owner, 2026-12-23, OPS-DEC-0308, ops#570).
+- **In a coordinated run** (two or more child sessions; `eaglehunt-ops/COORDINATOR-SOP.md`, OPS-DEC-0319), a child
+  session does not prompt the owner and does not merge: it reports to the coordinator, which does both. Exception: a
+  lane the owner chooses to work in directly. No guard enforces this, so each child's brief says it too.
 - **Discuss design before coding.** No production code until the approach is agreed (PRINCIPLES §8).
 - **No-Rewrite Rule** (DEC-0014): no subsystem rewrite without documented cause, an alternative, a
   migration plan, a DEC entry, and explicit approval. Favor incremental change.
