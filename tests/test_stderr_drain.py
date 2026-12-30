@@ -133,12 +133,12 @@ def test_get_stderr_budgets_remaining_time_not_a_fresh_10s(monkeypatch):
     exhaustion (rtldavis.py ~1457-1479), so this doubled how late those
     checks could fire.
 
-    time.time() sequence: 0 (start_time), 9 (1st budget check -- 9s
+    time.monotonic() sequence: 0 (start_time), 9 (1st budget check -- 9s
     elapsed, 1s left), 10+ (2nd check -- budget exhausted, loop exits).
     Pre-fix, the recorded timeout is always the hardcoded 10, ignoring the
     1s actually left. Post-fix, it's budgeted down to 1."""
     times = iter(itertools.chain([0, 9], itertools.repeat(10)))
-    monkeypatch.setattr(time, "time", lambda: next(times))
+    monkeypatch.setattr(time, "monotonic", lambda: next(times))
     mgr = ProcManager()
     mgr._process = _LiveProcess()
     fake_q = _RecordingEmptyQueue()

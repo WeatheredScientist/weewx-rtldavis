@@ -90,7 +90,7 @@ class _Mgr:
 
 def _stall(monkeypatch, lines, tail=()):
     clock, logged = [1000000], []
-    monkeypatch.setattr(rtldavis.time, "time", lambda: clock[0])
+    monkeypatch.setattr(rtldavis.time, "monotonic", lambda: clock[0])
     monkeypatch.setattr(rtldavis, "logerr", logged.append)
     d = make_driver()
     d._stderr_sample_count, d._hotswap_path, d.tr_count = 0, None, 1

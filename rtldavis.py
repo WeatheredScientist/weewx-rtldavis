@@ -184,6 +184,9 @@
 #               sequence (RTLDAVIS_RESUME) instead of waiting for it.
 #   2026-12-27  ws.15 -> ws.16 for the v2.10.0 release. DEC-0278: rain that another driver
 #               recorded after the file's last frame is not counted a second time.
+#   2026-12-30  DEC-0280: the waits for a silent decoder run on the monotonic clock. A
+#               Raspberry Pi sets its clock minutes forward after a boot, which was taken
+#               for a stall.
 #
 #   Full narrative, rationale and upstreaming status: CHANGES-FROM-UPSTREAM.md.
 #   Some of these fixes are offered upstream; this fork ships them in the meantime.
@@ -1850,7 +1853,7 @@ class ProcManager():
         # will occur regularly, sometimes of more than a minute.
         # Therefor a maximum run-time of get_stderr of 10 seconds
         # is invoked to let genLoopPackets process the yielded lines.
-        start_time = int(time.time())
+        start_time = time.monotonic()
         while self.running():
             # Budget the blocking get() to what's left of the 10s cap, not a
             # fresh 10s every call (issue #219): the while guard above was
@@ -1858,7 +1861,7 @@ class ProcManager():
             # 10s boundary let the old hardcoded get(True, 10) block a full
             # second 10s, doubling the cap genLoopPackets' 150s stall
             # watchdog and 300s drought log rely on for their own cadence.
-            remaining = 10 - (int(time.time()) - start_time)
+            remaining = 10 - (time.monotonic() - start_time)
             if remaining <= 0:
                 break
             try:
@@ -2953,7 +2956,7 @@ class RtldavisDriver(weewx.drivers.AbstractDevice, weewx.engine.StdService):
         prev_cmd = self.cmd
         self._hop_channel = None
         loginf("HOTSWAP %s -- respawning child" % settings)
-        started = time.time()
+        started = time.monotonic()
         self._mgr.shutdown()
         try:
             self._mgr.startup(new_cmd, self.path, self.ld_library_path)
@@ -2969,20 +2972,20 @@ class RtldavisDriver(weewx.drivers.AbstractDevice, weewx.engine.StdService):
             self._mgr.startup(prev_cmd, self.path, self.ld_library_path)
             self._write_hotswap_ack(settings, "rollback: %s" % e)
             return True
-        gap = time.time() - started
+        gap = time.monotonic() - started
         loginf("HOTSWAP applied %s in %.2fs" % (settings, gap))
         self._write_hotswap_ack(settings, "applied", gap)
         return True
 
-    # Go's last rx_stats line and when it was read (DEC-0267); None until this decoder
-    # prints one.
+    # Go's last rx_stats line and when it was read, on the monotonic clock (DEC-0267);
+    # None until this decoder prints one.
     _rx_stats = None
     _rx_stats_at = 0
 
     def _note_rx_stats(self, _line):
         _rx = parse_rx_stats(_line)
         if _rx is not None:
-            self._rx_stats, self._rx_stats_at = _rx, int(time.time())
+            self._rx_stats, self._rx_stats_at = _rx, time.monotonic()
 
     def _silence_label(self, now):
         return silence_label(self._rx_stats, now - self._rx_stats_at)
@@ -3198,9 +3201,11 @@ class RtldavisDriver(weewx.drivers.AbstractDevice, weewx.engine.StdService):
         yield from self._send()     # a replay, or what the last record's end left over
         # Self-classification state (S73, ws.5): raw stderr lines and hop-only
         # packets seen since the last real DATA packet, plus drought pacing.
-        time_last_received = time_last_data = int(time.time())
+        # Every wait here is measured on the monotonic clock (DEC-0280): a host that
+        # sets its clock, as a Raspberry Pi does after each boot, has not been silent.
+        time_last_received = time_last_data = time.monotonic()
         raw_since_data = hop_since_data = 0
-        drought_logged = 0
+        drought_logged = float('-inf')
         # change the presentation of the FrequencyErrors of the transmitters
         #  each period
         periodShowOneTransm = 2*24*3600  # 2 days
@@ -3218,20 +3223,20 @@ class RtldavisDriver(weewx.drivers.AbstractDevice, weewx.engine.StdService):
             # up to ~150s, INIT_GRACE_S) and would otherwise be judged against a time_last_received
             # inherited from before the swap.
             if self._maybe_hotswap():
-                time_last_received = time_last_data = int(time.time())
+                time_last_received = time_last_data = time.monotonic()
                 raw_since_data = hop_since_data = 0
                 self._rx_stats = None
                 stall_timeout = HOTSWAP_GRACE_S
                 continue
             # the stalled timeout must be greater than the init period, so it
             # starts at INIT_GRACE_S (see there for the measured init times)
-            _now = int(time.time())
+            _now = time.monotonic()
             # Recomputed every iteration (a few integer ops -- the loop
             # already blocks up to 10s per get_stderr() call, so this is
             # not a meaningful cost) so the rotation actually happens
             # while the driver keeps running, not only across a process
             # restart.
-            rel_transm_to_store = int(((_now-(3*3600)) % (periodShowOneTransm * self.tr_count)) / periodShowOneTransm)
+            rel_transm_to_store = int(((int(time.time())-(3*3600)) % (periodShowOneTransm * self.tr_count)) / periodShowOneTransm)
             new_transm_to_store = self.stats['activeTrIds'][rel_transm_to_store]
             if new_transm_to_store != self.transm_to_store:
                 dbg_parse(1, "Number of transmitters: %s, store freqError data for transmitter with ID=%s" % (self.tr_count, new_transm_to_store))
@@ -3269,7 +3274,7 @@ class RtldavisDriver(weewx.drivers.AbstractDevice, weewx.engine.StdService):
                         payload = _frame.group(1)
                 for data in PacketFactory.create(self, lines):
                     if data:
-                        time_last_received = int(time.time())
+                        time_last_received = time.monotonic()
                         note_packet_received()    # DEC-0237
                         # The child is alive and emitting -- any post-swap
                         # grace has served its purpose (S103, DEC-0117).

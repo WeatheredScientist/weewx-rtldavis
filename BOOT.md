@@ -21,7 +21,7 @@ causes and the time gate's hole (DEC-0267 to DEC-0269), `influx.py` ws.5, the lo
 replayed. It was dry, so the rain mark is hardly tested. **Two ordinary restarts are left:** judge each by `docs/RESTART-REFILL-DESIGN.md` §10.
 **Published 12-27:** `main`, the GitHub release, Docker Hub `:v2.10.0`, `influx-v0.20+ws.5`, `loopjson-v1.2.1`. **`:latest` moved 12-28** (owner's yes),
 after a clean first night.
-**On `dev` for the next release (S257):** no internal numbers in log lines, and a US default config. Bump `loop_json_writer.py` then (its bytes changed, still 1.2.1).
+**On `dev` for the next release:** no internal numbers in log lines, a US default config (S257), and a clock jump no longer counts as a stall (DEC-0280). Bump the driver and `loop_json_writer.py` then.
 A new page in `docs/` gets a line in `docs/README.md` (DEC-0279).
 **DEC-0266:** the Heltec board is a second way in, supported once its WeeWX half (§11 Part A) passes on any always-on computer.
 Our misses are 56% on channels 38 and 40, not weak signal; the V4L missed the same. Our two extensions pass against a simulated Heltec board (DEC-0270; not Part A).
@@ -29,17 +29,16 @@ Our misses are 56% on channels 38 and 40, not weak signal; the V4L missed the sa
 extensions were not run: say nothing about them in public.
 Packet logs: marvin's `weewx.log.2026-12-23` and `.2026-12-24` (kept to about 01-22), and 12-26 1:58 PM to 12-27 2:50 PM ET. Packet logging is off.
 
-1. **The Pi 400 (`arthur`) is up and receiving** (12-30, 5:15 PM ET; v2.10.0 with the V4L, our first live radio on arm64). First records matched prod's
-   temperature. **The quick start did not pass** (55 min and our help; the bar is 30 min alone): the page is fixed, and a clean rerun is still owed.
-   Reception in its first full records: 82, 94, 98% (bar 90), antenna where it was first set down. **Next:** 60 s records, then 24 h to settle and 72 h
-   scored (`docs/PI4-TESTBED-DESIGN.md` §4); then the comparison, 9 days. Root there needs the owner's password. Drive: watch SMART 187 (167 on 12-30).
-   **Two Heltec boards are ordered** (owner, 12-25; V4.3 **R2** and **R8**, 902-928 MHz), not delivered. The R2 comes first, likely as a backup receiver for this
-   station; then the R8, compared with it (the firmware refuses the R8 today). Part A waits only for the R2. The dashboard rides it (ops#576): post there when it starts.
+1. **The Pi 400 (`arthur`) is up and receiving** (12-30; v2.10.0 with the V4L, our first live radio on arm64). **The quick start did not pass** (55 min and our help; the bar is 30 min alone): the page is fixed, and a clean rerun is still owed.
+   98% at its first spot; moved 12-30 to its lasting one: **80%, mostly weak signal**. 60 s records are on. **Next:** move the antenna until 15 min
+   average 90%, then 24 h to settle and 72 h scored (`docs/PI4-TESTBED-DESIGN.md` §4); then the comparison, 9 days. Root there needs the owner's password. Drive: watch SMART 187 (167 on 12-30).
+   **Two Heltec boards are ordered** (owner, 12-25; V4.3 **R2** and **R8**, 902-928 MHz), not delivered. The R2 comes first, likely as a backup receiver;
+   then the R8 (the firmware refuses it today). Part A waits only for the R2. The dashboard rides it (ops#576): post there when it starts.
 2. DEC-0264's live check on v2.9.0 passed 12-27: 1,445 records, none showed or hid a miss that was not its own. DEC-0265 has no live test; the watch is below.
    **From 01-03, DEC-0267's week on v2.10.0:** 90% of misses named other than "garbled", decoder CPU under 1.80% of a core (v2.9.0: 1.63%; about 11% more
    decoding work on the Mac). What channels 38 and 40 mean is fixed in advance (`docs/MISS-CAUSE-DESIGN.md` §6).
 3. `:latest` moves only by `scripts/move_latest.sh`; the stray `weewx-rtldavisatest` repo is still gone (12-25).
-4. The Foundation cleanup waits for the owner's go (ops#482).
+4. The Foundation cleanup waits for the owner (ops#482).
 
 **Lifeboat (DEC-0256) is standby:** the V4L `rehearse` ran live 12-20, and the kit was remade 12-23 for v2.8.0; `leave`, `return` and the merge
 hop have never run live. Any real use takes a fresh kit. `docs/LIFEBOAT-RUNBOOK.md` is the order.
@@ -61,7 +60,7 @@ The crcstats line is lowercase, so `grep CRC` is a false zero. Gap check: `grep 
 keep the `Added record 2026-…` stamps, flag steps over 90 s. A past day's log is
 `<tenant root>/logs/weewx.log.YYYY-MM-DD`; `marvinctl grep` takes one token and an absolute path.
 
-In prod since 12-27: the loop writer 1.2.1 (sha `632e290c…`) and `influx.py` `0.20+ws.5` (sha `f2fdd2ef…`). **Next DEC: DEC-0280. Next ERR: ERR-0016.**
+In prod since 12-27: the loop writer 1.2.1 (sha `632e290c…`) and `influx.py` `0.20+ws.5` (sha `f2fdd2ef…`). **Next DEC: DEC-0281. Next ERR: ERR-0016.**
 
 **V4L (S202):** a Blog V4L; only librtlsdr v2.0.3 drives it; ~98% since the antenna was raised (11-26).
 Findings: `docs/RTLSDR-V4-AND-PINNING.md`.
@@ -100,7 +99,7 @@ does not release a commit or merge: the owner answers in that session's own wind
    first `unhealthy` · RH fog trigger (`BACKLOG.md`) · `rejecting implausible`, `unknown message type`, loopjson `not finite`. ops#440
    cleanup at the end (`BACKLOG.md`). Carry-forwards: `BACKLOG.md`.
 8. **Sensor box (ops#524 + ops#110): back burner** (owner, 12-13) until a station is in hand and a host has agreed;
-   ops#110 stays a Jan to Feb 2027 design round. ops#465 B5 waits on the owner's free time.
+   ops#110 stays a Jan to Feb 2027 design round. ops#465: the dashboard goes on `arthur` after its scored days (post there when they end).
 
 ## Current state (S259)
 

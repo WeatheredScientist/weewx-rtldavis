@@ -25,7 +25,7 @@ def _exit_once(monkeypatch, packet=False):
 
     packet=True lets one hop packet through first, which is what resets the count."""
     clock = [1000.0]
-    monkeypatch.setattr(rtldavis.time, "time", lambda: clock[0])
+    monkeypatch.setattr(rtldavis.time, "monotonic", lambda: clock[0])
     d = _loop_driver(clock, step=1, alive_passes=3, swap_on_pass=None)
     if packet:
         monkeypatch.setattr(rtldavis.RtldavisDriver, "_cache_pending_freq_fields",
@@ -143,7 +143,7 @@ def test_a_stall_is_not_counted(monkeypatch):
     """DEC-0081's RF-dead episodes stall with the decoder alive; a restart cannot help them."""
     monkeypatch.setenv("RTLDAVIS_EXIT_AFTER", "1")
     clock = [1000.0]
-    monkeypatch.setattr(rtldavis.time, "time", lambda: clock[0])
+    monkeypatch.setattr(rtldavis.time, "monotonic", lambda: clock[0])
     d = _loop_driver(clock, step=200, alive_passes=4, swap_on_pass=None)
     with pytest.raises(rtldavis.weewx.WeeWxIOError, match="stalled"):
         _run(d)

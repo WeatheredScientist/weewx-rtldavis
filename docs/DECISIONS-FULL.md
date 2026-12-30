@@ -15348,3 +15348,30 @@ What the uploader does when InfluxDB does not answer (#727). Three tries and a d
 - **Split `DECISIONS-FULL.md` (1.07 MB) and `CHANGELOG-ARCHIVE.md` (679 KB):** proposed, approved, built and taken out before the merge. The reason was that GitHub does not format files that big. It does: both show formatted in a browser. The downloaded page only lacks the formatted text, which the browser fetches afterwards. The S112 audit had made the same claim.
 - **Move `BOOT.md`, `CONSTANTS.md` and `MANIFEST.md` into a subfolder:** the ops checks look for them at the top level.
 - **Move `BACKLOG.md`:** 161 mentions in 20 files to update, for one line less in the file list.
+
+## DEC-0280 — The driver measures silence on the monotonic clock (S259)
+
+**Status:** Accepted (S259, owner's go in chat) · **Date:** 2026-12-30 (S259, Opus 5.6) · **Prompted by:** the Pi 400's first restart after a move · **Refines:** DEC-0267
+
+### Decision
+
+1. **The waits for a silent decoder use `time.monotonic()`:** the 150 s stall and its 240 s start grace, the 300 s drought, the 10 s budget of one decoder read, the age of the last `rx_stats:` line and the hot swap's measured gap.
+2. **Times that name a moment stay on the wall clock:** packets, records, the frame file, and which transmitter's frequency error is stored.
+3. **It ships with the next release.** The driver's revision goes up then, as usual.
+
+### Evidence
+
+- 2026-12-30, Pi 400, v2.10.0: its clock started at the time of its shutdown, 5:50 PM ET. 37 s after the boot a time server answered and it jumped 210 s, to 5:54:22 PM (measured from the journal's two clocks). Two seconds later the driver logged `rtldavis process stalled` although hops were arriving; weewxd waited 60 s and started again. No decoder fault: the same stick then ran on.
+- `tests/test_stall_clock_dec0280.py` reproduces it on the old driver (5 of its 6 tests fail there), with the reverse case: a clock set back an hour hid a real stall, and made one read of the decoder wait up to an hour.
+- With a clock nobody sets, the old and the new driver give the same packets and log lines over the characterization stream (88,040 lines of snapshot, no difference).
+
+### What it does not cover
+
+- Between the boot and the time server's answer, packets carry the old time and are filed in the wrong minute. That was 37 s on the Pi, and lasts as long as there is none.
+- `rxCheckPercent` of the record in which the clock is set is still counted on the wall clock.
+- Not yet run on a Pi. The test Pi keeps v2.10.0 through its scored days.
+
+### Alternatives considered
+
+- **Ignore one step larger than some limit:** needs a guess at the limit; the monotonic clock needs none.
+- **Start the container only after the host's clock is set:** right for records too, but it is the user's system, and a Pi with no network would never start.

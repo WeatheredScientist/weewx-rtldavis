@@ -6,12 +6,14 @@ under [Pre-S16].
 
 ---
 
-## [S259] — 2026-12-30 — The Pi 400 receives the station; quick start fixed where its first real run got stuck. No prod change
+## [S259] — 2026-12-30 — The Pi 400 receives the station; quick start fixed where its first real run got stuck; a clock jump is not silence (DEC-0280). No prod change
 
 - First live radio on arm64: v2.10.0 and the V4L on a Raspberry Pi 400. The run took 55 minutes and needed help, so the quick start's 30-minute bar was not met.
 - `docs/QUICKSTART.md`: says where to type the commands, how to leave `less`, how to edit `.env` (delete the `#`), and to restart after the setup script. "Ten minutes" is now "allow an hour". README's short version points new users there.
 - `scripts/host-setup.sh` (next release): its last line asks for a restart when the TV driver would not unload or the user was just added to the `docker` group.
 - `ops/pi_first_setup.sh`: the test bed's first root step (ssh by key only, security updates, drive health).
+- DEC-0280, for the next release: a host that sets its clock is no longer taken for a silent decoder. Found on the Pi 400, which has no battery-backed clock: its clock jumped 3 min 30 s after a start, and the driver ended itself.
+- The dashboard as an optional add-on: plan on ops#465, the dashboard agrees; it waits for the Pi's reception test and the dashboard's own script.
 
 ## [S258] — 2026-12-29 — Public docs sorted by reader (DEC-0279). No code or prod change
 
