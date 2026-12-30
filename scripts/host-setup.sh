@@ -28,7 +28,7 @@ BASE_URL="https://github.com/WeatheredScientist/weewx-rtldavis/releases/download
 BLACKLIST=/etc/modprobe.d/blacklist-rtl-sdr.conf
 UDEV_RULE=/etc/udev/rules.d/60-rtl-sdr.rules
 
-dry=0; target_user=""; dir="./weewx"; from_dir=""; skip_dongle=0
+dry=0; target_user=""; dir="./weewx"; from_dir=""; skip_dongle=0; restart=0
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -105,7 +105,7 @@ else
   if command -v update-initramfs >/dev/null 2>&1; then as_root update-initramfs -u; fi
 fi
 for m in $mods; do
-  if awk '{print $1}' /proc/modules 2>/dev/null | grep -qx "$m"; then as_root modprobe -r "$m" || say "note: could not unload $m now; reboot to finish"; fi
+  if awk '{print $1}' /proc/modules 2>/dev/null | grep -qx "$m"; then as_root modprobe -r "$m" || { restart=1; say "note: could not unload $m now; a restart will finish it"; }; fi
 done
 
 # ---- 3. let the user open the dongle -----------------------------------------
@@ -142,7 +142,8 @@ else
   fi
 fi
 if getent group docker >/dev/null 2>&1 && ! id -nG "$target_user" | tr ' ' '\n' | grep -qx docker; then
-  say "adding $target_user to the docker group (log out and back in for it to apply)"
+  say "adding $target_user to the docker group (applies after a restart)"
+  restart=1
   as_root usermod -aG docker "$target_user"
 fi
 
@@ -175,5 +176,10 @@ else
 fi
 
 say ""
-say "Done. Next: edit $dir/.env (location, latitude, longitude, altitude), then:"
+if [ "$restart" = 1 ]; then
+  say "Done. Restart this computer now, before anything else:  sudo reboot"
+  say "Then edit $dir/.env (location, latitude, longitude, altitude), and:"
+else
+  say "Done. Next: edit $dir/.env (location, latitude, longitude, altitude), then:"
+fi
 say "  cd $dir && docker compose up -d"
