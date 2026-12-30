@@ -50,8 +50,9 @@ The bug fixes are offered upstream:
 
 ## Quick start
 
-Four commands, no file edited by hand. The full walkthrough, with what each step does and what to
-check, is [docs/QUICKSTART.md](docs/QUICKSTART.md).
+The short version, for people used to a Linux terminal. **New to this? Follow
+[docs/QUICKSTART.md](docs/QUICKSTART.md) instead:** it covers the same steps one at a time, with what
+to check. Run everything on the computer the dongle is plugged into.
 
 **1. Prepare the computer.** Download the script, read it, run it. It checks the dongle, stops the
 kernel's TV driver from claiming it, lets your user open it, installs Docker if you want it, and
@@ -62,12 +63,14 @@ curl -fsSLO https://github.com/WeatheredScientist/weewx-rtldavis/releases/downlo
 ```
 
 ```bash
-less host-setup.sh
+less host-setup.sh    # q closes it
 ```
 
 ```bash
 bash host-setup.sh
 ```
+
+Then restart the computer, so the TV driver lets go of the dongle and your user can run Docker.
 
 **2. Tell it where you are.** Edit `weewx/.env`: uncomment `WEEWX_LOCATION`, `WEEWX_LATITUDE`,
 `WEEWX_LONGITUDE` and `WEEWX_ALTITUDE`, and outside the US set `RTLDAVIS_BAND` to `EU` or `NZ`.

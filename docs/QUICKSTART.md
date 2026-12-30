@@ -2,8 +2,8 @@
 
 Needs image v2.3.0 or newer (DEC-0225/0227/0228).
 
-Get a Davis Vantage weather station into WeeWX with a $35 USB radio instead of the console. Ten
-minutes on a Raspberry Pi; the console, if you have one, keeps working.
+Get a Davis Vantage weather station into WeeWX with a $35 USB radio instead of the console. Allow
+an hour the first time; the console, if you have one, keeps working.
 
 ## What you need
 
@@ -21,17 +21,38 @@ minutes on a Raspberry Pi; the console, if you have one, keeps working.
   OS, a mini PC, a home server, or a NAS that runs Docker. amd64 and arm64 both work. Windows and
   macOS do not: USB through a virtual machine adds timing jitter the radio cannot follow.
 
+## Where to type the commands
+
+Every command on this page runs on the computer the dongle is plugged into, not on the laptop you
+may be reading this on. Either:
+
+- use its own keyboard and screen, and open a terminal, or
+- log in to it from another computer. Open a terminal there (Terminal on a Mac, PowerShell on
+  Windows) and run `ssh`, with your own user name and that computer's name or address:
+
+  ```bash
+  ssh yourname@raspberrypi.local
+  ```
+
+The start of the line shows where you are: `yourname@raspberrypi` means you are on the Pi. Check it
+before you paste a command. Run the commands one at a time, and wait for each to finish.
+
 ## 1. Prepare the computer
 
-Download the setup script from the release page, read it, then run it:
+Plug in the dongle. Then download the setup script from the release page. It prints nothing when it
+works:
 
 ```bash
 curl -fsSLO https://github.com/WeatheredScientist/weewx-rtldavis/releases/download/v2.10.0/host-setup.sh
 ```
 
+Read it before you run it. Space scrolls down, and **`q` closes it**:
+
 ```bash
 less host-setup.sh
 ```
+
+Run it. It may ask for your password, which does not show as you type:
 
 ```bash
 bash host-setup.sh
@@ -39,13 +60,30 @@ bash host-setup.sh
 
 It checks that the dongle is plugged in, stops the kernel's TV driver from claiming it, lets your
 user open it, installs Docker if you do not have it (it asks first), and creates the `weewx/`
-folder with a `docker-compose.yml` and a `.env` file inside. Unplug and re-plug the dongle when it
-says so. Debian, Ubuntu and Raspberry Pi OS are supported; on anything else do the two manual
-steps in [docs/DEPLOY.md](DEPLOY.md#host-preparation).
+folder with a `docker-compose.yml` and a `.env` file inside. It is finished when it prints a line
+starting with `Done`. Debian, Ubuntu and Raspberry Pi OS are supported; on anything else do the two
+manual steps in [docs/DEPLOY.md](DEPLOY.md#host-preparation).
+
+Now restart the computer, even if the script only asked you to unplug the dongle. The restart makes
+the TV driver let go of the dongle, and lets your user run Docker:
+
+```bash
+sudo reboot
+```
+
+If you were logged in with `ssh`, that disconnects you. Wait two minutes and log in again.
 
 ## 2. Tell it where you are
 
-Edit `weewx/.env`. Five lines matter:
+Open the settings file in a text editor:
+
+```bash
+nano weewx/.env
+```
+
+The script has already filled in `TZ`, your time zone. Use the arrow keys to reach the four
+`WEEWX_` lines below. **Delete the `#` at the start of each one**, because a line that starts with
+`#` is ignored, and put in your own values:
 
 ```
 TZ=America/New_York
@@ -55,9 +93,13 @@ WEEWX_LONGITUDE=-74.0
 WEEWX_ALTITUDE=120,foot
 ```
 
+Longitude is negative in the Americas. Leave the `#` on `WEEWX_DRIVER=simulator`, or you get made-up
+weather. To save and close, press Ctrl+O, Enter, then Ctrl+X.
+
 Outside the US, also set `RTLDAVIS_BAND=EU` (or `NZ`) and `RTLDAVIS_RAIN_BUCKET=1` for a 0.2 mm
-bucket. If you moved the ISS off transmitter ID 1, set `RTLDAVIS_ISS_CHANNEL`. These are read once,
-on the first start, and written into `weewx-data/weewx.conf`; edit that file for anything later.
+bucket. If you moved the ISS off transmitter ID 1, set `RTLDAVIS_ISS_CHANNEL` to its ID. Each of
+these lines needs its `#` deleted too. All of them are read once, on the first start, and written
+into `weewx-data/weewx.conf`; edit that file for anything later.
 
 **A Vantage Vue?** Set `RTLDAVIS_ANEMOMETER=vue`. Without it the driver treats the Vue's wind as a Vantage
 Pro's, which adds about 1 mph to speed above 6 mph and shifts direction by up to 7 degrees. The Vue values
@@ -70,14 +112,20 @@ existing install, set `anemometer_type = vue` in `[Rtldavis]` and restart.
 cd weewx && docker compose up -d
 ```
 
+The first time, this downloads the image, which can take a few minutes. It is done when it says
+`Started` and you can type again.
+
 The first start copies a complete `weewx.conf` into `weewx-data/` and applies your `.env`. Every
 start after that uses the file as it is.
 
 ## 4. Check it
 
 ```bash
-tail -n 30 logs/weewx.log
+tail -f logs/weewx.log
 ```
+
+This shows new lines as they arrive. Ctrl+C stops watching; the station keeps running. If it says
+there is no such file, wait 30 seconds and try again.
 
 You should see the driver line, `driver version is 0.20+ws.16 (fork of 0.20, patched by
 WeatheredScientist -- not stock upstream)`, then `rtldavis: US band, ISS channel 1 …`, and within
@@ -103,7 +151,8 @@ uploads or a dashboard now. With no USB device at all, also comment out the `dev
 |---|---|
 | `not a device node` and the container restarts | The container sees no RTL2832U. Plug the dongle in; with `docker run`, pass `--device /dev/bus/usb`; a VM needs a USB controller with the dongle attached |
 | `logs/weewx.log` does not exist | WeeWX stopped before it could write it. `docker compose logs --tail 30` says why: a `seed: ERROR` line names a value in `.env` to fix, and `not writable` means `PUID`/`PGID` do not own `weewx-data/`. Then `docker compose up -d` again |
-| `usb_claim_interface error -6` or `Device or resource busy` | The kernel TV driver has the dongle. Re-run the setup script, then reboot. If `doctor` says another program holds it, stop that program |
+| `usb_claim_interface error -6` or `Device or resource busy` | The kernel TV driver has the dongle. Restart the computer. If it comes back, re-run the setup script and restart again. If `doctor` says another program holds it, stop that program |
+| `permission denied` from `docker` | Your user is not in the `docker` group yet. Restart the computer, or log out and back in |
 | `Permission denied` opening the dongle | The udev rule did not apply. Re-run the setup script, unplug and re-plug; check `PUID`/`PGID` in `.env` match `id -u` and `id -g` |
 | Driver line appears, no `LOOP` after ten minutes (that is, no `Added record` line in `weewx.log`) | Radio, not software. Check the USB cable and re-plug; antenna vertical and away from the computer; band and channel match the ISS; try `-gain 0` (auto) in `[Rtldavis]` |
 | `weewx.conf` not found | Rare now: the first start writes it, and `doctor` says `not seeded yet` until then |

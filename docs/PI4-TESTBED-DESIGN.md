@@ -1,7 +1,7 @@
 # A Raspberry Pi test bed: the Davis station, then a 433 MHz station, then the whole stack
 
 **Status:** Accepted (DEC-0260, owner's yes in chat, 2026-12-23; §11 added by DEC-0261, 2026-12-25; the port
-comparison moved ahead of stage 2 by DEC-0262, 2026-12-25; its tooling and readout by DEC-0263, S240; §11's purpose and timing changed by DEC-0266, S244). The Pi is not built. Replaces
+comparison moved ahead of stage 2 by DEC-0262, 2026-12-25; its tooling and readout by DEC-0263, S240; §11's purpose and timing changed by DEC-0266, S244). The Pi was set up 2026-12-30 (S259). Replaces
 `docs/ZAPHOD-DEV-RECEIVER-DESIGN.md` and #586, which planned the same stick for a Windows PC.
 **Date:** 2026-12-21 (S231), rewritten to the owner's goals 2026-12-23 (S236) · **Applies:** DEC-0011,
 DEC-0012, DEC-0225, DEC-0227, DEC-0228, DEC-0235, DEC-0236 (its method), DEC-0238
@@ -264,8 +264,8 @@ Unattended running: at least 4 days for stage 1 and 9 for the port comparison.
 | Question | Answer (owner, 2026-12-23) |
 |---|---|
 | Which Pi? | The Raspberry Pi 400, 4 GB: a Pi 4-class board with the 40-pin header. It is only a test bed until the stages finish |
-| SD card or SSD? | The spare SSD the owner has, in a USB 3 port. It is about 12 years old, so its health is read first; if it fails, a microSD card will do for stages 1 and 2 |
-| Where on the network? | The home LAN, wired, reached by ssh key only. This replaces the earlier "no route to prod" advice; what protects prod is that the Pi holds no production credential |
+| SD card or SSD? | A spare 256 GB SSD, in a USB 3 port (12-30: health passed, uncorrectable-error counter 167). If the counter climbs, a microSD card will do for stages 1 and 2 |
+| Where on the network? | The home LAN, on Wi-Fi since 12-30 (it was to be wired), reached by ssh key only. This replaces the earlier "no route to prod" advice; what protects prod is that the Pi holds no production credential |
 | Which antenna, and where? | The small dipole already used with this stick, vertical, upstairs by a window facing the station, on a 1 to 3 m extension in the USB 2 port. If stage 1 reads under 90%, move it |
 | Who runs the acceptance test? | The owner, as a rehearsal (§4) |
 | When does the port comparison run? | Right after stage 1, before stage 2 (owner, 2026-12-25, DEC-0262; it was "after stage 2" on 12-23) |
