@@ -31,7 +31,7 @@ Packet logs: marvin's `weewx.log.2026-12-23` and `.2026-12-24` (kept to about 01
 
 1. **The Pi 400 (`arthur`) is up and receiving** (12-30, 5:15 PM ET; v2.10.0 with the V4L, our first live radio on arm64). First records matched prod's
    temperature. **The quick start did not pass** (55 min and our help; the bar is 30 min alone): the page is fixed, and a clean rerun is still owed.
-   Reception was 82% in its first full record, under the bar of 90, antenna not placed yet. **Next:** place the antenna, 60 s records, then 24 h to settle and 72 h
+   Reception in its first full records: 82, 94, 98% (bar 90), antenna where it was first set down. **Next:** 60 s records, then 24 h to settle and 72 h
    scored (`docs/PI4-TESTBED-DESIGN.md` §4); then the comparison, 9 days. Root there needs the owner's password. Drive: watch SMART 187 (167 on 12-30).
    **Two Heltec boards are ordered** (owner, 12-25; V4.3 **R2** and **R8**, 902-928 MHz), not delivered. The R2 comes first, likely as a backup receiver for this
    station; then the R8, compared with it (the firmware refuses the R8 today). Part A waits only for the R2. The dashboard rides it (ops#576): post there when it starts.
