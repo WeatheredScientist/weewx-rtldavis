@@ -329,7 +329,7 @@ def test_swap_resets_and_widens_the_stall_watchdog(monkeypatch):
     'stalled' mid-init.
     """
     clock = [1000.0]
-    monkeypatch.setattr(rtldavis.time, "time", lambda: clock[0])
+    monkeypatch.setattr(rtldavis.time, "monotonic", lambda: clock[0])
     d = _loop_driver(clock, step=200, alive_passes=4, swap_on_pass=2)
     with pytest.raises(rtldavis.weewx.WeeWxIOError, match="is not running"):
         _run(d)
@@ -344,7 +344,7 @@ def test_positive_control_same_silence_without_a_swap_does_stall(monkeypatch):
     'stalled', the test above is measuring nothing.
     """
     clock = [1000.0]
-    monkeypatch.setattr(rtldavis.time, "time", lambda: clock[0])
+    monkeypatch.setattr(rtldavis.time, "monotonic", lambda: clock[0])
     d = _loop_driver(clock, step=200, alive_passes=4, swap_on_pass=None)
     with pytest.raises(rtldavis.weewx.WeeWxIOError, match="stalled"):
         _run(d)
@@ -378,7 +378,7 @@ def test_a_fresh_start_gets_the_init_grace(monkeypatch):
     got the normal 150s and this raised 'stalled'.
     """
     clock = [1000.0]
-    monkeypatch.setattr(rtldavis.time, "time", lambda: clock[0])
+    monkeypatch.setattr(rtldavis.time, "monotonic", lambda: clock[0])
     d = _loop_driver(clock, step=200, alive_passes=3, swap_on_pass=None)
     _first_packet_after(monkeypatch, d, clock, n_calls=2)
     with pytest.raises(rtldavis.weewx.WeeWxIOError, match="is not running"):
@@ -389,7 +389,7 @@ def test_the_start_grace_is_released_by_the_first_packet(monkeypatch):
     """After the first packet the normal 150s applies: the same 200s of silence
     that the start survived now stalls."""
     clock = [1000.0]
-    monkeypatch.setattr(rtldavis.time, "time", lambda: clock[0])
+    monkeypatch.setattr(rtldavis.time, "monotonic", lambda: clock[0])
     d = _loop_driver(clock, step=200, alive_passes=4, swap_on_pass=None)
     _first_packet_after(monkeypatch, d, clock, n_calls=1)
     with pytest.raises(rtldavis.weewx.WeeWxIOError, match="stalled"):
@@ -403,7 +403,7 @@ def test_grace_is_released_once_the_child_speaks(monkeypatch):
     same 200s of silence must stall again.
     """
     clock = [1000.0]
-    monkeypatch.setattr(rtldavis.time, "time", lambda: clock[0])
+    monkeypatch.setattr(rtldavis.time, "monotonic", lambda: clock[0])
     d = _loop_driver(clock, step=200, alive_passes=4, swap_on_pass=1)
     spoken = [False]
 

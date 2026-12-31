@@ -44,7 +44,9 @@ from conftest import DEFAULT_CHANNELS, make_driver
 # nothing else moved.
 # Changed again in S257: the log lines no longer end in a decision number (1,098 lines, each
 # checked against the old output with the number removed); nothing else moved.
-EXPECTED_SHA256 = "23310469f058706d9863928bcda1b2ed21139aced87dfa6ef088f81d4f8d17b0"
+# Changed again in S259 (DEC-0280) by this test alone: its clock now moves the monotonic clock
+# too, so the checks see the stream's own times. The driver before and after give the same output.
+EXPECTED_SHA256 = "53f5ecf11324b5c4cdea2349acc900e571089c1e3f8bd1d480548ad62e9b2f6e"
 
 T0 = 1_800_000_000.0
 MSG_TYPES = [0x8, 0x8, 0xA, 0xA, 0xE, 0xE, 0x5, 0x4, 0x6, 0x9, 0x2, 0x7, 0x3, 0xC,
@@ -191,6 +193,7 @@ def _run(monkeypatch, stall_at_end):
     events = []
     clock = [T0]
     monkeypatch.setattr(rtldavis.time, 'time', lambda: clock[0])
+    monkeypatch.setattr(rtldavis.time, 'monotonic', lambda: clock[0])      # DEC-0280
     for name in ('DEBUG_PARSE', 'DEBUG_RTLD', 'DEBUG_RAIN'):
         monkeypatch.setattr(rtldavis, name, 3)
     handler = _Capture(events)
