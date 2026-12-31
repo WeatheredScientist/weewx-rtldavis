@@ -89,7 +89,7 @@ log = logging.getLogger(__name__)
 # Implementation version (DEC-0211), stamped into every write as the "writer" key.
 # Keep it equal to extensions/loopjson/install.py's version; CI checks the pair
 # against the release tag.
-__version__ = '1.2.1'
+__version__ = '1.2.2'
 
 # Contract version (DEC-0234), stamped into every write as the "contract" key: the
 # docs/INTERFACES.md version this output meets. Tests tie it to that file's header,

@@ -43,7 +43,7 @@ Plug in the dongle. Then download the setup script from the release page. It pri
 works:
 
 ```bash
-curl -fsSLO https://github.com/WeatheredScientist/weewx-rtldavis/releases/download/v2.10.0/host-setup.sh
+curl -fsSLO https://github.com/WeatheredScientist/weewx-rtldavis/releases/download/v2.10.1/host-setup.sh
 ```
 
 Read it before you run it. Space scrolls down, and **`q` closes it**:
@@ -127,7 +127,7 @@ tail -f logs/weewx.log
 This shows new lines as they arrive. Ctrl+C stops watching; the station keeps running. If it says
 there is no such file, wait 30 seconds and try again.
 
-You should see the driver line, `driver version is 0.20+ws.16 (fork of 0.20, patched by
+You should see the driver line, `driver version is 0.20+ws.17 (fork of 0.20, patched by
 WeatheredScientist -- not stock upstream)`, then `rtldavis: US band, ISS channel 1 …`, and within
 about ten minutes the first `Added record` line: WeeWX saved its first archive record from real
 readings. WeeWX does not log each reading. `docker compose logs` carries only the startup lines,

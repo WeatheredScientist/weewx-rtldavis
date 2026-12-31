@@ -292,5 +292,5 @@ def test_every_key_the_writer_stamps_is_a_schema_property():
 def test_startup_line_names_version_and_contract(tmp_path, caplog):
     caplog.set_level(logging.INFO)
     _writer(tmp_path)
-    assert any(r.message.startswith('LoopJsonWriter 1.2.1 (contract 1.2): writing to')
+    assert any(r.message.startswith('LoopJsonWriter 1.2.2 (contract 1.2): writing to')
                for r in caplog.records)

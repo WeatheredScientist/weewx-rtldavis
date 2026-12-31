@@ -6,6 +6,12 @@ under [Pre-S16].
 
 ---
 
+## [S259] — 2026-12-31 — v2.10.1 prepared (DEC-0281). No prod change
+
+- Version numbers in every file that names them: driver `0.20+ws.17`, loop writer 1.2.2, extension `loopjson-v1.2.2`. Draft notes and the release-day order: `docs/RELEASE-NOTES-NEXT.md`.
+- It carries DEC-0280, the setup script's restart message, the US default config and the log text. It goes live after 01-03.
+- The Pi 400: the owner moved its antenna, reception went from about 86% to 99%, and its reception test runs: scored 12-31 10 PM to 01-03 10 PM ET.
+
 ## [S259] — 2026-12-30 — The Pi 400 receives the station; quick start fixed where its first real run got stuck; a clock jump is not silence (DEC-0280). No prod change
 
 - First live radio on arm64: v2.10.0 and the V4L on a Raspberry Pi 400. The run took 55 minutes and needed help, so the quick start's 30-minute bar was not met.

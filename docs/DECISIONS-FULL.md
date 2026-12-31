@@ -15375,3 +15375,20 @@ What the uploader does when InfluxDB does not answer (#727). Three tries and a d
 
 - **Ignore one step larger than some limit:** needs a guess at the limit; the monotonic clock needs none.
 - **Start the container only after the host's clock is set:** right for records too, but it is the user's system, and a Pi with no network would never start.
+
+## DEC-0281 — The next release is v2.10.1, and it goes live after 01-03 (S259)
+
+**Status:** Accepted (S259, owner in chat: "yes prep the release") · **Date:** 2026-12-31 (S259, Opus 5.6) · **Applies:** DEC-0222, DEC-0246
+
+### Decision
+
+1. **The number is v2.10.1.** A patch: no key, unit, field, column, setting or mount changes, and the contract stays 1.2. The default config that `weectl` writes changes for new stations only.
+2. **Versions:** driver `0.20+ws.17`, `loop_json_writer.py` 1.2.2 (one debug line; prod mounts the file, so its version must tell the two apart), `influx.py` unchanged.
+3. **It goes to prod after 2027-01-03, 2:27 PM ET,** when v2.10.0 has had the week DEC-0267 is judged on.
+4. **Before prod it runs once on the Pi 400,** after that box's scored days: switched off for at least four minutes, then on. DEC-0280 has only been tested with scripted clocks.
+5. **The release's restart is the second of the three** that judge DEC-0276.
+
+### Alternatives considered
+
+- **Release at once:** a Pi owner would have the fix sooner, but the week on v2.10.0 would be cut short, and the fault costs one restart after a boot, not data.
+- **Call it v2.11.0:** a minor is for something a reader of the data gains. Nobody does here.
