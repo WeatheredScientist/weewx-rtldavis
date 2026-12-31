@@ -21,7 +21,7 @@ causes and the time gate's hole (DEC-0267 to DEC-0269), `influx.py` ws.5, the lo
 replayed. It was dry, so the rain mark is hardly tested. **Two ordinary restarts are left:** judge each by `docs/RESTART-REFILL-DESIGN.md` §10.
 **Published 12-27:** `main`, the GitHub release, Docker Hub `:v2.10.0`, `influx-v0.20+ws.5`, `loopjson-v1.2.1`. **`:latest` moved 12-28** (owner's yes),
 after a clean first night.
-**On `dev` for the next release:** no internal numbers in log lines, a US default config (S257), and a clock jump no longer counts as a stall (DEC-0280). Bump the driver and `loop_json_writer.py` then.
+**v2.10.1 is prepared, not released (DEC-0281):** `docs/RELEASE-NOTES-NEXT.md` has the notes and the order. Not before 01-03 2:27 PM ET, and after one run on the Pi.
 A new page in `docs/` gets a line in `docs/README.md` (DEC-0279).
 **DEC-0266:** the Heltec board is a second way in, supported once its WeeWX half (§11 Part A) passes on any always-on computer.
 Our misses are 56% on channels 38 and 40, not weak signal; the V4L missed the same. Our two extensions pass against a simulated Heltec board (DEC-0270; not Part A).
@@ -30,8 +30,8 @@ extensions were not run: say nothing about them in public.
 Packet logs: marvin's `weewx.log.2026-12-23` and `.2026-12-24` (kept to about 01-22), and 12-26 1:58 PM to 12-27 2:50 PM ET. Packet logging is off.
 
 1. **The Pi 400 (`arthur`) is up and receiving** (12-30; v2.10.0 with the V4L, our first live radio on arm64). **The quick start did not pass** (55 min and our help; the bar is 30 min alone): the page is fixed, and a clean rerun is still owed.
-   98% at its first spot; moved 12-30 to its lasting one: **80%, mostly weak signal**. 60 s records are on. **Next:** move the antenna until 15 min
-   average 90%, then 24 h to settle and 72 h scored (`docs/PI4-TESTBED-DESIGN.md` §4); then the comparison, 9 days. Root there needs the owner's password. Drive: watch SMART 187 (167 on 12-30).
+   **Reception test running: scored 12-31 10 PM to 01-03 10 PM ET** (99% since its antenna moved 12-30; `docs/PI4-TESTBED-DESIGN.md` §4). Touch
+   nothing there until then. After it: v2.10.1's clock test, the dashboard (ops#465), the comparison, 9 days. Root there needs the owner's password. Drive: watch SMART 187 (167 on 12-30).
    **Two Heltec boards are ordered** (owner, 12-25; V4.3 **R2** and **R8**, 902-928 MHz), not delivered. The R2 comes first, likely as a backup receiver;
    then the R8 (the firmware refuses it today). Part A waits only for the R2. The dashboard rides it (ops#576): post there when it starts.
 2. DEC-0264's live check on v2.9.0 passed 12-27: 1,445 records, none showed or hid a miss that was not its own. DEC-0265 has no live test; the watch is below.
@@ -60,7 +60,7 @@ The crcstats line is lowercase, so `grep CRC` is a false zero. Gap check: `grep 
 keep the `Added record 2026-…` stamps, flag steps over 90 s. A past day's log is
 `<tenant root>/logs/weewx.log.YYYY-MM-DD`; `marvinctl grep` takes one token and an absolute path.
 
-In prod since 12-27: the loop writer 1.2.1 (sha `632e290c…`) and `influx.py` `0.20+ws.5` (sha `f2fdd2ef…`). **Next DEC: DEC-0281. Next ERR: ERR-0016.**
+In prod since 12-27: the loop writer 1.2.1 (sha `632e290c…`) and `influx.py` `0.20+ws.5` (sha `f2fdd2ef…`). **Next DEC: DEC-0282. Next ERR: ERR-0016.**
 
 **V4L (S202):** a Blog V4L; only librtlsdr v2.0.3 drives it; ~98% since the antenna was raised (11-26).
 Findings: `docs/RTLSDR-V4-AND-PINNING.md`.
@@ -108,7 +108,7 @@ does not release a commit or merge: the owner answers in that session's own wind
 | Prod | marvin, `v2.10.0` since 2026-12-27 2:27 PM ET, weewx 5.6.0, gain 372, `debug_rtld = 1`. Writer 1.2.1, `influx.py` ws.5 |
 | InfluxDB / monitor | `weewx-influxdb.service`; monitor sha `78341c1b…`, restarted 12-27, `REMEDY_MODE=none` |
 | Reception | 99.9% mean at USB `5-1` |
-| `main`/`dev` | `main` = v2.10.0 (`prod-baseline-20261227`, tag `v2.10.0`); `dev` = `main` plus S257 and docs |
+| `main`/`dev` | `main` = v2.10.0 (`prod-baseline-20261227`, tag `v2.10.0`); `dev` = `main` plus v2.10.1, unreleased |
 | Docker Hub | `:latest` = `:v2.10.0` = `276cb350…` (12-28), its `-amd64` = prod (`c93379e3…`) |
 | Trackers | repo: #514, #584, #673 (new user installing) · ops: #576, #524, #470, #465, #110 |
 
