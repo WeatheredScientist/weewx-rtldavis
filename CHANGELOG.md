@@ -6,6 +6,11 @@ under [Pre-S16].
 
 ---
 
+## [S259] — 2027-01-01 — One infrared sky sensor chosen for every project (DEC-0282). Docs only
+
+- The MLX90614ESF-BCC on Waveshare board 13461, bench first, then the mast (ops#110). Nothing is bought.
+- `BACKLOG.md`: the sensor node's old parts list is marked out of date (ops#470).
+
 ## [S259] — 2027-01-01 — A 433 MHz listen for the Pi 400, built and tested on recordings (ops#440). No prod change
 
 - `ops/rtl433/Dockerfile` (`rtl_433` 25.12 on librtlsdr 2.0.3, arm64) and `ops/listen_433.sh`, which borrows the dongle from WeeWX and always gives

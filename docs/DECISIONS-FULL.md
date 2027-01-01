@@ -15392,3 +15392,38 @@ What the uploader does when InfluxDB does not answer (#727). Three tries and a d
 
 - **Release at once:** a Pi owner would have the fix sooner, but the week on v2.10.0 would be cut short, and the fault costs one restart after a boot, not data.
 - **Call it v2.11.0:** a minor is for something a reader of the data gains. Nobody does here.
+
+## DEC-0282 — One infrared sky sensor for every project: the MLX90614ESF-BCC on Waveshare board 13461 (S259)
+
+**Status:** Accepted (S259) · **Date:** 2027-01-01 (S259, Opus 5.6) · **Prompted by:** the owner, who wants one infrared sky sensor and not three, and asked the projects to settle it together (ops#110) · **Applies:** DEC-0010
+
+### Decision
+
+1. **The part is the Melexis MLX90614ESF-BCC on Waveshare board 13461.** No project buys a different infrared sky sensor without a new decision.
+2. **It runs bare, with no window,** sealed around its metal can and tilted about 10 degrees north, in a shaded box.
+3. **It is powered from 3.3 V.** The board ties its data lines to its supply, and a Raspberry Pi's pins do not tolerate 5 V. Waveshare's own Pi wiring table shows 5 V: do not follow it.
+4. **Bench first, then the mast, with the same unit.** It goes on the mast only if water and ice in its opening clear in a reasonable time. Bench thresholds are not carried over.
+5. **Stored raw:** sky temperature, the sensor's own temperature, air temperature, humidity and heater state. With them: part, view angle, emissivity setting, mounting spot, and the date of any change.
+6. **A wet, iced, fogged or failed sensor shows no reading, never overcast.**
+7. **Nothing is bought by this decision.** The purchase and the bench's place are the owner's.
+
+### Evidence
+
+- **Accuracy:** the datasheet (Rev 021, June 2, 2026, page 33) gives one cold-sky figure for the 35, 12 and 5 degree parts: 1 °C for a sky of 0 to -40 °C with the sensor between -20 and 50 °C. Below -40 °C it is 2 °C, or 3 °C with the sensor below freezing.
+- **View:** half signal at 17.5 degrees off center (page 38), so straight up it sees mostly the sky above about 72 degrees.
+- **Wiring:** Waveshare's schematic shows the outside data lines pulled up to the supply pin.
+- **Narrow parts** cost about 2.5 times as much or more as loose parts, and the one builder found with a 12 degree part outdoors called it too narrow.
+- The full research, with its sources, is on ops#110. Checked again for this decision: the accuracy table, the view curve, the schematic and the Pi wiring table. Nothing was tested on hardware.
+
+### What it does not cover
+
+- Thin high cloud, and the gap between clear and overcast on a humid summer night. Only our own readings can answer the second.
+- The heater, the box, and how far the lightning sensor must sit from the power supply. They belong to the winter build's design.
+- Whether water stays in the recessed opening. No report was found either way.
+
+### Alternatives considered
+
+- **The 12 degree part (DCH):** the fallback if water defeats the bare sensor and a thin polyethylene film, because its lens sits at the front.
+- **A window:** glass blocks this infrared, and any window adds its own warmth and still gets wet.
+- **The MLX90632:** its stated range stops at -20 °C, too warm for a clear winter sky.
+- **The MLX90640 thermal camera:** 55 degrees or wider, and one sky-camera project calls its cloud result inaccurate.
