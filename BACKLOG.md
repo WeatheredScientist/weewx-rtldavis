@@ -126,6 +126,11 @@ Freeze rate and hours: ROADMAP's P0 freeze row (`ops/freeze_baseline.py`, `ops/s
   listen and back to about 8 cm per arm for 915 MHz. Both Hub test tags stay until the
   owner removes them.
   **S231 (2026-12-21):** the NAS radio test is finished (ops#440, 12-15) and the V4L is free (ops#482).
+  **S259 (2027-01-01): ready for a listen from the Pi 400 (`arthur`), after its scored days (01-03, 10 PM ET).** `ops/rtl433/Dockerfile`
+  builds `rtl433-listen:25.12` for arm64 (on the Mac, not published); `ops/listen_433.sh` stops WeeWX, listens, and always starts it again.
+  Tested on recorded 5-in-1, 3-in-1 and Atlas signals: all decoded, and in added noise all at 12 dB, most at 9 dB, none at 3 dB. Not run on
+  a dongle. Before: `docker save` the image to the Pi, and pull the dipole's small legs all the way out (14 cm each plus the base is about
+  445 MHz, RTL-SDR Blog's table). After: legs back to about 3 in, and check reception. November's bar stands: one ID, 10 messages in 15 minutes.
   marvin's leftovers (`builds-v4l-test/` and the two local test images) were removed 12-23 with
   `ops/cleanup_v4l_test_marvin.sh`; the source is the tag `record/s202-v4l-test`.
 

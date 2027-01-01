@@ -6,6 +6,11 @@ under [Pre-S16].
 
 ---
 
+## [S259] — 2027-01-01 — A 433 MHz listen for the Pi 400, built and tested on recordings (ops#440). No prod change
+
+- `ops/rtl433/Dockerfile` (`rtl_433` 25.12 on librtlsdr 2.0.3, arm64) and `ops/listen_433.sh`, which borrows the dongle from WeeWX and always gives
+  it back (`tests/test_listen_433.py`). It waits for the reception test to end. Steps: `BACKLOG.md`.
+
 ## [S259] — 2026-12-31 — v2.10.1 prepared (DEC-0281). No prod change
 
 - Version numbers in every file that names them: driver `0.20+ws.17`, loop writer 1.2.2, extension `loopjson-v1.2.2`. Draft notes and the release-day order: `docs/RELEASE-NOTES-NEXT.md`.

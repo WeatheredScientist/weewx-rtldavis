@@ -31,7 +31,7 @@ Packet logs: marvin's `weewx.log.2026-12-23` and `.2026-12-24` (kept to about 01
 
 1. **The Pi 400 (`arthur`) is up and receiving** (12-30; v2.10.0 with the V4L, our first live radio on arm64). **The quick start did not pass** (55 min and our help; the bar is 30 min alone): the page is fixed, and a clean rerun is still owed.
    **Reception test running: scored 12-31 10 PM to 01-03 10 PM ET** (99% since its antenna moved 12-30; `docs/PI4-TESTBED-DESIGN.md` §4). Touch
-   nothing there until then. After it: v2.10.1's clock test, the dashboard (ops#465), the comparison, 9 days. Root there needs the owner's password. Drive: watch SMART 187 (167 on 12-30).
+   nothing there until then. After it: v2.10.1's clock test, a 433 MHz listen (`BACKLOG.md`), the dashboard (ops#465), the comparison, 9 days. Root there needs the owner's password. Drive: watch SMART 187 (167 on 12-30).
    **Two Heltec boards are ordered** (owner, 12-25; V4.3 **R2** and **R8**, 902-928 MHz), not delivered. The R2 comes first, likely as a backup receiver;
    then the R8 (the firmware refuses it today). Part A waits only for the R2. The dashboard rides it (ops#576): post there when it starts.
 2. DEC-0264's live check on v2.9.0 passed 12-27: 1,445 records, none showed or hid a miss that was not its own. DEC-0265 has no live test; the watch is below.
@@ -85,8 +85,7 @@ does not release a commit or merge: the owner answers in that session's own wind
    through on two matching stored-gust reports. We sent four windy-night events on 12-24. We still owe the 6313's readings
    for those times, from the owner, who sees the draft first. The 6313 corrects wind speed, close to our table (§6): keep
    the table. DEC-0259's bad-wind rule is in prod, tested to 26 mph raw; the step limit stays until stronger wind is tested.
-2. **`s202-v4l-test`** retired to tag `record/s202-v4l-test` (S227). Cherry-pick its rtl_433 change if the
-   433 MHz work starts.
+2. **433 MHz listen:** `ops/listen_433.sh`, ready for the Pi (S259).
 3. **DEC-0258** has never met a real unplugged dongle; its log line is `sample stream ended (USB, not RF)`.
 4. **Upstream:** `docs/UPSTREAM-THREADS.md` refreshed S217 (#639); owner replies and the devsel
    patch on the owner's go.
