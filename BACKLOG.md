@@ -203,8 +203,9 @@ Freeze rate and hours: ROADMAP's P0 freeze row (`ops/freeze_baseline.py`, `ops/s
   **S258 (2026-12-29):** Session C is done (DEC-0279): the records stay here, with an index in `docs/README.md`. GitHub does format the 1 MB file.
 
 - Windows/macOS FHSS investigation (Docker Desktop USB passthrough findings for the README).
-- ESP32 secondary sensor node — lightning (AS3935), pressure (BMP390), air quality (SEN55);
-  solar-powered (parts shopping list done).
+- ESP32 secondary sensor node — lightning (AS3935), pressure (BMP390). The old parts list is out of date: many solar
+  chargers contain the kind of converter that sets off the lightning chip, and its air quality part (SEN55) is no longer
+  offered for new designs. Air quality is its own node; weewx recommends the SPS30 (ops#470, not decided).
 - Blitzortung lightning integration (System Blue — the detection-network route; longer term).
 - **InfluxDB points carry no station identity (DEC-0053 Finding 2) — do NOT "just add the tag."**
   `influx.py` supports `tags = station=...`; the live config sets none, so every point in an
@@ -242,5 +243,5 @@ pull an item into ROADMAP.md's P0–P3 when it's actually about to be worked.
   release path.
 - **Winter 2027 sky-state instrumentation** ([ops#110](https://github.com/WeatheredScientist/eaglehunt-ops/issues/110),
   opened S56): IR sky sensor alongside the lightning detector, targeted for the Jan–Feb 2027 winter
-  build. Cross-repo with the dashboard (`repo:dashboard, repo:weewx, tier:frontier`). Planning
-  horizon only — not scheduled.
+  build. Cross-repo with the dashboard (`repo:dashboard, repo:weewx, tier:frontier`). The sky sensor is
+  chosen (DEC-0282); next is the design: boxes, power, heater, mounting.
