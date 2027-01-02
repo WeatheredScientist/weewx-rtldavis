@@ -6,6 +6,10 @@ under [Pre-S16].
 
 ---
 
+## [S259] — 2027-01-01 — A design for the sky and lightning node (ops#110), proposed. Docs only
+
+- `docs/SKY-NODE-DESIGN.md`: one plastic box on its own pole, on a swappable battery, no solar; pass marks written before any data. Not accepted, nothing bought.
+
 ## [S259] — 2027-01-01 — The sky sensor gets no heater (DEC-0282 amended). Docs only
 
 - The owner's decision: a heater would tie the sensor to house power. Dew and frost will blank some readings; the bench test now covers that.
