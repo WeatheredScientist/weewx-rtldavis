@@ -6,6 +6,11 @@ under [Pre-S16].
 
 ---
 
+## [S259] — 2027-01-01 — The sky sensor gets no heater (DEC-0282 amended). Docs only
+
+- The owner's decision: a heater would tie the sensor to house power. Dew and frost will blank some readings; the bench test now covers that.
+- One sensor is ordered (ops#110).
+
 ## [S259] — 2027-01-01 — One infrared sky sensor chosen for every project (DEC-0282). Docs only
 
 - The MLX90614ESF-BCC on Waveshare board 13461, bench first, then the mast (ops#110). Nothing is bought.

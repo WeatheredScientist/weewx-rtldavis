@@ -244,4 +244,5 @@ pull an item into ROADMAP.md's P0–P3 when it's actually about to be worked.
 - **Winter 2027 sky-state instrumentation** ([ops#110](https://github.com/WeatheredScientist/eaglehunt-ops/issues/110),
   opened S56): IR sky sensor alongside the lightning detector, targeted for the Jan–Feb 2027 winter
   build. Cross-repo with the dashboard (`repo:dashboard, repo:weewx, tier:frontier`). The sky sensor is
-  chosen (DEC-0282); next is the design: boxes, power, heater, mounting.
+  chosen and one is ordered (DEC-0282); no heater, by the owner's decision. Next is the design: boxes, power,
+  mounting. Then the bench test (water, ice, and a dew or frost night), likely on the Pi 400 once its reception test ends.
