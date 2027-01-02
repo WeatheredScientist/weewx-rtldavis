@@ -112,10 +112,11 @@ The box is plastic: metal would shield the lightning antenna and change its tuni
 
 1. **Every minute:** switch on the sky sensor, wait 0.4 s (the datasheet needs 0.25 s, plus 0.14 s to settle), read the sky and the sensor's own
    temperature, switch it off, keep both in memory, sleep.
-2. **Every ten minutes:** join Wi-Fi, send everything not yet confirmed, sleep. Each reading carries its age in seconds, and the receiver works out
-   the time, so the node needs no clock of its own.
-3. **If a send fails:** keep the readings and try at the next one. Memory holds at least 12 hours; after that the oldest go first.
-4. **On a strike:** wake, read the type and distance, send. At most one send a minute during a storm; the rest wait for it.
+2. **Every ten minutes:** join Wi-Fi, send everything not yet confirmed, sleep. Each reading carries a number and the node's own count of seconds.
+   The receiver works out the time when it first arrives, so the node needs no clock, and a repeat is never stored twice.
+3. **If a send fails:** keep the readings and try at the next one. Memory holds 12 hours; after that the oldest go first. After six failures in a
+   row it tries once an hour, so that a stopped receiver does not empty the battery.
+4. **On a strike:** wake, read the type and distance, send. At most one send a minute, and 20 an hour; the rest wait for the next one.
 5. **On noise:** signals the chip itself calls man-made are counted during the bench test and masked afterwards, because each one wakes the controller. If noise
    wakes it more than 30 times in an hour, the node stops listening for an hour and says so. That hour counts as "not listening", not "no lightning".
 6. **After every power-up:** tune the antenna first, then calibrate the chip's two clocks. The chip forgets both when it loses power.
@@ -123,8 +124,8 @@ The box is plastic: metal would shield the lightning antenna and change its tuni
 The program is our own, small, and lives in this repo. ESPHome reads both chips, but we found no setting that keeps ten minutes of readings through
 deep sleep, and sending every minute empties the battery in weeks.
 
-The Wi-Fi password is stored in a box outdoors, where it can be stolen. So the node belongs on a network that can reach only its receiver. heartofgold
-decides which one. The password never enters this repo.
+The Wi-Fi password is stored in a box outdoors, where it can be stolen. So the node goes on the devices' network with a password of its own, and one
+rule lets it reach its receiver's single port (heartofgold, ops#110). The password never enters this repo.
 
 ## 7. Where the readings go
 
@@ -143,10 +144,17 @@ station's. A deploy, and asked for as one.
 | Each change | part, view angle, emissivity setting, tilt, spot, lightning settings, date |
 
 Air temperature and humidity are not measured again: the station records both every minute, and the two are matched by time. Field names and units
-are the dashboard's to set, and it must set them before anything is kept for good.
+are the dashboard's, set on 2027-01-01 (ops#110). The bench file keeps the chips' raw values; the names apply when the database does.
 
-**The rule for "no reading"** is the dashboard's too. The bench tests this starting point: no reading when the sensor reports an error or is over 15 minutes
-old; while it rains and for a drying time after; when the sensor is within 2 °F of the dew point; and when the sky reading stays at the sensor's own temperature.
+**The rule for "no reading"** is the dashboard's too, and is never stored with the raw values. The bench tests this starting point, changed on the dashboard's
+advice before any data. No reading when:
+
+- the sensor reports an error, or the newest reading is over 25 minutes old (one missed send);
+- it rains, and for 60 minutes after;
+- the sensor is within 2 °F of the dew point, or of the frost point below freezing;
+- the sky reading is within 2 °F of the sensor's own temperature and moves less than 0.5 °F in 10 minutes. These two numbers are a guess.
+
+The report gives the cost of each part separately, so that a part which catches nothing can go.
 
 ## 8. Bench test and pass marks
 
@@ -156,18 +164,19 @@ owner's yes and a note here.
 | # | Question | Pass |
 |---|---|---|
 | S1 | Does it read right? | held close above stirred ice water, seeing nothing else: within 3 °F of 32 °F |
-| S2 | Does it tell clear from overcast? | over at least 3 clear and 3 low-overcast nights, by the nearest airport's reports: the middle clear reading, taken as sky minus air, is at least 18 °F (10 °C) colder than the middle overcast one |
+| S2 | Does it tell clear from overcast? | over at least 3 clear and 3 low-overcast nights, by two airports' reports and a satellite check for high cloud: the middle clear reading, taken as sky minus air, is at least 18 °F (10 °C) colder than the middle overcast one |
 | S3 | Does water leave? | five drops in the opening, above 40 °F, tilted: right again within 60 minutes |
 | S4 | Does real weather leave? | after rain, dew, frost or ice: right again within 3 hours of the rain's end, or of sunrise above freezing, in 4 of 5 cases |
 | S5 | Do we know when it is wrong? | the §7 rule catches at least 90% of the wet or iced minutes we can identify |
-| S6 | Is enough left? | a usable reading in at least 60% of night minutes |
+| S6 | Is enough left? | a usable reading in at least 60% of night minutes, and in at least 50% on clear and on overcast nights each. Also reported with rain left out |
 | P1 | Battery | measured use gives at least 90 days |
 | P2 | Delivery | at least 98% of minutes arrive |
 | L1 | Antenna | tuned within 3.5% of 500 kHz, in the finished box |
 | L2 | False strikes | at most 2 a week with no satellite-seen lightning within 50 miles |
 
 - **S4 and S5 need dew, frost and ice, and the weather decides when.** If four weeks bring fewer than five cases, the test runs on until they do.
-- **S6 is the mark the no-heater choice rests on.** Dew favors clear nights, so the report gives clear and overcast nights separately.
+- **S6 is the mark the no-heater choice rests on.** Dew favors clear nights, but humid air comes with cloud: in the dashboard's
+  check of 227 days, the dew and rain rules alone left 94% of clear night minutes and 74% of overcast ones. A sensor colder than the air leaves fewer.
 - **Winter cannot show that it detects lightning,** because there is almost none. It is the best time to count false strikes. Detection (L3) is
   reported after the first spring storms and is not a mark until then: of the hours with satellite-seen lightning within 10 miles, in how many
   did the node report a strike?
@@ -187,7 +196,7 @@ owner's yes and a note here.
 |---|---|---|
 | 1 | The owner accepts this page | done 2027-01-01 (DEC-0283) |
 | 2 | The parts in §10 | the owner |
-| 3 | The node's program and the receiver, with tests on made-up readings | nothing |
+| 3 | The node's program and the receiver (`skynode/`), with tests on made-up readings | written; the board's part has never run |
 | 4 | On a desk over USB: both sensors answer, S1, the sleep current | parts |
 | 5 | Wi-Fi reading and photo at the spot; box closed and tuned | step 4 |
 | 6 | The four-week bench test | step 5; the Pi 400 free of its reception test; heartofgold's word on the network |

@@ -66,3 +66,6 @@ scripts/.identifiers
 
 # Upstream bug-report drafts: held out of git until we decide to post (public repo)
 docs/upstream/
+
+# --- The sky node: Wi-Fi password and key (skynode/node/secrets.example.h) ---
+skynode/node/secrets.h

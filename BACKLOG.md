@@ -244,4 +244,5 @@ pull an item into ROADMAP.md's P0–P3 when it's actually about to be worked.
   opened S56): IR sky sensor alongside the lightning detector, targeted for the Jan–Feb 2027 winter
   build. Cross-repo with the dashboard (`repo:dashboard, repo:weewx, tier:frontier`). The sky sensor is
   chosen and one is ordered (DEC-0282); no heater, by the owner's decision. The design is
-  `docs/SKY-NODE-DESIGN.md`, accepted (DEC-0283). Next: its program, and the parts once the owner orders them.
+  `docs/SKY-NODE-DESIGN.md`, accepted (DEC-0283). Its program and receiver are in
+  `skynode/`, never run on a board. Next: the parts, once the owner orders them.

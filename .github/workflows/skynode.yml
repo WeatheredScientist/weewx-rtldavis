@@ -1,0 +1,43 @@
+name: sky node
+
+# DEC-0283: the sky and lightning node's board program. Its decisions are tested with everything else
+# (tests/test_skynode_node.py); this job only proves that the whole program compiles for its board, in
+# both the outdoor and the desk setting. No board is attached anywhere.
+
+on:
+  push:
+    branches: [main, dev]
+    paths: ["skynode/node/**", ".github/workflows/skynode.yml"]
+  pull_request:
+    branches: [main, dev]
+    paths: ["skynode/node/**", ".github/workflows/skynode.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    env:
+      INDEX: https://espressif.github.io/arduino-esp32/package_esp32_index.json
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up arduino-cli
+        uses: arduino/setup-arduino-cli@v2
+        with:
+          version: "1.6.1"
+
+      - name: Install the ESP32 package
+        run: |
+          arduino-cli core update-index --additional-urls "$INDEX"
+          arduino-cli core install esp32:esp32@3.3.13 --additional-urls "$INDEX"
+
+      - name: Compile, outdoor and desk settings
+        run: |
+          cp skynode/node/secrets.example.h skynode/node/secrets.h
+          for talks in 0 1; do
+            arduino-cli compile --warnings all --fqbn esp32:esp32:adafruit_feather_esp32_v2 \
+              --build-property "compiler.cpp.extra_flags=-DNODE_TALKS=$talks" skynode/node
+          done
