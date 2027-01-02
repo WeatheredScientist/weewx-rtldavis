@@ -15427,3 +15427,14 @@ What the uploader does when InfluxDB does not answer (#727). Three tries and a d
 - **A window:** glass blocks this infrared, and any window adds its own warmth and still gets wet.
 - **The MLX90632:** its stated range stops at -20 °C, too warm for a clear winter sky.
 - **The MLX90640 thermal camera:** 55 degrees or wider, and one sky-camera project calls its cloud result inaccurate.
+
+### Amendment (2027-01-01, S259): no heater, by the owner's decision
+
+The owner ruled out a heater: it would mean mounting the sensor close enough to the house to run power to it. One was also ordered that day, for the bench (ops#110). This replaces every mention of a heater above.
+
+- **Stored values:** heater state is dropped. The rest of point 5 stands.
+- **Dew and frost will blank some readings until they dry by themselves.** Dew favors clear, calm nights, so the blanks will fall more often on clear sky. A blank says nothing about the sky, and clear-night counts must report how many readings were blank.
+- **How often is not known.** Our station's air was above 90% humidity in 19% of minutes from May 19 to the end of 2026. That is a hint, not a forecast: a surface facing the sky can run colder than the air.
+- **The bench test runs unheated,** and adds at least one night with dew or frost to the water and ice tests. Measured: how long the reading stays wrong, and whether the sensor's own temperature and our dew point catch it.
+- **The design relies on shape only:** tilt, shade, a drain and airflow. There is one less source of uneven heat on the sensor and of electrical noise near the lightning detector.
+- **If it fails:** a film or the 12 degree part may shed water better, but both can still collect dew. The owner is open to a better sensor later, as a replacement and a new decision.
