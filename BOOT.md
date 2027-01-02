@@ -97,8 +97,8 @@ does not release a commit or merge: the owner answers in that session's own wind
    · WU gold star · OWM/Windy rain in mm (ERR-0010) · `Go burst gate dropped a frame` (last 12-20) · `Go time gate moved the schedule` ·
    first `unhealthy` · RH fog trigger (`BACKLOG.md`) · `rejecting implausible`, `unknown message type`, loopjson `not finite`. ops#440
    cleanup at the end (`BACKLOG.md`). Carry-forwards: `BACKLOG.md`.
-8. **Sky and lightning node (ops#110):** design accepted (DEC-0283, `docs/SKY-NODE-DESIGN.md`); next its program, and the owner's parts
-   order. **Sensor box (ops#524): back burner** until a host has agreed. ops#465: the dashboard goes on `arthur` after its scored days (post there when they end).
+8. **Sky and lightning node (ops#110):** DEC-0283, `docs/SKY-NODE-DESIGN.md`; its program is in `skynode/`, never run on a board. Next: the owner's
+   parts order. **Sensor box (ops#524): back burner** until a host has agreed. ops#465: the dashboard goes on `arthur` after its scored days (post there when they end).
 
 ## Current state (S259)
 
@@ -126,4 +126,4 @@ S239: Sonnet for routine work; a design call moves up (the plan's design session
 §1 any tool's zero/green · §2 any PR, merge or handoff write · §3 NAS, marvin or campaign · §4
 judging live, dead or shipped.
 
-_Last updated: 2027-01-01 (S259)._
+_Last updated: 2027-01-02 (S259)._

@@ -6,6 +6,12 @@ under [Pre-S16].
 
 ---
 
+## [S259] — 2027-01-02 — The sky node's program and receiver (DEC-0283, ops#110). No prod change
+
+- `skynode/`: the board's program, its decisions in a part tested on any computer, and the receiver that writes its readings to a file. They compile and pass a
+  simulated day with outages. They have never met a board.
+- The dashboard's changes to the "no reading" rule and to marks S2 and S6 are in the design, before any data.
+
 ## [S259] — 2027-01-01 — The sky and lightning node's design, accepted (DEC-0283, ops#110). Docs only
 
 - `docs/SKY-NODE-DESIGN.md`: one plastic box on its own pole, on a swappable battery, no solar; pass marks written before any data. No purchase is approved.
