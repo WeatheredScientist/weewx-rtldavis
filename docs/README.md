@@ -44,7 +44,7 @@ followed. Code comments cite them by number: `DEC-0123` is a decision and `ERR-0
 [MQTT output](MQTT-OUTPUT-DESIGN.md) · [the feed's contract](LOOPJSON-1.2-DESIGN.md) ·
 [wind gust checks](WINDGUST-PLAUSIBILITY-DESIGN.md) · [rain limit](RAIN-CAP-DESIGN.md) ·
 [decoder exit](DECODER-EXIT-DESIGN.md) · [weather stations people use](STATION-LANDSCAPE-RESEARCH.md) ·
-[outage runbook](LIFEBOAT-RUNBOOK.md) · [sky and lightning node](SKY-NODE-DESIGN.md), proposed
+[outage runbook](LIFEBOAT-RUNBOOK.md) · [sky and lightning node](SKY-NODE-DESIGN.md), not built yet
 
 **Finished or retired, kept as a record:** [install research](INSTALL-RESEARCH.md) ·
 [interfaces audit](INTERFACES-AUDIT-S197.md) · code reviews [S24](CODE_REVIEW_S24.md), [S145](CODE_REVIEW_S145.md) and

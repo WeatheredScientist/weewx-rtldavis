@@ -1,7 +1,7 @@
 # Design: the sky and lightning node (winter 2027)
 
-**Status:** Proposed (S259, 2027-01-01, Opus 5.6). The owner has not accepted it. Nothing is built or tested. One sky sensor is ordered; nothing
-else may be bought on the strength of this page.
+**Status:** Accepted (owner, 2027-01-01) as DEC-0283 (S259, Opus 5.6). Nothing is built or tested. One sky sensor is ordered; the acceptance
+approves no other purchase.
 **Settled before this page:** the sky sensor, and that it gets no heater (DEC-0282, as amended).
 **Tracker:** eaglehunt-ops#110. The dashboard's half is its `docs/reference/sky-state-instrumentation-2027.md`.
 
@@ -185,9 +185,9 @@ owner's yes and a note here.
 
 | Step | What | Waits for |
 |---|---|---|
-| 1 | The owner accepts or changes this page; it then gets a decision row | the owner |
+| 1 | The owner accepts this page | done 2027-01-01 (DEC-0283) |
 | 2 | The parts in §10 | the owner |
-| 3 | The node's program and the receiver, with tests on made-up readings | step 1 |
+| 3 | The node's program and the receiver, with tests on made-up readings | nothing |
 | 4 | On a desk over USB: both sensors answer, S1, the sleep current | parts |
 | 5 | Wi-Fi reading and photo at the spot; box closed and tuned | step 4 |
 | 6 | The four-week bench test | step 5; the Pi 400 free of its reception test; heartofgold's word on the network |

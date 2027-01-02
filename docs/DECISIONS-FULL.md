@@ -15438,3 +15438,32 @@ The owner ruled out a heater: it would mean mounting the sensor close enough to 
 - **The bench test runs unheated,** and adds at least one night with dew or frost to the water and ice tests. Measured: how long the reading stays wrong, and whether the sensor's own temperature and our dew point catch it.
 - **The design relies on shape only:** tilt, shade, a drain and airflow. There is one less source of uneven heat on the sensor and of electrical noise near the lightning detector.
 - **If it fails:** a film or the 12 degree part may shed water better, but both can still collect dew. The owner is open to a better sensor later, as a replacement and a new decision.
+
+## DEC-0283 — The sky and lightning node: one battery box on its own pole (S259)
+
+**Status:** Accepted (owner, S259: "yes, accept it") · **Date:** 2027-01-01 (S259, Opus 5.6) · **Applies:** DEC-0282 · **Design:** `docs/SKY-NODE-DESIGN.md` · **Tracker:** ops#110
+
+### Decision
+
+1. **One plastic box holds both sensors,** on its own short pole and not on the station's mast.
+2. **Power is a rechargeable battery, swapped by hand and charged indoors.** No solar panel, no heater, no wire to the house, and no switching converter in the box.
+3. **The node sleeps between readings:** one sky reading a minute, one send every ten minutes, a strike at once.
+4. **The bench test is the finished box outdoors for four weeks.** The Pi 400 only receives and stores. The pass marks in the design's §8 are fixed now; changing one after data arrives needs the owner's yes.
+5. **It never becomes part of the station's WeeWX.** After the bench its receiver runs as its own service and writes its own measurement.
+6. **Nothing is bought by this decision,** and no deploy is approved.
+
+### Why
+
+- The lightning chip's datasheet names inductor-based DC-DC converters as a source of false strikes. A battery with a linear regulator has none, which makes one box possible.
+- The owner ruled out house power (DEC-0282, amended). By our arithmetic a 6,600 mAh pack lasts about 4 to 8 months at this duty cycle.
+
+### Alternatives considered
+
+- **A solar panel:** common chargers contain such a converter, and lithium-ion cells must not be charged below freezing.
+- **Two boxes:** kept as the answer if the bench shows false strikes from the controller.
+- **The sensor wired to the Pi 400:** it would test neither the box, the battery nor the real exposure.
+- **ESPHome:** no setting was found that keeps ten minutes of readings through deep sleep.
+
+### What is not known
+
+Real battery draw, Wi-Fi reach at the spot, how long water or dew stays in the sensor's opening, and how close the controller may sit to the lightning chip. Nothing was tested on hardware.

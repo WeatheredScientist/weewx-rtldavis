@@ -203,7 +203,7 @@ Freeze rate and hours: ROADMAP's P0 freeze row (`ops/freeze_baseline.py`, `ops/s
   **S258 (2026-12-29):** Session C is done (DEC-0279): the records stay here, with an index in `docs/README.md`. GitHub does format the 1 MB file.
 
 - Windows/macOS FHSS investigation (Docker Desktop USB passthrough findings for the README).
-- ESP32 secondary sensor node: now the sky and lightning node, `docs/SKY-NODE-DESIGN.md` (proposed). Battery, not solar; pressure is
+- ESP32 secondary sensor node: now the sky and lightning node, `docs/SKY-NODE-DESIGN.md` (DEC-0283, not built). Battery, not solar; pressure is
   left out. The old parts list is dead. Air quality is its own node; weewx recommends the SPS30 (ops#470, not decided).
 - Blitzortung lightning integration (System Blue — the detection-network route; longer term).
 - **InfluxDB points carry no station identity (DEC-0053 Finding 2) — do NOT "just add the tag."**
@@ -244,4 +244,4 @@ pull an item into ROADMAP.md's P0–P3 when it's actually about to be worked.
   opened S56): IR sky sensor alongside the lightning detector, targeted for the Jan–Feb 2027 winter
   build. Cross-repo with the dashboard (`repo:dashboard, repo:weewx, tier:frontier`). The sky sensor is
   chosen and one is ordered (DEC-0282); no heater, by the owner's decision. The design is
-  `docs/SKY-NODE-DESIGN.md`, proposed: it waits for the owner. Its parts and its bench test need the owner's yes.
+  `docs/SKY-NODE-DESIGN.md`, accepted (DEC-0283). Next: its program, and the parts once the owner orders them.

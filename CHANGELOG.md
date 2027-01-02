@@ -6,9 +6,9 @@ under [Pre-S16].
 
 ---
 
-## [S259] — 2027-01-01 — A design for the sky and lightning node (ops#110), proposed. Docs only
+## [S259] — 2027-01-01 — The sky and lightning node's design, accepted (DEC-0283, ops#110). Docs only
 
-- `docs/SKY-NODE-DESIGN.md`: one plastic box on its own pole, on a swappable battery, no solar; pass marks written before any data. Not accepted, nothing bought.
+- `docs/SKY-NODE-DESIGN.md`: one plastic box on its own pole, on a swappable battery, no solar; pass marks written before any data. No purchase is approved.
 
 ## [S259] — 2027-01-01 — The sky sensor gets no heater (DEC-0282 amended). Docs only
 
