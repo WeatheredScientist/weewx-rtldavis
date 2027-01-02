@@ -60,7 +60,7 @@ The crcstats line is lowercase, so `grep CRC` is a false zero. Gap check: `grep 
 keep the `Added record 2026-…` stamps, flag steps over 90 s. A past day's log is
 `<tenant root>/logs/weewx.log.YYYY-MM-DD`; `marvinctl grep` takes one token and an absolute path.
 
-In prod since 12-27: the loop writer 1.2.1 (sha `632e290c…`) and `influx.py` `0.20+ws.5` (sha `f2fdd2ef…`). **Next DEC: DEC-0283. Next ERR: ERR-0016.**
+In prod since 12-27: the loop writer 1.2.1 (sha `632e290c…`) and `influx.py` `0.20+ws.5` (sha `f2fdd2ef…`). **Next DEC: DEC-0284. Next ERR: ERR-0016.**
 
 **V4L (S202):** a Blog V4L; only librtlsdr v2.0.3 drives it; ~98% since the antenna was raised (11-26).
 Findings: `docs/RTLSDR-V4-AND-PINNING.md`.
@@ -97,8 +97,8 @@ does not release a commit or merge: the owner answers in that session's own wind
    · WU gold star · OWM/Windy rain in mm (ERR-0010) · `Go burst gate dropped a frame` (last 12-20) · `Go time gate moved the schedule` ·
    first `unhealthy` · RH fog trigger (`BACKLOG.md`) · `rejecting implausible`, `unknown message type`, loopjson `not finite`. ops#440
    cleanup at the end (`BACKLOG.md`). Carry-forwards: `BACKLOG.md`.
-8. **Sensor box (ops#524 + ops#110): back burner** (owner, 12-13) until a station is in hand and a host has agreed;
-   ops#110 stays a Jan to Feb 2027 design round. ops#465: the dashboard goes on `arthur` after its scored days (post there when they end).
+8. **Sky and lightning node (ops#110):** design accepted (DEC-0283, `docs/SKY-NODE-DESIGN.md`); next its program, and the owner's parts
+   order. **Sensor box (ops#524): back burner** until a host has agreed. ops#465: the dashboard goes on `arthur` after its scored days (post there when they end).
 
 ## Current state (S259)
 
@@ -126,4 +126,4 @@ S239: Sonnet for routine work; a design call moves up (the plan's design session
 §1 any tool's zero/green · §2 any PR, merge or handoff write · §3 NAS, marvin or campaign · §4
 judging live, dead or shipped.
 
-_Last updated: 2026-12-30 (S259)._
+_Last updated: 2027-01-01 (S259)._
